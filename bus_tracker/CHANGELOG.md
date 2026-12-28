@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.518.0
+
+- **Barra no topo**: ônibus, pessoas, online e hora ficam numa barra só, encostada no
+  topo em todas as abas. O "carregando…" que cobria esses números virou uma linha
+  fina embaixo da barra.
+- **Painel junto com o menu**: as informações da linha abrem coladas nas abas de
+  baixo, sem pedaço de mapa entre os dois.
+- No iPhone, o painel somava margens que o Home Assistant já desconta, e por isso o
+  topo e o menu ficavam longe das bordas.
+- Ao tocar num ônibus, a rota é enquadrada na parte do mapa que fica visível.
+
 ## 0.517.0
 
 - **Horários reais**: o app grava a hora em que cada ônibus sai do terminal. Depois de
