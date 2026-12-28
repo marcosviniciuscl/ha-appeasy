@@ -649,6 +649,7 @@
 /* O painel roda dentro do ingress do HA (/api/hassio_ingress/<token>/),
    então TODO caminho daqui para baixo precisa ser relativo. */
 const BASE = location.pathname.replace(/\/$/, "") + "/";
+const PAINEL = "__PAINEL__";
 const DIAS = ["seg","ter","qua","qui","sex","sáb","dom"];
 let est = {ajustes:{},pessoas:[],regras:[],mapa:{},linhas:[],ha:{}};
 let mapa, camadaOnibus, camadaOutros, rotaSelLayer, casaLayer, destaqueLayer, destinoPickLayer;
@@ -698,10 +699,13 @@ function reqInicio(){ _pendentes++; atualizarLoading(); }
 function reqFim(){ _pendentes = Math.max(0, _pendentes - 1); atualizarLoading(); }
 
 async function api(url, dados){
-  const alvo = BASE + String(url).replace(/^\//, "");
+  // proxies na frente do HA podem trocar o no-store por cache de 1 h: o número na
+  // URL faz toda leitura chegar ao app
+  let alvo = BASE + String(url).replace(/^\//, "");
+  if (!dados) alvo += (alvo.includes("?") ? "&" : "?") + "_=" + Date.now();
   reqInicio();
   try {
-    const r = await fetch(alvo, dados ? {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(dados)} : undefined);
+    const r = await fetch(alvo, dados ? {method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(dados)} : {cache:"no-store"});
     return await r.json();
   } finally {
     reqFim();
@@ -1252,6 +1256,11 @@ function iniciarMapa(){
 async function carregarMapa(primeiro){
   iniciarMapa();
   const d = await api("/api/mapa");
+  // o app foi atualizado com a página aberta (ou guardada em cache): abre a nova
+  if (d.painel && d.painel !== PAINEL && new URLSearchParams(location.search).get("v") !== d.painel){
+    location.replace(location.pathname + "?v=" + d.painel);
+    return;
+  }
   if (d.ultimo_ciclo) document.getElementById("hdr-ciclo").textContent = fmtHora(d.ultimo_ciclo);
   trajetosLive = d.trajetos||[];
   rastreiosLive = d.rastreios||[];

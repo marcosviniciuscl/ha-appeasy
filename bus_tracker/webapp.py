@@ -8,6 +8,7 @@ App também serve o Leaflet e as imagens do mapa (`/vendor/...` e
 voltar como "Access blocked".
 """
 
+import hashlib
 import json
 import logging
 import os
@@ -188,12 +189,23 @@ class Handler(BaseHTTPRequestHandler):
         except Exception as e:
             log.debug(f"limpeza de tiles: {e}")
 
+    def _pagina(self):
+        """O painel com a própria versão embutida, para ele saber quando mudou."""
+        dados, versao = painel()
+        dados = dados.replace(b"__PAINEL__", versao.encode())
+        self.send_response(200)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(dados)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(dados)
+
     # ------------------------------------------------------------------ rotas
     def do_GET(self):
         caminho = self.path.split("?")[0]
         motor = self.motor
         if caminho in ("/", "/index.html"):
-            return self._arquivo("index.html")
+            return self._pagina()
         if caminho.startswith("/static/"):
             return self._arquivo(caminho.replace("/static/", "", 1))
         if caminho.startswith("/vendor/"):
@@ -203,7 +215,7 @@ class Handler(BaseHTTPRequestHandler):
         if caminho == "/api/estado":
             return self._json(self._estado())
         if caminho == "/api/mapa":
-            return self._json(motor.estado_publico())
+            return self._json({**motor.estado_publico(), "painel": painel()[1]})
         if caminho.startswith("/api/onibus/"):
             return self._json(motor.detalhes_onibus(caminho.rsplit("/", 1)[-1]))
         if caminho == "/api/paradas":
@@ -640,6 +652,13 @@ class Handler(BaseHTTPRequestHandler):
                 "agora": time.time(),
             },
         }
+
+
+def painel():
+    """(conteúdo, versão) do index.html; a versão muda junto com o arquivo."""
+    with open(os.path.join(DIR_WEB, "index.html"), "rb") as f:
+        dados = f.read()
+    return dados, hashlib.sha256(dados).hexdigest()[:12]
 
 
 def criar(motor, porta, escutador=None):

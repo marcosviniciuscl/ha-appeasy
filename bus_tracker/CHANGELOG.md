@@ -16,6 +16,9 @@
   pelo seu celular e, perto do destino, avisa para você se preparar.
 - **Mapa sem ponto de embarque depois que você embarca** ou quando a viagem já
   terminou. A hora no topo do mapa acompanha os dados mostrados.
+- **Painel sempre atual**: um proxy na frente do Home Assistant pode mandar o celular
+  guardar a página e os dados por 1 h. O painel agora busca sempre do app e se
+  recarrega sozinho quando o app é atualizado.
 - "Saia agora" e "chegando" tocam no próprio cartão, em vez de abrir outra
   notificação.
 - No iPhone, tocar no aviso abre o painel, e os avisos importantes passam pelo modo

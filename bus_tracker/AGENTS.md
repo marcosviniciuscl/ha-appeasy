@@ -49,7 +49,9 @@ segundo detecta embarque, passagem no ponto e chegada.
    entrar nos dois. Estado perdido vira aviso repetido ou ônibus esquecido.
 9. `_notificar` devolve `None` quando o HA não respondeu. Quem avisa só marca como
    avisado se o retorno não for `None`.
-10. O mapa mostra a rota de um ônibus por vez. Foi pedido do dono.
+10. Não confie no `no-store`: medido no HA do dono, a resposta chega de fora com
+    `max-age=3600`. Leitura do painel passa por `api()`, que torna a URL única.
+11. O mapa mostra a rota de um ônibus por vez. Foi pedido do dono.
 
 ## Testar
 
