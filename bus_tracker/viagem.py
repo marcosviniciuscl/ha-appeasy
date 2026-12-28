@@ -146,6 +146,35 @@ def _dist(a, b):
     return geo.haversine((a.lat, a.lon), (b.lat, b.lon))
 
 
+def parado_desde(trilha):
+    """Instante em que a posição do ônibus parou de mudar (None sem trilha)."""
+    if not trilha:
+        return None
+    ini = trilha[-1]
+    for q in reversed(trilha):
+        if geo.haversine(q[1:3], trilha[-1][1:3]) > 20:
+            break
+        ini = q
+    return ini[0]
+
+
+def onibus_sem_sinal(trilha, fix, rota):
+    """A cidade repete a última posição do ônibus e a pessoa seguiu nele?
+
+    Só vale se ela avançou pelo traçado em ritmo de veículo desde que a posição
+    parou de mudar: quem desce e sai andando não passa nesse teste.
+    """
+    desde = parado_desde(trilha)
+    if desde is None or rota is None or trilha[-1][0] - desde < 90 or fix.ts <= desde:
+        return False
+    if geo.haversine((fix.lat, fix.lon), trilha[-1][1:3]) < 300:
+        return False      # ida e volta na mesma rua confundem o traçado
+    s_f, off = rota.projetar((fix.lat, fix.lon))
+    andou = s_f - rota.projetar(trilha[-1][1:3])[0]
+    return (off <= 100 + min(fix.acc or 0, 100) and andou >= 300
+            and andou / (fix.ts - desde) * 3.6 >= 9)
+
+
 def trecho_junto(fixes, trilha):
     """Metros que a pessoa percorreu junto do ônibus até o último fix (0 = não)."""
     if len(fixes) < 2 or not junto(trilha, fixes[-1]):

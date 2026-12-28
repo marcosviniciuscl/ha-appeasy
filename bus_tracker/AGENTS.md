@@ -39,6 +39,8 @@ segundo detecta embarque, passagem no ponto e chegada.
    em `url`; `clickAction` e `alert_once` são do Android.
 5. A API da cidade falha e devolve listas vazias. Ausência momentânea não encerra
    viagem, e resposta vazia não fica em cache longo.
+   Ela também repete a mesma posição do ônibus por muitos minutos, com `em_movimento`
+   ligado. Posição repetida não prova que a pessoa desceu (`viagem.onibus_sem_sinal`).
 6. Previsão de chegada sai só de `_eta()` e `_minutos()`.
 7. Campo novo no trajeto precisa entrar em `_limpa_trajeto` (`webapp.py`), senão é
    descartado ao salvar. Ajuste novo precisa de padrão em `store.py`.

@@ -1633,6 +1633,18 @@ class Motor:
             self.registrar(f"Trajeto {trajeto_id}: {motivo}; sem novos avisos para "
                            + ", ".join(f"{dt:%H:%M}" for dt in novas))
 
+    def _viagem_encerrada(self, t):
+        """A viagem do horário que está valendo já foi resolvida?"""
+        feitas = self.encerradas.get(str(t.get("id")))
+        if not feitas:
+            return False
+        aj = self.cfg["ajustes"]
+        agora = datetime.now(_tz(aj["fuso"]))
+        abertas = [dt for dt, ini, fim in
+                   viagem.ocorrencias(t, agora, float(aj.get("janela_saida_min", 30)))
+                   if ini <= agora <= fim]
+        return bool(abertas) and all(dt in feitas for dt in abertas)
+
     def _trajeto(self, trajeto_id):
         return next((t for t in self.cfg.get("trajetos", [])
                      if str(t.get("id")) == str(trajeto_id)), None)
@@ -2371,10 +2383,26 @@ class Motor:
         raio = float(aj.get("raio_chegada_destino_m", 200) or 0)
         vel_min = float(aj.get("velocidade_min_kmh", 12))
 
+        # a cidade às vezes repete a mesma posição por muitos minutos: aí quem
+        # vale é o celular, até o ônibus voltar a se mexer no mapa
+        desde = viagem.parado_desde(trilha)
+        if r.get("sem_sinal") is not None and r["sem_sinal"] != desde:
+            r["sem_sinal"] = None
+        if fixes and r.get("sem_sinal") is None and viagem.onibus_sem_sinal(trilha, fixes[-1], rota):
+            r["sem_sinal"] = desde
+            r["fora"] = 0
+            self.registrar(f"Ônibus {r['bus_id']} sem sinal novo; seguindo pelo celular de "
+                           f"{pessoa['nome']}")
+        sem_sinal = r.get("sem_sinal") is not None
+        if sem_sinal:
+            bus = None
+
         s = bus.get("s") if bus else None
         vel = max((bus or {}).get("vel_kmh") or 0.0, vel_min)
+        off, idade_min = None, 0.0
         if s is None and rota and fixes:
             s, off = rota.projetar((fixes[-1].lat, fixes[-1].lon))
+            idade_min = max(0.0, agora - fixes[-1].ts) / 60
             if off > 500:
                 s = None
         restante = max(0.0, s_dest - s) if s is not None and s_dest is not None else None
@@ -2388,6 +2416,10 @@ class Motor:
             folga = raio + vel / 3.6 * float(aj.get("intervalo_segundos", 30))
             if not chegou and bus and restante is not None and restante <= folga:
                 chegou = True
+            # sem ônibus no mapa e com o GPS espaçado: já apareceu depois do ponto
+            if (not chegou and r.get("avisou_preparar") and not bus and restante == 0
+                    and geo.haversine((fixes[-1].lat, fixes[-1].lon), dest) <= 1000):
+                chegou = True
             if chegou or r.get("chegou"):
                 r["chegou"] = True
                 if self.push_destino(pessoa, r) is None:
@@ -2400,7 +2432,7 @@ class Motor:
         # desceu antes? precisa de duas posições novas seguidas longe do ônibus
         if trilha and fixes and fixes[-1].ts > r.get("fix_conferido", r["fix_visto"]):
             r["fix_conferido"] = fixes[-1].ts
-            d = viagem.dist_ao_rastro(trilha, fixes[-1])
+            d = off if sem_sinal else viagem.dist_ao_rastro(trilha, fixes[-1])
             if d is not None:
                 r["fora"] = r.get("fora", 0) + 1 if d > 500 else 0
         if r.get("fora", 0) >= 2:
@@ -2414,7 +2446,17 @@ class Motor:
                          cor="#22c55e")
             return
         base = {"linha": r["linha"], "cod_it": r["cod_it"], "vel_kmh": (bus or {}).get("vel_kmh")}
-        eta = self._minutos(base, s, s + restante)
+        # pelo celular: desconta o tempo desde a última posição dele
+        eta = max(0.0, self._minutos(base, s, s + restante) - idade_min)
+        if not bus and eta <= 2 and not r.get("avisou_preparar"):
+            # o próximo GPS do celular pode chegar só depois do ponto
+            if self._alerta(pessoa, chave, "🔔 Prepare-se para descer",
+                            f"{r.get('destino_nome') or 'Seu destino'} deve estar perto. "
+                            "O ônibus está sem sinal, então confira pela janela.",
+                            "mdi:bell-ring", "#f59e0b",
+                            {"action": f"PARAR|{chave}", "title": "Já desci"}, r=r,
+                            essencial=True):
+                r["avisou_preparar"] = True
         r["total_m"] = max(r.get("total_m", 0), restante, 1)
         self._cartao(pessoa, r, "bordo",
                      f"A bordo da {r['linha']}. Desça ~{self._hhmm(agora + eta * 60)}{{em}} em "
@@ -2494,6 +2536,13 @@ class Motor:
                 info = None
             if info:
                 info["rota"] = self._rota_da_viagem(info)
+                info["a_bordo"] = bool((self.rastreios.get(str(t.get("id"))) or {}).get("a_bordo"))
+                info["encerrada"] = self._viagem_encerrada(t)
+                if info["a_bordo"] or info["encerrada"]:
+                    # já embarcou ou já terminou: não há ponto de embarque a mostrar
+                    info["bus_id"], info["bus_ids"] = None, []
+                    if not info["a_bordo"]:
+                        info["rota"] = []
                 trajetos.append(info)
         pontos = []
         for (pid, sigla), alvo in list(self.alvos.items()):

@@ -11,6 +11,11 @@
 - **Embarque percebido antes**: se você estava no ponto quando o ônibus passou, basta
   uma posição sua junto dele, longe do ponto. Antes eram duas, e no iPhone a segunda
   pode demorar minutos.
+- **Ônibus sem sinal no meio da viagem**: a cidade às vezes repete a mesma posição do
+  ônibus por muitos minutos, e o app concluía que você tinha descido. Agora ele segue
+  pelo seu celular e, perto do destino, avisa para você se preparar.
+- **Mapa sem ponto de embarque depois que você embarca** ou quando a viagem já
+  terminou. A hora no topo do mapa acompanha os dados mostrados.
 - "Saia agora" e "chegando" tocam no próprio cartão, em vez de abrir outra
   notificação.
 - No iPhone, tocar no aviso abre o painel, e os avisos importantes passam pelo modo

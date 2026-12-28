@@ -656,3 +656,49 @@ def test_ficar_no_ponto_quando_o_onibus_passa_nao_e_embarque(mundo):
             m.pessoa(p(4000 + n[0] % 3 * 30, 10))
     m.rodar(hora(6), hora(7, 15), passo)
     assert not any("embarcou" in x["msg"] for x in m.motor.log)
+
+
+@pytest.mark.parametrize("gps_s", [60, 150, 300])
+def test_onibus_congelado_no_mapa_nao_encerra_a_viagem(mundo, gps_s):
+    """Viagem real de 28/12: a cidade repetiu a posição do ônibus por 15 min."""
+    m = mundo()
+    base = viagem_completa(m, gps_s)
+
+    def passo(s):
+        base(s)
+        if "b1" in m.bus:
+            m.bus["b1"] = min(m.bus["b1"], 4900)
+    vistos = []
+
+    def olhar(s):
+        passo(s)
+        for i in m.motor.estado_publico()["trajetos"] if s else []:
+            vistos.append((i["a_bordo"], i["encerrada"], i["bus_id"]))
+    m.rodar(hora(6, 20), hora(7, 10), olhar)
+    assert any(a for a, _, _ in vistos) and any(e for _, e, _ in vistos)
+    assert all(b is None for a, e, b in vistos if a or e)
+    msgs = " ".join(x["msg"] for x in m.motor.log)
+    assert "sem sinal novo" in msgs or "pelo traçado" in msgs
+    assert "saiu do ônibus" not in msgs
+    assert m.titulos().count("🔔 Prepare-se para descer") <= 1
+    assert m.titulos().count("🏁 Chegando ao destino") == 1
+    real = hora(6, 20) + timedelta(seconds=1296)
+    aviso = next(a for a, d in m.avisos()
+                 if "Prepare-se" in d["title"] or "Chegando ao destino" in d["title"])
+    assert timedelta(minutes=-4) <= aviso - real <= timedelta(0)
+
+
+def test_descer_de_onibus_parado_e_sair_andando_encerra(mundo):
+    """Ônibus quebrado em 6 km; a pessoa vai embora a pé, para fora da rota."""
+    m = mundo()
+    base = viagem_completa(m, 60)
+
+    def passo(s):
+        base(s)
+        m.bus["b1"] = min(1000 + s * 25 / 3.6, 6000)
+        if s >= 720:
+            m.pessoa(p(6000, 15 + (s - 720) * 1.3), acc=20)
+    m.rodar(hora(6, 20), hora(7, 10), passo)
+    msgs = " ".join(x["msg"] for x in m.motor.log)
+    assert "saiu do ônibus" in msgs and "sem sinal novo" not in msgs
+    assert "🏁 Chegando ao destino" not in m.titulos()

@@ -1252,6 +1252,7 @@ function iniciarMapa(){
 async function carregarMapa(primeiro){
   iniciarMapa();
   const d = await api("/api/mapa");
+  if (d.ultimo_ciclo) document.getElementById("hdr-ciclo").textContent = fmtHora(d.ultimo_ciclo);
   trajetosLive = d.trajetos||[];
   rastreiosLive = d.rastreios||[];
   const norm = s => String(s||"").replace(/^0+/,"") || "0";
@@ -1400,7 +1401,7 @@ async function carregarMapa(primeiro){
       return `<div class="item"><div>
         <div class="nome">${esc(t.pessoa)} · ${esc(linhas)}${t.destino && t.destino.nome ? " → "+esc(t.destino.nome) : ""}</div>
         <div class="meta">${esc(tipoTxt)}${fora}</div>
-        <div class="meta">${t.chegou ? "você chegou ao destino 🏁" : esc(textoViagem(t.id) || "sem ônibus indo ao destino agora")}</div>
+        <div class="meta">${t.chegou ? "você chegou ao destino 🏁" : esc(textoViagem(t.id) || (t.encerrada ? "viagem deste horário encerrada" : "") || "sem ônibus indo ao destino agora")}</div>
       </div></div>`;
     }
     let status;
@@ -1974,6 +1975,10 @@ setInterval(()=>carregarMapa(), 12000);
 setInterval(()=>{ if (document.getElementById("s-onibus").classList.contains("on")) carregarOnibus(); }, 12000);
 setInterval(laçoMapa, 15000);
 setInterval(carregarEstado, 60000);
+// o celular congela a página em segundo plano: ao voltar, atualiza na hora
+document.addEventListener("visibilitychange", ()=>{
+  if (!document.hidden && est){ carregarMapa(); carregarEstado(); }
+});
 
 (async function init(){
   document.querySelectorAll("select").forEach(aprimorarSelect);
