@@ -142,13 +142,6 @@ def _parecidos(chave, dia):
             yield d
 
 
-def conhece(sigla, cod_it, dia, minuto):
-    """Já olhou esta hora em dias parecidos suficientes para dizer o que acontece?"""
-    with _lock:
-        n = sum(minuto // 60 in d["h"] for d in _parecidos(_chave(sigla, cod_it), dia))
-    return n >= DIAS_MIN
-
-
 def habituais(sigla, cod_it, dia):
     """[minuto do dia] das saídas que costumam acontecer em dias como `dia`."""
     with _lock:

@@ -13,7 +13,6 @@ import json
 import logging
 import os
 import re
-import threading
 import time
 import uuid
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -21,9 +20,8 @@ from urllib.parse import parse_qs, urlparse
 
 import requests
 
+import diario
 import geo
-import ha
-import rotas
 import siumobile as api
 
 log = logging.getLogger("bus_tracker.web")
@@ -289,13 +287,9 @@ class Handler(BaseHTTPRequestHandler):
             paradas.sort(key=lambda x: x["dist"])
             return self._json({"ok": True, "raio": raio, "paradas": paradas})
         if caminho == "/api/log":
-            return self._json({"log": list(motor.log)})
-        if caminho == "/api/painel":
-            try:
-                html = open(os.path.join(DIR_WEB, "index.html"), encoding="utf-8").read()
-            except Exception as e:
-                return self._erro(f"index.html: {e}", 500)
-            return self._json({"ok": True, "html_len": len(html)})
+            return self._json({"log": list(motor.log), "diag": list(motor.log_diag)})
+        if caminho == "/api/diario":
+            return self._json({"viagens": diario.listar()})
         return self._erro("rota desconhecida", 404)
 
     def do_POST(self):
@@ -341,36 +335,8 @@ class Handler(BaseHTTPRequestHandler):
             for chave in ("onibus", "pessoas"):
                 if chave in corpo:
                     mapa[chave] = sorted({str(x) for x in (corpo[chave] or [])})
-            for chave in ("rotas", "pontos"):
-                if chave in corpo:
-                    mapa[chave] = bool(corpo[chave])
             motor.salvar(cfg)
             return self._json({"ok": True, "mapa": mapa})
-
-        if caminho == "/api/regras":
-            regra = corpo.get("regra") or corpo
-            regra = self._limpa_regra(regra)
-            if not regra.get("linha"):
-                return self._erro("informe a linha")
-            if not regra.get("pessoas"):
-                return self._erro("selecione ao menos uma pessoa")
-            lista = cfg.setdefault("regras", [])
-            for i, r in enumerate(lista):
-                if r.get("id") == regra["id"]:
-                    lista[i] = regra
-                    break
-            else:
-                lista.append(regra)
-            motor.salvar(cfg)
-            motor.registrar(f"Aviso salvo: linha {regra['linha']} · {len(regra['pessoas'])} pessoa(s)")
-            return self._json({"ok": True, "regra": regra})
-
-        if caminho.startswith("/api/regras/"):
-            rid = caminho.rsplit("/", 1)[-1]
-            cfg["regras"] = [r for r in cfg.get("regras", []) if r.get("id") != rid]
-            motor.salvar(cfg)
-            motor.registrar("Aviso removido")
-            return self._json({"ok": True})
 
         if caminho == "/api/pessoas":
             pessoa = corpo.get("pessoa") or corpo
@@ -379,6 +345,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._erro("informe o nome")
             if not pessoa.get("notify"):
                 return self._erro("escolha o celular que recebe as notificações")
+            if pessoa["ativo"] and motor.celular_existe(pessoa["notify"]) is False:
+                return self._erro(f"o Home Assistant não tem o serviço {pessoa['notify']}; "
+                                  "escolha um celular da lista")
             lista = cfg.setdefault("pessoas", [])
             for i, p in enumerate(lista):
                 if p.get("id") == pessoa["id"]:
@@ -393,34 +362,10 @@ class Handler(BaseHTTPRequestHandler):
         if caminho.startswith("/api/pessoas/"):
             pid = caminho.rsplit("/", 1)[-1]
             cfg["pessoas"] = [p for p in cfg.get("pessoas", []) if p.get("id") != pid]
-            for r in cfg.get("regras", []):
-                r["pessoas"] = [x for x in r.get("pessoas", []) if x != pid]
             cfg.setdefault("mapa", {}).setdefault("pessoas", [])
             cfg["mapa"]["pessoas"] = [x for x in cfg["mapa"]["pessoas"] if x != pid]
             motor.salvar(cfg)
             return self._json({"ok": True})
-
-        if caminho == "/api/casa":
-            casa = cfg.setdefault("casa", {})
-            if "entidade" in corpo:
-                casa["entidade"] = str(corpo.get("entidade") or "").strip()
-            if "raio" in corpo:
-                try:
-                    casa["raio"] = max(30, int(corpo["raio"]))
-                except (TypeError, ValueError):
-                    pass
-            if "lat" in corpo and "lon" in corpo:
-                try:
-                    casa["lat"] = float(corpo["lat"])
-                    casa["lon"] = float(corpo["lon"])
-                except (TypeError, ValueError):
-                    casa["lat"] = casa["lon"] = None
-            if "osrm_base" in corpo:
-                cfg["ajustes"]["osrm_base"] = str(corpo.get("osrm_base") or "").strip()
-                rotas.configurar(cfg["ajustes"]["osrm_base"])
-            motor.salvar(cfg)
-            motor.registrar("Casa/zonas atualizadas")
-            return self._json({"ok": True, "casa": casa})
 
         if caminho == "/api/trajetos":
             trajeto = self._limpa_trajeto(corpo.get("trajeto") or corpo)
@@ -434,7 +379,7 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 lista.append(trajeto)
             motor.salvar(cfg)
-            linhas_txt = ", ".join(trajeto["linhas"]) or "todas do destino"
+            linhas_txt = ", ".join(trajeto["linhas"]) or "as monitoradas"
             motor.registrar(f"Trajeto salvo: {linhas_txt} · "
                             f"{len(trajeto['horarios'])} horário(s)")
             return self._json({"ok": True, "trajeto": trajeto})
@@ -456,7 +401,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._erro("não achei ônibus perto de " + pessoa["nome"], 404)
             bus = info["onibus"][0] if info["onibus"] else {"id": "0", "eta_min": None,
                                                             "risco": "sem-previsao"}
-            motor.enviar_saida(info, bus)
+            if not motor.enviar_saida(info, bus):
+                return self._erro("o Home Assistant não entregou o aviso; confira o celular "
+                                  "em Pessoas", 502)
             return self._json({"ok": True, "info": info})
 
         if caminho == "/api/trajeto_candidatos":
@@ -471,10 +418,6 @@ class Handler(BaseHTTPRequestHandler):
             pessoas, rastreadores, notificacoes = motor.pessoas_ha()
             return self._json({"pessoas": pessoas, "rastreadores": rastreadores, "notificacoes": notificacoes})
 
-        if caminho == "/api/atualizar":
-            threading.Thread(target=motor.ciclo, daemon=True).start()
-            return self._json({"ok": True})
-
         if caminho.startswith("/api/parar/"):
             chave = caminho.rsplit("/", 1)[-1]
             return self._json({"ok": motor.parar_pelo_usuario(chave)})
@@ -485,60 +428,24 @@ class Handler(BaseHTTPRequestHandler):
             pessoa = pessoas.get(pid)
             if not pessoa:
                 return self._erro("pessoa não encontrada", 404)
-            motor._notificar(
+            ok = motor._notificar(
                 pessoa,
                 "🚌 Teste do Bus Tracker",
                 "Se você está vendo isso, os avisos estão funcionando.",
                 {"tag": "bustracker_teste",
                  "actions": [
-                     {"action": f"RECUSAR|{pid}|085|0", "title": "Ok"},
+                     {"action": "OK", "title": "Ok"},
                  ]},
             )
+            if not ok:
+                return self._erro("o Home Assistant não entregou o teste; confira o celular "
+                                  "escolhido", 502)
             motor.registrar(f"Notificação de teste enviada a {pessoa['nome']}")
             return self._json({"ok": True})
-
-        if caminho == "/api/agora":
-            """Dispara um aviso imediato (ignora horário e cooldown) — usado no botão Testar."""
-            pid = corpo.get("pessoa")
-            sigla = corpo.get("linha")
-            pessoas = {p["id"]: p for p in cfg.get("pessoas", [])}
-            pessoa = pessoas.get(pid)
-            if not pessoa or not sigla:
-                return self._erro("informe pessoa e linha")
-            alvo = motor.alvo(pessoa, sigla, forcar=True)
-            if not alvo or alvo.get("passa_a_m") is None:
-                return self._erro("essa linha não passa perto de " + pessoa["nome"], 404)
-            lista = motor.candidatos(sigla, alvo, 10 ** 7)
-            if not lista:
-                return self._erro("nenhum ônibus dessa linha no mapa agora", 404)
-            bus = lista[0]
-            motor.enviar_aviso({"id": "teste", "linha": sigla}, pessoa, bus, alvo)
-            return self._json({"ok": True, "veiculo": bus["id"], "dist_ponto": round(bus["dist_ponto"]),
-                               "eta_min": bus["eta_min"],
-                               "ponto": alvo.get("parada") or {"nome": f"onde o ônibus passa ({round(alvo.get('passa_a_m') or 0)} m de você)"}})
 
         return self._erro("rota desconhecida", 404)
 
     # ------------------------------------------------------------- sanitização
-    def _limpa_regra(self, regra):
-        dias = []
-        for d in regra.get("dias") or []:
-            try:
-                d = int(d)
-            except (TypeError, ValueError):
-                continue
-            if 0 <= d <= 6:
-                dias.append(d)
-        return {
-            "id": str(regra.get("id") or uuid.uuid4().hex[:8]),
-            "ativo": bool(regra.get("ativo", True)),
-            "linha": str(regra.get("linha") or "").strip(),
-            "pessoas": [str(p) for p in (regra.get("pessoas") or [])],
-            "dias": sorted(set(dias)) if dias else list(range(7)),
-            "inicio": self._hora(regra.get("inicio"), "00:00"),
-            "fim": self._hora(regra.get("fim"), "23:59"),
-        }
-
     def _limpa_pessoa(self, pessoa):
         return {
             "id": str(pessoa.get("id") or uuid.uuid4().hex[:8]),
@@ -631,10 +538,9 @@ class Handler(BaseHTTPRequestHandler):
         return {
             "ok": True,
             "ajustes": cfg["ajustes"],
-            "pessoas": cfg.get("pessoas", []),
-            "regras": cfg.get("regras", []),
+            "pessoas": [{**p, "celular_ok": motor.celular_existe(p.get("notify"))}
+                        for p in cfg.get("pessoas", [])],
             "trajetos": cfg.get("trajetos", []),
-            "casa": cfg.get("casa", {}),
             "mapa": cfg.get("mapa", {}),
             "cidade": api.cidade_atual(),
             "cidades": api.cidades(),

@@ -29,32 +29,26 @@ def token():
             or os.environ.get("HASSIO_TOKEN") or "")
 
 
-_ingress_cache = None
+_painel_cache = ""
 
 
-def ingress_url():
-    """URL do painel do App via ingress (ex.: /api/hassio_ingress/<token>/).
+def painel_url():
+    """Caminho do painel dentro do Home Assistant, ex.: /app/<slug>.
 
-    Usada como `clickAction` das notificações: tocar no aviso abre o App no mapa.
+    Usado no toque das notificações. O endereço do ingress (/api/hassio_ingress/...)
+    não serve: abre sem a sessão do painel.
     """
-    global _ingress_cache
-    if _ingress_cache is not None:
-        return _ingress_cache
-    url = ""
+    global _painel_cache
+    if _painel_cache:
+        return _painel_cache
     try:
         r = requests.get(f"{SUPERVISOR}/addons/self/info",
                          headers={"Authorization": f"Bearer {token()}"}, timeout=8)
-        if r.status_code == 200:
-            d = (r.json() or {}).get("data") or {}
-            base = (d.get("ingress_url") or "").rstrip("/")
-            entry = (d.get("ingress_entry") or "/").strip()
-            if not entry.startswith("/"):
-                entry = "/" + entry
-            url = base + entry if base else ""
+        slug = ((r.json() or {}).get("data") or {}).get("slug") if r.status_code == 200 else ""
+        _painel_cache = f"/app/{slug}" if slug else ""
     except Exception as e:
-        log.debug(f"ingress_url: {e}")
-    _ingress_cache = url
-    return url
+        log.debug(f"painel_url: {e}")
+    return _painel_cache
 
 
 def _headers():

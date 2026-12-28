@@ -11,6 +11,7 @@ guia a pessoa até descer. O comportamento para o usuário está em `DOCS.md`.
 | `viagem.py` | Regras puras: janela do horário, zona de saída, embarque |
 | `percurso.py` | Caminho real aprendido (`/data/percursos.json`) |
 | `saidas.py` | Saídas reais do terminal (`/data/saidas.json`) |
+| `diario.py` | Previsto e real de cada viagem (`/data/diario.json`) |
 | `tempos.py` | Tempo real por trecho (`/data/tempos.json`) |
 | `siumobile.py` | Cliente da API da cidade |
 | `rotas.py`, `geo.py` | Caminhada por ruas (OSRM) e geometria |
@@ -32,16 +33,18 @@ segundo detecta embarque, passagem no ponto e chegada.
    envio passa por `_notificar`. Fora da janela do trajeto, nenhum envio.
 3. Toda decisão de horário passa por `situacao()`. Não compare horas em outro lugar.
 4. Uma viagem tem um cartão (`_cartao`, tag `onibus_viagem_<id>`), que é uma
-   notificação comum trocada pela tag. Live Activity é opção desligada: no iPhone ela
-   pode não aparecer ou congelar sem erro no HA (home-assistant/iOS #6332, #6455).
-   Nenhum aviso importante pode depender só dela. "Em X min" no texto só com `{em}`,
+   notificação comum trocada pela tag. Live Activity foi removida: no iPhone ela pode
+   não aparecer ou congelar sem erro no HA (home-assistant/iOS #6332, #6455). "Em X min" no texto só com `{em}`,
    que faz o cartão ser reenviado conforme o tempo passa.
    No iPhone, som e urgência vão em `push` (`sound`, `interruption-level`) e o toque
-   em `url`; `clickAction` e `alert_once` são do Android.
+   em `url`; `clickAction` e `alert_once` são do Android. O toque abre `/app/<slug>`,
+   nunca o endereço do ingress.
 5. A API da cidade falha e devolve listas vazias. Ausência momentânea não encerra
    viagem, e resposta vazia não fica em cache longo.
    Ela também repete a mesma posição do ônibus por muitos minutos, com `em_movimento`
-   ligado. Posição repetida não prova que a pessoa desceu (`viagem.onibus_sem_sinal`).
+   ligado. Posição repetida não prova que a pessoa desceu (`viagem.onibus_sem_sinal`)
+   nem que o ônibus parou: `_eta()` desconta esse tempo (`_sem_sinal`). A lista de
+   itinerários também volta incompleta; `_itinerarios` junta, não substitui.
 6. Previsão de chegada sai só de `_eta()` e `_minutos()`.
 7. Campo novo no trajeto precisa entrar em `_limpa_trajeto` (`webapp.py`), senão é
    descartado ao salvar. Ajuste novo precisa de padrão em `store.py`.
@@ -53,8 +56,12 @@ segundo detecta embarque, passagem no ponto e chegada.
 10. Não confie no `no-store`: medido no HA do dono, a resposta chega de fora com
     `max-age=3600`. Leitura do painel passa por `api()`, que torna a URL única.
 11. O quadro da cidade lista saídas que não existem. Só `saidas.habituais` pode ser
-    apresentado como certo; horário da cidade aparece como não confirmado.
+    mostrado.
 12. O mapa mostra a rota de um ônibus por vez. Foi pedido do dono.
+13. O dono prefere tirar função a acumular ajuste. Ajuste novo só vai para o painel se a
+    pessoa precisar mexer nele; o resto fica como padrão em `store.py`.
+14. Fato novo da viagem (aviso, passagem, embarque, sinal) vai para o diário, que é como
+    se confere se uma mudança melhorou algo numa viagem real.
 
 ## Testar
 
@@ -74,7 +81,7 @@ terminal). Diga isso ao entregar.
 
 ## Ver o app rodando
 
-Pelo Ingress: `/api/log` (atividade), `/api/mapa` (ônibus, trajetos, viagens) e
+Pelo Ingress: `/api/log` (atividade), `/api/diario` (viagens passadas), `/api/mapa` (ônibus, trajetos, viagens) e
 `/api/estado` (configuração). Ajustes → *Log detalhado* mostra cada decisão.
 
 ## Publicar

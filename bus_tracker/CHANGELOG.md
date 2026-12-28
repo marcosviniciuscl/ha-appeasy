@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.519.0
+
+- **Ônibus sem sinal enquanto você espera**: a cidade às vezes repete a mesma posição por
+  muitos minutos, e o cartão ficava em "7 min" sem parar. Agora ele diz desde quando
+  não há sinal novo, mantém a hora prevista e, 5 min depois dela, procura outro ônibus.
+  O mapa e a lista também mostram "sem sinal".
+- **Diário de viagem** (em Ajustes): para cada viagem, a hora prevista e a hora em que o
+  ônibus passou no ponto, o embarque, os avisos enviados e os períodos sem sinal.
+  Guarda as últimas 60.
+- **Botão do olho**: só enquadra o que está no mapa. Antes trocava as linhas monitoradas
+  pelas que estavam rodando naquela hora.
+- **Os dois sentidos da linha**: uma consulta incompleta à cidade tirava um sentido do
+  mapa por até 10 min.
+- **Tocar na notificação** abre o painel. O endereço enviado antes estava errado.
+- **Celular inexistente**: o app não salva mais uma pessoa com um serviço de notificação
+  que o Home Assistant não tem, e marca em vermelho as que já estavam assim.
+- O registro de atividade não perde mais os eventos importantes quando o log detalhado
+  está ligado.
+- **Removidos**: botão e lista de pontos de embarque no mapa, avisos antigos por linha,
+  cartão ao vivo (Live Activity), descoberta de linhas da cidade, cadastro da casa e a
+  maior parte dos ajustes. Os valores já salvos desses ajustes continuam valendo.
+- O horário de saída que só existe no quadro da cidade não aparece mais no cartão. Vale
+  a saída que o app já viu acontecer.
+
 ## 0.518.0
 
 - **Barra no topo**: ônibus, pessoas, online e hora ficam numa barra só, encostada no

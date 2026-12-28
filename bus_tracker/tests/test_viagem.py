@@ -11,6 +11,7 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+import diario
 import engine
 import geo
 import ha
@@ -46,6 +47,7 @@ class Mundo:
         api._previsoes_cache.clear()
         tempos.limpar()
         saidas.limpar()
+        diario.limpar()
         percurso._dados.clear()
         percurso.limpar_cache()
         rota = geo.Rota([p(m) for m in range(0, 12001, 200)])
@@ -60,7 +62,7 @@ class Mundo:
         mp.setattr(engine.time, "time", lambda: self.agora.timestamp())
         mp.setattr(engine.time, "sleep", lambda s: None)
         mp.setattr(ha, "estado", lambda e, ttl=0: None if self.ha_fora else self.estados.get(e))
-        mp.setattr(ha, "ingress_url", lambda: "")
+        mp.setattr(ha, "painel_url", lambda: "/app/x")
         mp.setattr(ha, "remover_estado", lambda e: None)
         mp.setattr(ha, "chamar_servico", self._servico)
         linha = {"cod": 1, "sgl": "001", "nom": "TESTE"}
@@ -76,6 +78,7 @@ class Mundo:
         mp.setattr(store, "salvar_viagens", self._gravar)
         mp.setattr(store, "carregar_viagens", lambda: json.loads(self.disco or "null"))
         mp.setattr(saidas, "salvar", lambda force=False: None)
+        mp.setattr(diario, "_salvar", lambda: None)
         mp.setattr(tempos, "salvar", lambda force=False: None)
         mp.setattr(percurso, "salvar", lambda force=False: None)
         mp.setattr(engine.rotas_ruas, "caminhada", lambda a, b: {
@@ -324,16 +327,13 @@ def test_resumo_na_hora_mesmo_sem_onibus(mundo):
     assert "Nenhum ônibus vindo" in d["message"]
 
 
-def test_resumo_usa_a_saida_do_terminal(mundo):
+def test_horario_do_quadro_da_cidade_nao_aparece(mundo):
+    """Muitos horários do quadro não existem: só vale saída que o app já viu."""
     m = livre(mundo)
-    m.previsoes = [{"prev": "SAÍDA: 17:20", "codItinerario": 7},
-                   {"prev": "SAÍDA: 17:45", "codItinerario": 7},
-                   {"prev": "SAÍDA: 18:30", "codItinerario": 7}]
+    m.previsoes = [{"prev": "SAÍDA: 17:45", "codItinerario": 7}]
     m.rodar(hora(17), hora(17, 35), lambda s: None)
     (_, d), = m.avisos()
-    # 4 km a 18 km/h = 13 min depois da saída; 12 min a pé + 2 de margem
-    assert "prevista às 17:45, ainda não confirmada" in d["message"]
-    assert "passa ~17:58. Saia às 17:44" in d["message"]
+    assert "17:45" not in d["message"] and "Nenhum ônibus vindo" in d["message"]
 
 
 def test_sem_onibus_toca_quando_aparece_um(mundo):
@@ -494,7 +494,7 @@ def test_sem_desvio_o_caminho_real_e_o_oficial(monkeypatch):
     assert [q[1:] for q in info["pontos"]] == rota.pts
 
 
-def test_cartao_comum_conta_os_minutos_e_nao_usa_live_activity(mundo):
+def test_cartao_conta_os_minutos(mundo):
     m = livre(mundo, zona_saida="zone.trabalho")
     m.rodar(hora(16), hora(20), ida_do_trabalho(m, 95 * 60))
     assert not any("live_update" in d["data"] for _, d in m.envios)
@@ -504,16 +504,6 @@ def test_cartao_comum_conta_os_minutos_e_nao_usa_live_activity(mundo):
                if "A bordo" in d["message"]]
     assert no_ponto and len(a_bordo) >= 4
     assert a_bordo == sorted(a_bordo, reverse=True) and a_bordo[-1] <= 3
-
-
-def test_modo_ao_vivo_opcional(mundo):
-    m = livre(mundo, zona_saida="zone.trabalho")
-    m.cfg["ajustes"]["cartao_ao_vivo"] = True
-    m.rodar(hora(16), hora(20), ida_do_trabalho(m, 95 * 60))
-    assert all(d["data"]["live_update"] for _, d in cartoes(m))
-    assert "Sai agora para pegar a linha 001" in m.titulos()
-    assert "🚌 Ônibus chegando!" in m.titulos()
-    assert m.titulos().count("🏁 Chegando ao destino") == 1
 
 
 # -------------------------------------------------- reinício no meio da viagem
@@ -745,10 +735,10 @@ def test_saida_rara_ou_pouco_observada_nao_vale(mundo):
     for d in dias[:2]:
         saidas.olhou("001", 7, d.replace(hour=9))
         ver_saida(d, 9, 0)
-    assert saidas.habituais("001", 7, hoje) == [] and not saidas.conhece("001", 7, hoje, 540)
+    assert saidas.habituais("001", 7, hoje) == []
     for d in dias[2:]:
         saidas.olhou("001", 7, d.replace(hour=9))
-    assert saidas.conhece("001", 7, hoje, 540) and saidas.habituais("001", 7, hoje) == []
+    assert saidas.habituais("001", 7, hoje) == []
 
 
 def test_ciclo_grava_a_saida(mundo):
@@ -759,3 +749,152 @@ def test_ciclo_grava_a_saida(mundo):
     (d,), = [list(dias.values())]
     assert chave == "1|7" and d["h"] == [8]
     assert len(d["s"]) == 1 and abs(d["s"][0] - (8 * 60 + 10)) <= 2
+
+
+# ------------------------------------------------ ônibus sem sinal na espera
+def congela(m, em, ate_s, v=25 / 3.6):
+    """b1 anda a 25 km/h, mas a cidade repete a posição `em` até `ate_s`."""
+    def passo(s):
+        x = 1000 + s * v
+        m.pessoa(p(4000, 20))
+        m.bus = {"b1": min(x, em) if s < ate_s else x} if x <= 12000 or s < ate_s else {}
+    return passo
+
+
+def test_onibus_congelado_na_espera_nao_promete_a_mesma_hora(mundo):
+    """Viagem de 28/12: posição repetida por 40 min. Antes o cartão ficava em 7 min."""
+    m = mundo()
+    m.rodar(hora(6, 20), hora(6, 55), congela(m, 2000, 1e9))
+    textos = [(a, d["message"]) for a, d in cartoes(m)]
+    aviso = next(a for a, t in textos if "sem sinal novo desde 06:22" in t)
+    assert aviso <= hora(6, 27)
+    # a hora prometida não anda para a frente enquanto não chega posição nova
+    horas = {re.search(r"~(\d\d:\d\d)", t).group(1) for _, t in textos if "sem sinal novo" in t}
+    assert len(horas) == 1 and any("devia ter passado" in t for _, t in textos)
+    assert "já pode ter passado. Aviso quando aparecer outro" in textos[-1][1]
+    assert textos[-1][0] <= hora(6, 38)
+    assert len(textos) <= 9
+
+
+def test_onibus_que_descongela_volta_ao_normal(mundo):
+    m = mundo()
+    m.rodar(hora(6, 20), hora(6, 40), congela(m, 2000, 380))
+    textos = [d["message"] for _, d in cartoes(m)]
+    i = next(i for i, t in enumerate(textos) if "sem sinal" in t)
+    assert any("001 passa ~" in t or "chegando ao ponto" in t for t in textos[i + 1:])
+    assert not any("km/h" in t for t in textos)
+    assert max(b["vel_kmh"] for b in m.motor.onibus.values()) < 40    # o pulo não é velocidade
+
+
+def test_congelado_da_lugar_ao_proximo_onibus(mundo):
+    m = mundo()
+    base = congela(m, 2000, 1e9)
+
+    def passo(s):
+        base(s)
+        m.bus["b2"] = max(0, (s - 600) * 25 / 3.6)
+    m.rodar(hora(6, 20), hora(6, 50), passo)
+    assert any(x["msg"].startswith("Acompanhando linha 001 (veículo b2)") for x in m.motor.log)
+
+
+def test_parado_no_terminal_nao_e_falta_de_sinal(mundo):
+    m = mundo()
+    m.rodar(hora(6, 20), hora(6, 50), lambda s: m.bus.update(b1=0))
+    assert not any(b["sem_sinal"] for b in m.motor.estado_publico()["onibus"])
+    assert not any("sem sinal" in d["message"] for _, d in m.envios)
+
+
+def test_consulta_parcial_nao_derruba_um_sentido(mundo, monkeypatch):
+    m = mundo()
+    n = [0]
+
+    def its(*_):
+        n[0] += 1
+        return [7] if n[0] == 1 else [8]
+    monkeypatch.setattr(api, "itinerarios_da_linha", its)
+    monkeypatch.setattr(api, "veiculos_do_itinerario",
+                        lambda c: m._veiculos(c) if c == 7 else [])
+    m.rodar(hora(6), hora(8), lambda s: m.bus.update(b1=500 + s))
+    assert "b1" in m.motor.onibus and n[0] > 1
+    m.bus.clear()
+    m.rodar(hora(8), hora(9, 15), lambda s: None)        # sem ônibus e sem previsão: sai
+    assert [c for c, _ in m.motor.itinerarios["1"]["its"]] == [8]
+
+
+# ------------------------------------------------------------------- diário
+def test_diario_compara_previsto_e_real(mundo):
+    m = mundo()
+    m.rodar(hora(6, 20), hora(7, 30), viagem_completa(m, 60))
+    (v,), json_ok = diario.listar(), json.dumps(diario.listar())
+    assert json_ok and v["resultado"] == "chegou ao destino" and v["destino"] == "P10000"
+    b = next(x for x in v["onibus"] if x["id"] == "b1")
+    real = (hora(6, 20) + timedelta(seconds=432)).timestamp()     # 3 km a 25 km/h
+    assert b["passou"][0] <= real <= b["passou"][1] and b["passou"][1] - b["passou"][0] <= 60
+    assert abs(b["previsoes"][-1][1] - real) < 180
+    assert v["embarque"][1] == "b1" and v["embarque"][0] >= real
+    assert any("Desça em P10000" in txt for _, _, txt in v["avisos"])
+    assert v["fim"] > v["embarque"][0]
+
+
+def test_diario_nao_da_hora_falsa_com_onibus_congelado(mundo):
+    m = mundo()
+    m.rodar(hora(6, 20), hora(6, 50), congela(m, 3000, 720))
+    m.motor.parar_pelo_usuario("t1")
+    v = diario.listar()[0]
+    b = next(x for x in v["onibus"] if x["id"] == "b1")
+    assert b["passou"][1] - b["passou"][0] > 300
+    assert v["sem_sinal"] and all(f for _, f in v["sem_sinal"])
+
+
+@pytest.mark.parametrize("minuto", [4, 8, 14])
+def test_diario_sobrevive_a_reinicio(mundo, minuto):
+    m = mundo()
+    m.rodar(hora(6, 20), hora(7, 30),
+            com_paradas(m, viagem_completa(m, 60), {minuto * 60: m.reiniciar}))
+    (v,) = diario.listar()
+    assert v["embarque"] and v["onibus"][0]["previsoes"]
+
+
+def test_diagnostico_nao_empurra_o_resto_do_registro(mundo):
+    m = mundo()
+    m.cfg["ajustes"]["diagnostico"] = True
+    m.rodar(hora(6, 20), hora(7, 30), viagem_completa(m, 60))
+    assert any("embarcou" in x["msg"] for x in m.motor.log)
+    assert m.motor.log_diag and not any("[diag" in x["msg"] for x in m.motor.log)
+
+
+# ------------------------------------------------------ celular e notificação
+def test_toque_abre_o_painel(monkeypatch):
+    class R:
+        status_code = 200
+
+        def json(self):
+            return {"data": {"slug": "abc_bus_tracker", "ingress_url": "/api/hassio_ingress/T/",
+                             "ingress_entry": "/api/hassio_ingress/T"}}
+    monkeypatch.setattr(ha.requests, "get", lambda *a, **k: R())
+    monkeypatch.setattr(ha, "_painel_cache", "")
+    assert ha.painel_url() == "/app/abc_bus_tracker"
+
+
+def test_celular_que_nao_existe(mundo, monkeypatch):
+    m = mundo()
+    monkeypatch.setattr(ha, "estados", lambda: [])
+    monkeypatch.setattr(ha, "servicos", lambda: [
+        {"domain": "notify", "services": {"mobile_app_x": {}, "familia": {}}}])
+    m.agora = hora(12)
+    assert m.motor.celular_existe("notify.mobile_app_x") and m.motor.celular_existe("familia")
+    assert m.motor.celular_existe("Fulana") is False
+    monkeypatch.setattr(ha, "servicos", lambda: [])
+    m.agora = hora(13)
+    assert m.motor.celular_existe("Fulana") is None       # HA fora do ar não acusa ninguém
+
+
+def test_config_antiga_perde_o_que_saiu(monkeypatch, tmp_path):
+    arq = tmp_path / "c.json"
+    arq.write_text(json.dumps({"regras": [{"id": "1"}], "historico": [], "ajustes": {
+        "cartao_ao_vivo": True, "trajetos_sem_linha": "cidade", "margem_embarque_min": 5},
+        "mapa": {"onibus": ["085"], "pontos": True}}))
+    monkeypatch.setattr(store, "ARQ_CONFIG", str(arq))
+    cfg = store.carregar()
+    assert "regras" not in cfg and "cartao_ao_vivo" not in cfg["ajustes"]
+    assert cfg["ajustes"]["margem_embarque_min"] == 5 and cfg["mapa"]["onibus"] == ["085"]

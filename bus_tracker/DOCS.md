@@ -2,8 +2,7 @@
 
 Rastreia ônibus **ao vivo** das cidades que usam o sistema **SIUMobile**
 (TACOM / CIT-Siu) e mostra tudo num **painel dentro do Home Assistant**, além de
-enviar avisos de aproximação e conduzir um rastreio ao vivo no celular
-(Live Activity no iPhone).
+enviar avisos no celular e acompanhar a viagem até você descer.
 
 Funciona com **Feira de Santana (BA)**, **Belo Horizonte (MG)** e **Teresina (PI)**, e aceita
 qualquer outra cidade que use o mesmo sistema por configuração manual.
@@ -16,7 +15,7 @@ qualquer outra cidade que use o mesmo sistema por configuração manual.
 2. Em **Ônibus**, escolha quais linhas e pessoas aparecem no mapa.
 3. Em **Pessoas**, cadastre quem recebe avisos (celular + localização do HA).
 4. Em **Trajetos**, cadastre os ônibus que cada pessoa pega e os horários.
-5. Em **Ajustes**, calibre distância, velocidade a pé, tempo entre avisos e fuso.
+5. Em **Ajustes**, diga sua velocidade a pé, a folga no ponto e o limite de avisos.
 
 ## Trajetos e caminhada
 
@@ -25,13 +24,10 @@ horários** e o **ponto de destino** (onde vai descer). É possível ter **vári
 trajetos** por pessoa e **vários horários** por trajeto.
 
 A linha **não é obrigatória**: dá para escolher **várias linhas** e, deixando
-vazio, o app usa as **linhas monitoradas que passam pelo destino** (padrão) ou
-descobre as **linhas da cidade** que atendem o destino (veja **Ajustes →
-Comportamento → Trajeto sem linha escolhida**). O ponto de destino sai da lista
-pesquisável ou é escolhido **direto no mapa** (botão *Escolher no mapa*): toque
-no mapa para carregar as paradas num **raio configurável** (Ajustes → *Raio de
-busca do destino no mapa*, padrão 3 km) e toque na parada desejada — só é aceito
-um ponto que existe de verdade.
+vazio, o app usa as **linhas monitoradas que passam pelo destino**. O ponto de destino
+sai da lista pesquisável ou é escolhido **direto no mapa** (botão *Escolher no mapa*):
+toque no mapa para carregar as paradas num raio de 3 km e toque na parada desejada. Só é
+aceito um ponto que existe de verdade.
 
 ### O que o horário significa
 
@@ -58,15 +54,13 @@ Com isso o App calcula e mostra:
   sejam paradas oficiais ou o ponto do traçado onde o ônibus passa) e a
   **distância** até ele;
 - o **tempo a pé** calculado por **ruas** (OSRM) e a **linha da caminhada** no
-  mapa, sempre até o **ponto de embarque**. Em **Ajustes → Casa** dá
-  para cadastrar uma zona (por `zone.home` ou marcando no mapa), usada como
-  origem quando a pessoa não tem localização no HA;
+  mapa, sempre até o **ponto de embarque**. Sem localização da pessoa, parte de
+  `zone.home`;
 - o **ETA do ônibus** no ponto e o **tempo total** para conseguir pegá-lo;
 - o **risco** de perder o ônibus: *dá tempo*, *corra* ou *pode perder*.
 
 Os avisos só saem **no horário e nos dias do trajeto**. Um trajeto **sem
-horário** aparece no mapa, mas não avisa. A tolerância fica em **Ajustes →
-Tolerância do horário** (padrão 30 min):
+horário** aparece no mapa, mas não avisa. A tolerância é de 30 min:
 
 | Tipo | Quando pode avisar |
 | --- | --- |
@@ -84,8 +78,10 @@ notificação que se atualiza no mesmo lugar, com os minutos que faltam. Só toc
 importa: resumo, ônibus novo, **saia agora** e **chegando**. **Desça** vem numa
 notificação própria. **Parar** vale para aquele horário inteiro.
 
-Em **Ajustes** dá para trocar pelo **cartão ao vivo** (Live Activity). No iPhone ele
-pode não aparecer ou congelar, por falhas conhecidas do app do Home Assistant.
+Às vezes a cidade repete a mesma posição do ônibus por muitos minutos. Nesse caso o
+cartão diz **sem sinal novo desde** tal hora e mantém a hora prevista pela última posição.
+Se ela passar em 5 min e nada mudar, o App avisa que o ônibus já pode ter passado e
+procura outro.
 
 A viagem em andamento fica gravada. Depois de uma atualização ou de um reinício, o App
 retoma o mesmo ônibus, sem repetir os avisos. Se ficar mais de 3 h desligado, só tira
@@ -112,16 +108,25 @@ a animação de caminhada para e ela é marcada em **verde com "no ponto"**.
 
 ## O que o App aprende
 
-O App grava por onde os ônibus passam e quanto tempo levam (dá para desligar em
-**Ajustes**, *Aprender a rota real*). Usa isso para:
+O App grava por onde os ônibus passam e quanto tempo levam. Usa isso para:
 
 - **prever a chegada** com o tempo real de cada trecho naquela faixa de horário.
   Enquanto há pouca medição, usa a previsão da cidade e, sem ela, a velocidade;
 - **desenhar a rota real**: o traçado oficial, trocado só onde os ônibus desviam;
-- **não sugerir paradas** que ficam num trecho que os ônibus pulam.
+- **não sugerir paradas** que ficam num trecho que os ônibus pulam;
+- **dizer a próxima saída do terminal** quando não há ônibus vindo, só com saídas que
+  costumam acontecer mesmo.
 
 O mapa mostra só a rota do ônibus da sua viagem, até o destino. Toque em outro
 ônibus para ver a dele; o traçado oficial aparece pontilhado quando é diferente.
+
+## Diário de viagem
+
+Em **Ajustes → Diário de viagem** ficam as últimas 60 viagens: a hora prevista e a hora
+em que o ônibus passou no ponto, quando o embarque foi percebido, os períodos sem sinal
+e cada aviso enviado (🔔 = com som). A hora prevista é a de pelo menos 5 min antes. Se o
+ônibus estava sem sinal, a passagem aparece como um intervalo. Nenhuma posição sua é
+guardada no diário.
 
 ## A bordo e chegada ao destino
 
@@ -131,7 +136,7 @@ localização a cada 1 a 5 min em movimento, então a confirmação leva uns min
 Vale qualquer ônibus que vá ao destino, não só o que estava sendo acompanhado.
 
 A bordo, o aviso de **descer** sai quando **você ou o ônibus** chega perto do
-destino (`raio_chegada_destino_m`, padrão 200 m, em **Ajustes**). Pelo ônibus, o
+destino (200 m). Pelo ônibus, o
 App soma o que ele anda até a próxima leitura, para não avisar tarde. Depois
 disso o rastreio termina e não recomeça naquele horário.
 
@@ -165,21 +170,14 @@ No painel, escolha **Outra cidade…** e preencha URL base, praça e pacote.
 ## Configuração
 
 **Toda a configuração é feita dentro do painel** (aba **Ajustes**) — o App não
-tem mais opções na tela de configuração do Home Assistant. Por lá você muda:
+tem mais opções na tela de configuração do Home Assistant. Em **Ajustes** ficam:
 
-- cidade, e URL/praça/pacote para cidades não listadas;
-- linhas e pessoas exibidas no mapa;
-- trajetos, horários e pontos de destino;
-- distância para avisar, tempos, velocidade a pé, fator de rota e margem;
-- intervalo de leitura da API e de atualização do rastreio;
-- raio de busca do destino no mapa, **distância máxima até o ponto de embarque**
-  (trajetos mais longos que isso aparecem em cinza) e como tratar trajeto **sem
-  linha escolhida**;
-- fuso horário, casa/zona de referência e servidor OSRM;
-- modo simulação (não envia notificações).
+- velocidade a pé e folga para chegar ao ponto;
+- distância máxima até o ponto de embarque (mais longe aparece em cinza e não avisa);
+- máximo de notificações por dia;
+- modo simulação (não envia nada) e log detalhado.
 
-A configuração fica salva em `/data/bus_tracker.json` e sobrevive a reinícios e
-atualizações.
+A cidade e as linhas monitoradas ficam em **Ônibus**.
 
 ## Observações
 

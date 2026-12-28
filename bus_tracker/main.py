@@ -3,8 +3,8 @@
 
 Funciona com qualquer cidade que use o sistema SIUMobile (TACOM/CIT-Siu); a
 cidade é escolhida nas opções do App. Roda o ciclo de leitura da API, decide os
-avisos de aproximação, conduz o rastreio ao vivo (Live Activity no iPhone) e
-serve o painel web (aba do Home Assistant via ingress).
+avisos, acompanha a viagem até a pessoa descer e serve o painel web (aba do Home
+Assistant via ingress).
 """
 
 import json
@@ -25,6 +25,7 @@ log = logging.getLogger("bus_tracker")
 
 import store
 from engine import Motor
+import diario
 import ha
 import percurso
 import saidas
@@ -79,6 +80,7 @@ def main():
     percurso.carregar()
     tempos.carregar()
     saidas.carregar()
+    diario.carregar()
     opcoes = opcoes_app()
 
     salva = cfg.get("cidade") if isinstance(cfg.get("cidade"), dict) else None

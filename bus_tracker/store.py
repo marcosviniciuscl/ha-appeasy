@@ -20,7 +20,7 @@ def _padroes():
             "velocidade_min_kmh": 12,     # usada para o ETA quando o ônibus está parado
             "fuso": "",                   # vazio = usa o fuso da cidade escolhida
             "intervalo_segundos": 30,
-            "atualizacao_rastreio_s": 90, # cadência do Live Activity
+            "atualizacao_rastreio_s": 90, # intervalo mínimo entre trocas do cartão
             "max_notificacoes_dia": 100,  # por pessoa; 0 = sem limite (o app do HA aceita 500)
             "simulacao": False,           # true = não envia nada, só registra no log
             "diagnostico": False,         # true = loga detalhes dos trajetos (debug)
@@ -31,20 +31,14 @@ def _padroes():
             "osrm_base": "https://routing.openstreetmap.de/routed-foot",  # roteamento a pé
             "raio_destino_m": 3000,       # raio p/ achar pontos ao marcar o destino no mapa
             "dist_max_embarque_m": 2000,  # limite de caminhada até o ponto de embarque
-            # trajeto sem linha: "monitoradas" = linhas já monitoradas no app;
-            # "cidade" = descobre linhas da cidade que atendem o destino
-            "trajetos_sem_linha": "monitoradas",
             "raio_chegada_destino_m": 200,  # finaliza a viagem ao chegar perto do destino
-            "cartao_ao_vivo": False,        # Live Activity; hoje falha no iPhone (iOS 27)
             "aprender_percurso": True,      # aprende o percurso real dos ônibus
         },
         "cidade": {},
         "casa": {"entidade": "zone.home", "lat": None, "lon": None, "raio": 150},
         "pessoas": [],
-        "regras": [],
         "trajetos": [],
-        "mapa": {"onibus": [], "pessoas": [], "rotas": True, "pontos": True},
-        "historico": [],
+        "mapa": {"onibus": [], "pessoas": []},
     }
 
 
@@ -61,6 +55,13 @@ def carregar():
                     cfg[chave] = valor
         except Exception as e:
             log.error(f"config corrompida, usando padrões: {e}")
+    # sobras de versões antigas
+    for chave in ("regras", "historico"):
+        cfg.pop(chave, None)
+    for chave in ("trajetos_sem_linha", "cartao_ao_vivo"):
+        cfg["ajustes"].pop(chave, None)
+    for chave in ("rotas", "pontos"):
+        cfg["mapa"].pop(chave, None)
     # migra o roteador antigo (linha reta por ruas "driving") para o a pé
     if cfg["ajustes"].get("osrm_base") == "https://router.project-osrm.org":
         cfg["ajustes"]["osrm_base"] = "https://routing.openstreetmap.de/routed-foot"

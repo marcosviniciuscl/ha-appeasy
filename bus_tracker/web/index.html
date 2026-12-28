@@ -398,9 +398,8 @@
   <div id="mapa"></div>
   <div class="map-controls">
     <button class="fab glass" onclick="carregarMapa(true)" title="Atualizar"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-refresh"/></svg></button>
-    <button class="fab glass" onclick="mostrarTudo()" title="Mostrar tudo"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-eye"/></svg></button>
+    <button class="fab glass" onclick="mostrarTudo()" title="Enquadrar todos os ônibus"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-eye"/></svg></button>
     <button class="fab glass" onclick="toggleTrajetos()" title="Trajetos e caminhada"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-walk"/></svg></button>
-    <button class="fab glass" onclick="togglePontos()" title="Pontos de embarque"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-marker"/></svg></button>
     <button class="fab glass" onclick="zoomIn()" title="Aproximar"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-plus"/></svg></button>
     <button class="fab glass" onclick="zoomOut()" title="Afastar"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-minus"/></svg></button>
   </div>
@@ -415,13 +414,6 @@
       <button class="btn-x" style="margin-left:auto" onclick="fecharPainel(this.closest('.detail'))"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-close"/></svg></button>
     </h2>
     <div class="corpo" id="lista-trajetos-mapa"></div>
-  </aside>
-  <aside class="detail" id="pontos-sheet" style="display:none">
-    <div class="grab" aria-hidden="true"></div>
-    <h2>Pontos de embarque
-      <button class="btn-x" style="margin-left:auto" onclick="fecharPainel(this.closest('.detail'))"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-close"/></svg></button>
-    </h2>
-    <div class="corpo" id="lista-pontos"></div>
   </aside>
 </section>
 
@@ -470,7 +462,7 @@
       <input id="tr-linha" list="dl-linhas" placeholder="digite e pressione Enter…"
              onkeydown="if(event.key==='Enter'){event.preventDefault();adicionarLinhaTrajeto()}">
       <div class="chips" id="tr-linhas"></div>
-      <p class="hint" id="tr-linhas-hint">Sem linha escolhida? O app considera as linhas monitoradas que passam pelo destino (ajustável em Ajustes).</p>
+      <p class="hint" id="tr-linhas-hint">Sem linha escolhida? O app considera as linhas monitoradas que passam pelo destino.</p>
       <label class="f">Ponto de destino (onde vai descer)</label>
       <div class="row" style="margin-top:0">
         <input id="tr-destino" list="dl-destinos" placeholder="digite o ponto…" style="flex:1;min-width:160px">
@@ -546,47 +538,17 @@
   <section id="s-ajustes">
     <div class="card">
       <h2><svg class="ic ci" viewBox="0 0 24 24"><use href="#ic-cog"/></svg>Comportamento</h2>
-      <label class="f">Trajeto sem linha escolhida</label>
-      <select id="aj-semlinha">
-        <option value="monitoradas">Usar as linhas monitoradas no app</option>
-        <option value="cidade">Descobrir linhas da cidade que atendem o destino</option>
-      </select>
-      <p class="hint"><b>Monitoradas</b>: só considera as linhas que o app já acompanha (mapa/outros trajetos) e que passam pelo destino — rápido e previsível. <b>Cidade</b>: descobre as linhas que atendem o destino pelas previsões das paradas de lá, mesmo que você não as monitore — mais amplo, porém mais lento e menos preciso.</p>
-      <label class="f">Raio de busca do destino no mapa (m)</label>
-      <input type="number" id="aj-raio-destino" step="500">
+      <label class="f">Velocidade a pé (km/h)</label>
+      <input type="number" id="aj-caminhada" step="0.1" min="1">
+      <label class="f">Folga para chegar ao ponto (min)</label>
+      <input type="number" id="aj-margem" step="1" min="0">
+      <p class="hint">Quantos minutos antes do ônibus você quer estar no ponto.</p>
       <label class="f">Distância máxima até o ponto de embarque (m)</label>
-      <input type="number" id="aj-dist-max" step="100">
-      <p class="hint">Trajetos cujo ponto de embarque ficar além desse limite aparecem em <b>cinza</b>, marcados como "longe".</p>
-      <label class="f">Avisar quando faltar (m)</label>
-      <input type="number" id="aj-limiar" step="100">
-      <label class="f">Intervalo mínimo entre avisos (min)</label>
-      <input type="number" id="aj-cooldown">
+      <input type="number" id="aj-dist-max" step="100" min="100">
+      <p class="hint">Mais longe que isso, o trajeto aparece em <b>cinza</b> e não avisa.</p>
       <label class="f">Máximo de notificações por dia, por pessoa (0 = sem limite)</label>
       <input type="number" id="aj-max-notif" step="10" min="0">
       <p class="hint">O app do Home Assistant aceita 500 por dia por celular, somando tudo que o HA envia. O aviso de descer do ônibus sai mesmo depois do limite.</p>
-      <label class="f">Velocidade mínima p/ cálculo (km/h)</label>
-      <input type="number" id="aj-vel" step="1">
-      <label class="f">Leitura da API a cada (s)</label>
-      <input type="number" id="aj-intervalo" step="5">
-      <label class="f">Atualizar rastreio a cada (s)</label>
-      <input type="number" id="aj-rastreio" step="10">
-      <label class="f">Fuso horário</label>
-      <input id="aj-fuso">
-      <label class="f">Velocidade a pé (km/h)</label>
-      <input type="number" id="aj-caminhada" step="0.1">
-      <label class="f">Fator de rota (ruas)</label>
-      <input type="number" id="aj-fator" step="0.1">
-      <label class="f">Margem de embarque (min)</label>
-      <input type="number" id="aj-margem" step="1">
-      <label class="f">Tolerância do horário (min antes e depois)</label>
-      <input type="number" id="aj-janela" step="5">
-      <label class="f">Finalizar a viagem ao chegar (m) do destino</label>
-      <input type="number" id="aj-raio-chegada" step="25">
-      <p class="hint">Quando você chega a essa distância do destino, o app avisa <b>“Chegou!”</b> e encerra o rastreio e a rota do trajeto.</p>
-      <div class="row">
-        <label class="switch"><input type="checkbox" id="aj-vivo"><span class="tr"></span> Cartão ao vivo na tela bloqueada (no iPhone pode não aparecer)</label>
-        <label class="switch"><input type="checkbox" id="aj-percurso"><span class="tr"></span> Aprender a rota real dos ônibus</label>
-      </div>
       <div class="row">
         <label class="switch"><input type="checkbox" id="aj-sim"><span class="tr"></span> Modo simulação (não envia nada)</label>
       </div>
@@ -597,27 +559,13 @@
       <div class="aviso" id="aj-msg"></div>
     </div>
     <div class="card">
-      <h2><svg class="ic ci" viewBox="0 0 24 24"><use href="#ic-home"/></svg>Casa / zona de referência</h2>
-      <p class="meta" style="margin:0 0 6px">Usada para saber o que é <b>ida</b> (saindo de casa) e <b>volta</b> (para casa) nos trajetos.</p>
-      <label class="f">Entidade do HA (ex.: <code>zone.home</code>)</label>
-      <input id="casa-entidade" placeholder="zone.home">
-      <div class="grid2">
-        <div><label class="f">Latitude</label><input id="casa-lat" type="number" step="0.000001" placeholder="-12.25"></div>
-        <div><label class="f">Longitude</label><input id="casa-lon" type="number" step="0.000001" placeholder="-38.96"></div>
-      </div>
-      <div class="grid2">
-        <div><label class="f">Raio (m)</label><input id="casa-raio" type="number" step="10"></div>
-        <div><label class="f">Servidor de rotas (OSRM)</label><input id="osrm-base" placeholder="https://router.project-osrm.org"></div>
-      </div>
-      <div class="row">
-        <button class="bt" onclick="salvarCasa()">Salvar casa</button>
-        <button class="bt sec" onclick="marcarCasa()">Marcar no mapa</button>
-      </div>
-      <div class="aviso" id="casa-msg"></div>
+      <h2><svg class="ic ci" viewBox="0 0 24 24"><use href="#ic-bus"/></svg>Viagem em andamento<span class="tag" id="tag-rastreios"></span></h2>
+      <div id="lista-rastreios"></div>
     </div>
     <div class="card">
-      <h2><svg class="ic ci" viewBox="0 0 24 24"><use href="#ic-bus"/></svg>Rastreios automáticos<span class="tag" id="tag-rastreios"></span></h2>
-      <div id="lista-rastreios"></div>
+      <h2><svg class="ic ci" viewBox="0 0 24 24"><use href="#ic-walk"/></svg>Diário de viagem</h2>
+      <p class="hint" style="margin-top:0">O que o app previu e o que aconteceu nas últimas 60 viagens.</p>
+      <div id="lista-diario"></div>
     </div>
     <div class="card">
       <h2><svg class="ic ci" viewBox="0 0 24 24"><use href="#ic-clock"/></svg>Atividade
@@ -643,14 +591,14 @@
 const BASE = location.pathname.replace(/\/$/, "") + "/";
 const PAINEL = "__PAINEL__";
 const DIAS = ["seg","ter","qua","qui","sex","sáb","dom"];
-let est = {ajustes:{},pessoas:[],regras:[],mapa:{},linhas:[],ha:{}};
+let est = {ajustes:{},pessoas:[],mapa:{},linhas:[],ha:{}};
 let mapa, camadaOnibus, camadaOutros, rotaSelLayer, casaLayer, destaqueLayer, destinoPickLayer;
 let mkOnibus = {};
 let busesDestaque = new Set();
 let riscoDestaque = {};
-let onibusSel = null, rotaAjustada = false, marcandoCasa = false;
+let onibusSel = null, rotaAjustada = false;
 let marcandoDestino = false, destinosPick = [], destinoEscolhido = null;
-let editandoRegra = null, editandoPessoa = null;
+let editandoPessoa = null;
 let selLinhas = new Set(), selPessoas = new Set();
 let mapaSujo = false;   // chips do mapa mexidos e ainda não salvos
 let selLinhasTrajeto = new Set();
@@ -666,9 +614,10 @@ function trocarAba(t){
   if (t==="mapa"){ secMapa.classList.add("on"); setTimeout(()=>mapa && mapa.invalidateSize(), 80); }
   else {
     secMapa.classList.remove("on");   // no desktop o CSS mantém o mapa visível
-    if (marcandoDestino || marcandoCasa) cancelarModoMapa();
+    if (marcandoDestino) cancelarModoMapa();
   }
   if (t==="onibus") carregarOnibus();
+  if (t==="ajustes") carregarDiario();
 }
 document.querySelectorAll(".tab-btn").forEach(b=>{ b.onclick = ()=>trocarAba(b.dataset.t); });
 
@@ -717,7 +666,7 @@ const fmtHora = ts => ts ? new Date(ts*1000).toLocaleTimeString("pt-BR",{hour:"2
 async function carregarEstado(){
   est = await api("/api/estado");
   renderMapaChips(); renderPessoas(); renderAjustes(); preencherSelects();
-  renderCidade(); renderTrajetos(); renderCasa();
+  renderCidade(); renderTrajetos();
   const st = est.status||{};
   document.getElementById("dot").className = "dot" + (st.escutador?"":" off");
   document.getElementById("hdr-ha").textContent = st.escutador ? "online" : "offline";
@@ -766,7 +715,7 @@ function renderLinhasTrajeto(){
   const arr = [...selLinhasTrajeto];
   cx.innerHTML = arr.length
     ? arr.map(s=>`<label class="chip on" data-id="${esc(s)}">${esc(s)} ✕</label>`).join("")
-    : '<span class="meta">Nenhuma linha (usa as monitoradas/do destino)</span>';
+    : '<span class="meta">Nenhuma linha (usa as monitoradas)</span>';
   cx.querySelectorAll(".chip").forEach(c=>{
     c.onclick = e=>{ e.preventDefault(); selLinhasTrajeto.delete(c.dataset.id); renderLinhasTrajeto(); carregarDestinos(); };
   });
@@ -808,36 +757,6 @@ async function salvarCidade(){
     msg("cid-msg", "Cidade aplicada: " + ((r.cidade && r.cidade.nome) || ""));
     await carregarEstado(); carregarMapa(); carregarOnibus();
   } else msg("cid-msg", r.erro||"erro ao aplicar a cidade", false);
-}
-
-/* ------------------------------------------------ casa / rotas */
-function renderCasa(){
-  const c = est.casa || {};
-  document.getElementById("casa-entidade").value = c.entidade || "";
-  document.getElementById("casa-lat").value = c.lat != null ? c.lat : "";
-  document.getElementById("casa-lon").value = c.lon != null ? c.lon : "";
-  document.getElementById("casa-raio").value = c.raio != null ? c.raio : 150;
-  document.getElementById("osrm-base").value = (est.ajustes && est.ajustes.osrm_base) || "";
-}
-async function salvarCasa(){
-  const corpo = {
-    entidade: document.getElementById("casa-entidade").value.trim(),
-    raio: +document.getElementById("casa-raio").value || 150,
-    osrm_base: document.getElementById("osrm-base").value.trim()
-  };
-  const lat = document.getElementById("casa-lat").value.trim();
-  const lon = document.getElementById("casa-lon").value.trim();
-  if (lat && lon){ corpo.lat = +lat; corpo.lon = +lon; }
-  else if (!corpo.entidade){ return msg("casa-msg","Informe uma entidade ou marque a casa no mapa.", false); }
-  else { corpo.lat = null; corpo.lon = null; }
-  const r = await api("/api/casa", corpo);
-  if (r.ok){ msg("casa-msg","Casa salva."); await carregarEstado(); carregarMapa(); }
-  else msg("casa-msg", r.erro||"erro ao salvar", false);
-}
-function marcarCasa(){
-  marcandoCasa = true;
-  trocarAba("mapa");
-  mostrarModoMapa("Toque no mapa para marcar a casa. Depois clique em Salvar casa.");
 }
 
 /* ------------------------------------------------ trajetos (cadastro) */
@@ -903,7 +822,7 @@ function renderTrajetos(){
     const nome = (est.pessoas.find(x=>x.id===pid)||{}).nome || pid;
     return `<div class="grupo-titulo">${esc(nome)}</div>` + porPessoa[pid].map(t=>{
       const dias = (t.dias||[]).length===7 ? "todos os dias" : (t.dias||[]).map(d=>DIAS[d]).join(" ");
-      const linhas = (t.linhas && t.linhas.length) ? t.linhas.join(", ") : "todas do destino";
+      const linhas = (t.linhas && t.linhas.length) ? t.linhas.join(", ") : "linhas monitoradas";
       const tipoTxt = {ponto:"passa no ponto", liberado:"fica livre", chegar:"chegar no destino"}[t.tipo_horario||"ponto"];
       const limTxt = t.limite ? " · até "+esc(t.limite) : "";
       // estado ao vivo: mostra quando as condições do trajeto valem agora
@@ -1001,7 +920,7 @@ function editarTrajeto(id){
   const br = document.getElementById("tr-cancelar");
   if (br) br.style.display = "";
   const linhas = (t.linhas && t.linhas.length) ? t.linhas : (t.linha ? [t.linha] : []);
-  document.getElementById("tr-titulo").textContent = "Editando trajeto · "+(linhas.join(", ")||"todas do destino");
+  document.getElementById("tr-titulo").textContent = "Editando trajeto · "+(linhas.join(", ")||"linhas monitoradas");
   document.getElementById("tr-pessoa").value = (est.pessoas.find(x=>x.id===t.pessoa)||{}).nome || t.pessoa || "";
   document.getElementById("tr-linha").value = "";
   document.getElementById("tr-destino").value = (t.destino && t.destino.nome) || "";
@@ -1077,12 +996,13 @@ const PERSON_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12,4A4
 const HOME_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10,20V14H14V20H19V12H22L12,3L2,12H5V20H10Z"/></svg>';
 const corRisco = r => r==="perdeu" ? "#e5484d" : (r==="correr" ? "#f5a524" : "#22c55e");
 function busIcon(b, sel, destaque, risco){
-  const cls = (b.em_movimento ? "" : " parado") + (sel ? " sel" : "") +
+  const cls = (b.em_movimento && !b.sem_sinal ? "" : " parado") + (sel ? " sel" : "") +
               (destaque ? " destaque risco-" + (risco || "ok") : "");
-  const vel = b.vel_kmh ? ` · ${Math.round(b.vel_kmh)}` : "";
+  const vel = b.sem_sinal ? " · sem sinal" : b.vel_kmh ? ` · ${Math.round(b.vel_kmh)}` : "";
   const html = `<div class="busmark${cls}"><div class="b">${BUS_SVG}</div><div class="l">${esc(b.linha)}${vel}</div></div>`;
   return L.divIcon({className:"", html, iconSize:[0,0]});
 }
+const textoSemSinal = b => "Sem posição nova há " + fmtIdade(b.parado_s);
 function popupBus(b){
   const vel = b.vel_kmh ? ` · ${Math.round(b.vel_kmh)} km/h` : "";
   return `<div class="pop">
@@ -1090,7 +1010,7 @@ function popupBus(b){
       <div><div class="pop-t">Linha ${esc(b.linha)}</div>
       <div class="pop-s">Veículo ${esc(b.id)}</div></div></div>
     <div class="pop-r"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-clock"/></svg>
-      ${b.em_movimento?"Em movimento":"Parado"}${vel}</div>
+      ${b.sem_sinal ? textoSemSinal(b) : (b.em_movimento?"Em movimento":"Parado")+vel}</div>
     <div class="pop-a">Toque para ver a rota →</div>
   </div>`;
 }
@@ -1124,7 +1044,6 @@ function esconderModoMapa(){
 }
 function cancelarModoMapa(){
   marcandoDestino = false;
-  marcandoCasa = false;
   if (destinoPickLayer) destinoPickLayer.clearLayers();
   esconderModoMapa();
 }
@@ -1180,7 +1099,7 @@ async function carregarPontosProximos(latlng){
   }
 }
 function fecharModais(){
-  ["trajetos-sheet", "pontos-sheet"].forEach(id=> fecharPainel(document.getElementById(id)));
+  fecharPainel(document.getElementById("trajetos-sheet"));
   limparSelecao();
 }
 /* toque no mapa: no celular recolhe os painéis abertos; se já estiverem
@@ -1188,7 +1107,7 @@ function fecharModais(){
 function recolherOuFecharPaineis(){
   if (EH_CELULAR()){
     let recolheu = false;
-    ["rota-info", "trajetos-sheet", "pontos-sheet"].forEach(id=>{
+    ["rota-info", "trajetos-sheet"].forEach(id=>{
       const el = document.getElementById(id);
       if (el && el.style.display !== "none" && !painelMinimizado(el)){
         minimizarPainel(el); recolheu = true;
@@ -1202,14 +1121,6 @@ function aoClicarMapa(e){
   if (marcandoDestino){
     // toque no mapa (fora de um ponto): carrega os pontos próximos
     carregarPontosProximos(e.latlng);
-    return;
-  }
-  if (marcandoCasa){
-    document.getElementById("casa-lat").value = e.latlng.lat.toFixed(6);
-    document.getElementById("casa-lon").value = e.latlng.lng.toFixed(6);
-    marcandoCasa = false;
-    esconderModoMapa();
-    msg("casa-msg", "Posição marcada. Clique em Salvar casa.");
     return;
   }
   // clicou no mapa: volta para a aba Mapa e recolhe/fecha os painéis
@@ -1239,7 +1150,7 @@ function iniciarMapa(){
   rotaSelLayer = L.layerGroup().addTo(mapa);
   casaLayer = L.layerGroup().addTo(mapa);
   mapa.on("click", aoClicarMapa);
-  ["rota-info", "trajetos-sheet", "pontos-sheet"].forEach(id=>
+  ["rota-info", "trajetos-sheet"].forEach(id=>
     ligarArrastoPainel(document.getElementById(id)));
 }
 
@@ -1318,11 +1229,6 @@ async function carregarMapa(primeiro){
       .bindPopup(popIco("ic-account", np?"#37b169":"#3d7dff", esc(p.nome),
         (np?"No ponto de embarque":"Localização no mapa")+idade)));
   });
-  (d.pontos||[]).forEach(p=>{
-    camadaOutros.addLayer(L.circleMarker([p.lat,p.lon], {radius:7, color:"#f5a524", weight:2, fillColor:"#f5a524", fillOpacity:.5})
-      .bindPopup(popIco("ic-marker", "#f5a524", esc(p.nome),
-        `Para ${esc(p.pessoa)} · linha ${esc(p.linha)} · ${fmtDist(p.dist_pessoa)}`)));
-  });
   // trajetos: só mostra o ponto de embarque (e a caminhada) quando há ônibus
   // indo ao destino; sem ônibus, fica só o destino.
   (d.trajetos||[]).forEach(t=>{
@@ -1375,18 +1281,12 @@ async function carregarMapa(primeiro){
   });
   document.getElementById("m-onibus").textContent = (d.onibus||[]).length+" ônibus";
   document.getElementById("m-pessoas").textContent = (d.lugares||[]).length+((d.lugares||[]).length===1 ? " pessoa" : " pessoas");
-  const pts = d.pontos||[];
-  document.getElementById("lista-pontos").innerHTML = pts.length ? pts.map(p=>
-    `<div class="item"><div><div class="nome">${esc(p.nome)}</div>
-     <div class="meta">linha ${esc(p.linha)} · para ${esc(p.pessoa)} · ${fmtDist(p.dist_pessoa)} da pessoa</div></div></div>`
-  ).join("") : '<div class="vazio">Nenhum ponto calculado ainda. Os pontos aparecem quando o app localiza a parada da linha mais próxima de cada pessoa.</div>';
-
   const trajs = d.trajetos||[];
   document.getElementById("lista-trajetos-mapa").innerHTML = trajs.length ? trajs.map(t=>{
     const b = (t.onibus||[])[0];
     const risco = b ? ({"ok":"dá tempo","correr":"corra!","perdeu":"pode perder","sem-previsao":"sem previsão"}[b.risco]||"") : "";
     const total = b && b.tempo_total_min!=null ? ` · total ~${Math.round(b.tempo_total_min)} min` : "";
-    const linhas = (t.linhas && t.linhas.length) ? t.linhas.join(", ") : "todas do destino";
+    const linhas = (t.linhas && t.linhas.length) ? t.linhas.join(", ") : "linhas monitoradas";
     if (t.longe){
       return `<div class="item" style="opacity:.5;border-style:dashed"><div>
         <div class="nome">${esc(t.pessoa)} · ${esc(linhas)}${t.destino && t.destino.nome ? " → "+esc(t.destino.nome) : ""}</div>
@@ -1412,6 +1312,7 @@ async function carregarMapa(primeiro){
     } else {
       status = "ônibus "+(b.eta_min!=null?"~"+Math.round(b.eta_min)+" min":"?")+" · "+risco;
     }
+    if (b.sem_sinal) status += " · sem posição nova desde "+fmtHora(b.sem_sinal);
     const riscoCls = b.risco||"ok";
     return `<div class="item encontro risco-${riscoCls}"><div>
       <div class="rot-ponto">ponto de encontro</div>
@@ -1550,13 +1451,6 @@ function limparSelecao(){
   if (info) fecharPainel(info);
   pintarSelecao();
 }
-function togglePontos(){
-  const el = document.getElementById("pontos-sheet");
-  if (el.style.display !== "block") return abrirPainel(el);
-  if (painelMinimizado(el)) return restaurarPainel(el);
-  fecharPainel(el);
-}
-
 /* ------------------------------------------------ painel inferior (mobile) */
 /* No celular os painéis do mapa são "gavetas": arraste para baixo para
    recolher (fica só o título) e para cima para abrir. Tocar no mapa também
@@ -1566,6 +1460,9 @@ function painelMinimizado(el){ return !!el && el.classList.contains("min"); }
 
 function abrirPainel(el){
   if (!el) return;
+  // no celular os dois ocupam o mesmo lugar: abre um, fecha o outro
+  if (EH_CELULAR()) ["rota-info", "trajetos-sheet"].filter(id=>id!==el.id)
+    .forEach(id=>fecharPainel(document.getElementById(id)));
   const jaAberto = el.style.display === "block";
   el.style.display = "block";
   // só volta ao estado inicial quando o painel é reaberto do zero
@@ -1623,10 +1520,14 @@ function ligarArrastoPainel(el){
   el.addEventListener("pointercancel", ()=>{ y0 = null; });
 }
 
+/* só enquadra o que já está no mapa: as linhas monitoradas se mudam em Ônibus */
 function mostrarTudo(){
-  const linhas = [...new Set((dadosOnibus||[]).map(b=>b.linha))];
-  selLinhas = new Set(linhas); selPessoas = new Set(est.pessoas.map(p=>p.id));
-  salvarMapa();
+  if (!mapa) return;
+  const pts = Object.values(mkOnibus).map(e=>e.mk.getLatLng());
+  camadaOutros.eachLayer(l=>{ if (l.getLatLng) pts.push(l.getLatLng()); });
+  if (!pts.length) return;
+  limparSelecao();
+  mapa.fitBounds(L.latLngBounds(pts), {paddingTopLeft:[40,80], paddingBottomRight:[40,110], maxZoom:16});
 }
 
 /* ------------------------------------------------ ônibus */
@@ -1681,7 +1582,7 @@ async function carregarOnibus(){
     `<div style="margin-bottom:10px"><div class="meta" style="font-weight:600;margin-bottom:6px">Linha ${esc(l)}</div>`+
     porLinha[l].map(b=>`<div class="item"><div>
         <div class="nome">Veículo ${esc(b.id)}</div>
-        <div class="meta">${b.em_movimento?"em movimento":"parado"}${b.vel_kmh?" · "+Math.round(b.vel_kmh)+" km/h":""} · visto ${b.visto_ha_s}s atrás</div>
+        <div class="meta">${b.sem_sinal ? textoSemSinal(b) : (b.em_movimento?"em movimento":"parado")+(b.vel_kmh?" · "+Math.round(b.vel_kmh)+" km/h":"")}</div>
       </div><div class="dir">
         <button class="bt sec sm" onclick="trocarAba('mapa');selecionarOnibus('${esc(b.id)}')">Ver rota</button>
       </div></div>`).join("")+"</div>"
@@ -1689,7 +1590,7 @@ async function carregarOnibus(){
 }
 
 async function salvarMapa(){
-  await api("/api/mapa", {onibus:[...selLinhas], pessoas:[...selPessoas], rotas:true, pontos:true});
+  await api("/api/mapa", {onibus:[...selLinhas], pessoas:[...selPessoas]});
   mapaSujo = false;
   await carregarEstado(); carregarMapa();
 }
@@ -1700,6 +1601,7 @@ function renderPessoas(){
   if (!(est.pessoas||[]).length){ el.innerHTML = '<div class="vazio">Nenhuma pessoa cadastrada.</div>'; return; }
   el.innerHTML = est.pessoas.map(p=>`<div class="item"><div>
       <div class="nome">${esc(p.nome)}</div>
+      ${p.celular_ok===false ? `<div class="meta" style="color:#e5484d">O celular "${esc((p.notify||"").replace("notify.",""))}" não existe no Home Assistant. Toque em Editar e escolha um da lista.</div>` : ""}
       <div class="meta">${esc((p.notify||"").replace("notify.",""))} · ${esc(p.entidade||"sem localização")}</div>
     </div><div class="dir">
       <label class="chip ${p.ativo!==false?"on":""}" onclick="alternarPessoa('${p.id}')"><input type="checkbox" ${p.ativo!==false?"checked":""}>ativo</label>
@@ -1749,56 +1651,70 @@ async function testarPessoa(id){
 }
 async function alternarPessoa(id){
   const p = est.pessoas.find(x=>x.id===id); if(!p) return;
-  p.ativo = !(p.ativo!==false);
-  await api("/api/pessoas", {pessoa:p}); await carregarEstado();
+  const r = await api("/api/pessoas", {pessoa:{...p, ativo: p.ativo===false}});
+  if (!r.ok) msg("pe-msg", r.erro||"erro", false);
+  await carregarEstado();
 }
 
 /* ------------------------------------------------ ajustes */
+const AJ_NUM = {"aj-caminhada":"velocidade_caminhada_kmh", "aj-margem":"margem_embarque_min",
+                "aj-dist-max":"dist_max_embarque_m", "aj-max-notif":"max_notificacoes_dia"};
 function renderAjustes(){
   const a = est.ajustes||{};
-  document.getElementById("aj-limiar").value = a.limiar_aviso_m;
-  document.getElementById("aj-cooldown").value = a.cooldown_min;
-  document.getElementById("aj-max-notif").value = a.max_notificacoes_dia;
-  document.getElementById("aj-vel").value = a.velocidade_min_kmh;
-  document.getElementById("aj-intervalo").value = a.intervalo_segundos;
-  document.getElementById("aj-rastreio").value = a.atualizacao_rastreio_s;
-  document.getElementById("aj-fuso").value = a.fuso;
+  Object.entries(AJ_NUM).forEach(([id, k])=>{ document.getElementById(id).value = a[k]; });
   document.getElementById("aj-sim").checked = !!a.simulacao;
   document.getElementById("aj-diag").checked = !!a.diagnostico;
-  document.getElementById("aj-caminhada").value = a.velocidade_caminhada_kmh;
-  document.getElementById("aj-fator").value = a.fator_rota;
-  document.getElementById("aj-margem").value = a.margem_embarque_min;
-  document.getElementById("aj-janela").value = a.janela_saida_min;
-  document.getElementById("aj-raio-chegada").value = a.raio_chegada_destino_m || 200;
-  document.getElementById("aj-vivo").checked = !!a.cartao_ao_vivo;
-  document.getElementById("aj-percurso").checked = a.aprender_percurso !== false;
-  document.getElementById("aj-semlinha").value = a.trajetos_sem_linha || "monitoradas";
-  document.getElementById("aj-raio-destino").value = a.raio_destino_m || 3000;
-  document.getElementById("aj-dist-max").value = a.dist_max_embarque_m || 2000;
 }
 async function salvarAjustes(){
-  const r = await api("/api/ajustes", {
-    trajetos_sem_linha: document.getElementById("aj-semlinha").value,
-    raio_destino_m: +document.getElementById("aj-raio-destino").value || 3000,
-    dist_max_embarque_m: +document.getElementById("aj-dist-max").value || 2000,
-    limiar_aviso_m: +document.getElementById("aj-limiar").value,
-    cooldown_min: +document.getElementById("aj-cooldown").value,
-    max_notificacoes_dia: +document.getElementById("aj-max-notif").value,
-    velocidade_min_kmh: +document.getElementById("aj-vel").value,
-    intervalo_segundos: +document.getElementById("aj-intervalo").value,
-    atualizacao_rastreio_s: +document.getElementById("aj-rastreio").value,
-    fuso: document.getElementById("aj-fuso").value,
-    velocidade_caminhada_kmh: +document.getElementById("aj-caminhada").value,
-    fator_rota: +document.getElementById("aj-fator").value,
-    margem_embarque_min: +document.getElementById("aj-margem").value,
-    janela_saida_min: +document.getElementById("aj-janela").value,
-    raio_chegada_destino_m: +document.getElementById("aj-raio-chegada").value || 200,
-    cartao_ao_vivo: document.getElementById("aj-vivo").checked,
-    aprender_percurso: document.getElementById("aj-percurso").checked,
-    simulacao: document.getElementById("aj-sim").checked,
-    diagnostico: document.getElementById("aj-diag").checked
+  const corpo = {simulacao: document.getElementById("aj-sim").checked,
+                 diagnostico: document.getElementById("aj-diag").checked};
+  Object.entries(AJ_NUM).forEach(([id, k])=>{
+    const v = document.getElementById(id).value.trim();
+    if (v !== "" && +v >= 0) corpo[k] = +v;       // campo vazio não apaga o que estava salvo
   });
+  const r = await api("/api/ajustes", corpo);
+  est.ajustes = r.ajustes || est.ajustes; renderAjustes();
   msg("aj-msg", r.ok?"Ajustes salvos.":"erro", r.ok);
+}
+
+/* ------------------------------------------------ diário de viagem */
+function quandoPassou(p){
+  if (!p) return "";
+  return p[1]-p[0] <= 180 ? fmtHora(p[1]) : `entre ${fmtHora(p[0])} e ${fmtHora(p[1])}`;
+}
+function linhaOnibusDiario(b){
+  const prev = b.previsoes||[], p = b.passou;
+  // vale a previsão de quando ainda dava para sair: a última até 5 min antes
+  const ref = (p && prev.filter(x=>x[0] <= p[1]-300).pop()) || prev[0];
+  let txt = `Linha ${esc(b.linha)}, veículo ${esc(b.id)}${b.ponto ? ", em "+esc(b.ponto) : ""}.`;
+  if (ref) txt += ` Previsto para ${fmtHora(ref[1])} (às ${fmtHora(ref[0])}).`;
+  if (!p) return txt + " A passagem no ponto não foi vista.";
+  txt += ` Passou ${p[1]-p[0] <= 180 ? "às " : ""}${quandoPassou(p)}`;
+  if (ref && p[1]-p[0] <= 180){
+    const d = Math.round((p[1]-ref[1])/60);
+    txt += d ? `, ${Math.abs(d)} min ${d>0 ? "depois" : "antes"} do previsto` : ", na hora prevista";
+  }
+  return txt + ".";
+}
+async function carregarDiario(){
+  const el = document.getElementById("lista-diario");
+  const abertas = new Set([...el.querySelectorAll("details[open]")].map(x=>x.dataset.id));
+  const vs = (await api("/api/diario")).viagens||[];
+  el.innerHTML = vs.length ? vs.map(v=>{
+    const dia = new Date(v.inicio*1000).toLocaleDateString("pt-BR",{weekday:"short",day:"2-digit",month:"2-digit"});
+    const l = (v.onibus||[]).map(linhaOnibusDiario);
+    if (v.embarque) l.push(`Embarque percebido às ${fmtHora(v.embarque[0])}, na linha ${esc(v.embarque[2])}${v.embarque[1] ? " (veículo "+esc(v.embarque[1])+")" : ""}.`);
+    (v.sem_sinal||[]).forEach(x=>l.push(`Ônibus sem posição nova de ${fmtHora(x[0])} a ${fmtHora(x[1])}.`));
+    const av = v.avisos||[];
+    const id = String(v.inicio);
+    return `<div class="item"><div style="min-width:0;width:100%">
+      <div class="nome">${esc(dia)}, ${fmtHora(v.inicio)} a ${fmtHora(v.fim)}</div>
+      <div class="meta">${esc(v.pessoa)}${v.destino ? " → "+esc(v.destino) : ""} · ${esc(v.resultado)}</div>
+      ${l.map(x=>`<div class="meta">${x}</div>`).join("")}
+      ${av.length ? `<details data-id="${esc(id)}"${abertas.has(id)?" open":""}><summary class="meta" style="cursor:pointer">${av.length} ${av.length===1?"aviso":"avisos"}, ${av.filter(a=>a[1]).length} com som</summary>
+        ${av.map(a=>`<div class="meta">${fmtHora(a[0])}${a[1]?" 🔔":""} ${esc(a[2])}</div>`).join("")}</details>` : ""}
+    </div></div>`;
+  }).join("") : '<div class="vazio">Nenhuma viagem registrada ainda. A primeira aparece quando uma viagem terminar.</div>';
 }
 function renderRastreios(d){
   const el = document.getElementById("lista-rastreios");
@@ -1809,7 +1725,7 @@ function renderRastreios(d){
     return `<div class="item"><div><div class="nome">${esc(p.nome)} · linha ${esc(x.linha)}</div>
       <div class="meta">veículo ${esc(x.bus_id||"não identificado")} · desde ${fmtHora(x.inicio)} · início ${fmtDist(x.d0)}</div></div>
       <div class="dir"><button class="bt del" onclick="pararRastreio('${esc(chave)}')">Parar</button></div></div>`;
-  }).join("") : '<div class="vazio">Nenhum rastreio automático em andamento. Ele começa sozinho quando um trajeto entra no horário.</div>';
+  }).join("") : '<div class="vazio">Nenhuma viagem em andamento. Ela começa sozinha quando um trajeto entra no horário.</div>';
 }
 async function pararRastreio(chave){ await api("/api/parar/"+encodeURIComponent(chave), {}); carregarMapa(); }
 function renderLog(d){
