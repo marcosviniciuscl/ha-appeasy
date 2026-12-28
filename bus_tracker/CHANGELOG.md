@@ -16,6 +16,8 @@
   mesmo ônibus e na mesma fase depois de uma atualização ou reinício. Com o Home
   Assistant fora do ar, os avisos são tentados de novo por até 10 min; o de descer,
   também.
+- **Ponto acompanha você**: se você andar para perto de outro ponto da linha, o cartão
+  troca de ponto e mantém o ônibus. Antes ficava no primeiro e dizia que não dava.
 - **Previsão com tempos reais**: o app aprende quanto os ônibus levam em cada
   trecho, por faixa de horário. Enquanto há pouca medição, usa a previsão da cidade
   e, sem ela, a velocidade.

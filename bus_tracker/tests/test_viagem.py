@@ -570,3 +570,29 @@ def test_arquivo_de_viagens_estragado_nao_impede_de_ligar(mundo):
     m.disco = '{"ts": 1, "dados": {"rastreios": 3}}'
     m.reiniciar_sem_gravar()
     assert m.motor.rastreios == {}
+
+
+def test_andar_para_outro_ponto_muda_o_ponto_e_mantem_o_onibus(mundo):
+    """Viagem real de 28/12: saiu andando na direção do ônibus, não do ponto sugerido."""
+    m = livre(mundo, zona_saida="zone.trabalho")
+    v = 25 / 3.6
+    ini = hora(17, 30)
+    e = {"gps": -1e9}
+
+    def passo(s):
+        bus = max(0, s - 60) * v
+        m.bus = {"b1": bus} if bus <= 12000 else {}
+        # vai em diagonal até o ponto P6000 e espera lá
+        f = min(1, max(0, s - 120) / 720)
+        x, lado = 4000 + 2000 * f, 900 * (1 - f)
+        if bus >= 6000:
+            x = min(bus, 10000)
+        if s - e["gps"] >= 60:
+            e["gps"] = s
+            m.pessoa(p(x, lado), acc=20)
+    m.rodar(ini, hora(18, 20), passo)
+    msgs = [x["msg"] for x in m.motor.log]
+    assert any("Ponto mudou para P6000" in x for x in msgs)
+    assert not any("Não dá mais tempo" in x for x in msgs)
+    assert any("embarcou na linha 001 (veículo b1)" in x for x in msgs)
+    assert m.titulos().count("🏁 Chegando ao destino") == 1

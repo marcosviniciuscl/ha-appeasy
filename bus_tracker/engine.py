@@ -1334,6 +1334,8 @@ class Motor:
                     "bus": {
                         "id": b["id"], "linha": self.sigla_exib(sigla),
                         "eta_min": eta, "fonte": b.get("fonte"),
+                        "ponto": {k: ponto[k] for k in ("nome", "cod", "lat", "lon",
+                                                        "dist_m", "tempo_min")},
                         "dist_m": round(b.get("dist_ponto") or 0),
                         "risco": risco, "trecho": b.get("trecho") or [],
                         "tempo_viagem_min": no_onibus,
@@ -1825,6 +1827,7 @@ class Motor:
         if r["bus_id"] and not atual:
             return            # sumiu ou acabou de passar: o tick resolve
         if atual:
+            self._acompanhar_ponto(r, atual["ponto"], info["pos"])
             # a posição da pessoa pode estar atrasada: só desiste com folga e
             # em duas leituras seguidas
             falta = r["ponto"]["tempo_min"] - atual["eta_min"]
@@ -1839,12 +1842,27 @@ class Motor:
                 return
         if novo:
             with self.lock:
-                r.update(bus_id=novo["id"], linha=novo["linha"], ponto=info["ponto"],
+                r.update(bus_id=novo["id"], linha=novo["linha"], ponto=novo["ponto"],
                          bus_ts=time.time(), d0=novo["dist_m"], perdeu_n=0, sair=False,
                          avisou_chegou=False)
             self.registrar(f"Acompanhando linha {novo['linha']} (veículo {novo['id']}): "
-                           f"~{novo['eta_min']:.0f} min até {info['ponto']['nome']}, "
+                           f"~{novo['eta_min']:.0f} min até {novo['ponto']['nome']}, "
                            f"previsão por {novo.get('fonte') or '?'}")
+
+    def _acompanhar_ponto(self, r, novo, pos):
+        """Atualiza a caminhada e troca de ponto se a pessoa foi para perto de outro."""
+        velho = r["ponto"]
+        if (velho["lat"], velho["lon"]) == (novo["lat"], novo["lon"]):
+            r["ponto"] = novo
+            return
+        m = geo.haversine((pos["lat"], pos["lon"]), (velho["lat"], velho["lon"])) \
+            * float(self.cfg["ajustes"].get("fator_rota", 1.3))
+        if novo["dist_m"] < m - 100:      # com folga, para não ficar alternando
+            self.registrar(f"Ponto mudou para {novo['nome']} ({_fmt_dist(novo['dist_m'])})")
+            r.update(ponto=novo, avisou_chegou=False, perdeu_n=0)
+        else:
+            r["ponto"] = {**velho, "dist_m": round(m),
+                          "tempo_min": round(self._tempo_pe_min(m), 1)}
 
     def _largar_onibus(self, r, pular=False):
         with self.lock:
@@ -1876,9 +1894,6 @@ class Motor:
                              "Nenhum ônibus vindo agora. Aviso quando aparecer.")
             return
 
-        # a caminhada muda conforme a pessoa anda; o ponto é o do ônibus acompanhado
-        if (info["ponto"]["lat"], info["ponto"]["lon"]) == (r["ponto"]["lat"], r["ponto"]["lon"]):
-            r["ponto"] = info["ponto"]
         ponto, eta = r["ponto"], bus["eta_min"]
         margem = float(self.cfg["ajustes"].get("margem_embarque_min", 2))
         pe, risco = ponto["tempo_min"], self._risco(ponto["tempo_min"], eta, margem)
@@ -2073,7 +2088,9 @@ class Motor:
         não "em X min", que ficaria velho entre um envio e outro.
         """
         agora = time.time()
-        igual = r.get("fase") == fase and r.get("cartao_bus") == r["bus_id"]
+        onde = (r.get("ponto") or {}).get("nome")
+        igual = (r.get("fase"), r.get("cartao_bus"), r.get("cartao_ponto")) == \
+            (fase, r["bus_id"], onde)
         if igual:
             if ref is None or r.get("ref") is None:
                 mudou = ref != r.get("ref")
@@ -2085,9 +2102,10 @@ class Motor:
                 return
         if som is None:
             som = not r.get("fase")
-        antes = {k: r.get(k) for k in ("fase", "cartao_bus", "ref", "ultimo_push", "progresso")}
-        r.update(fase=fase, cartao_bus=r["bus_id"], ref=ref, ultimo_push=agora, texto=texto,
-                 progresso=progresso)
+        antes = {k: r.get(k) for k in ("fase", "cartao_bus", "cartao_ponto", "ref",
+                                          "ultimo_push", "progresso")}
+        r.update(fase=fase, cartao_bus=r["bus_id"], cartao_ponto=onde, ref=ref,
+                 ultimo_push=agora, texto=texto, progresso=progresso)
         dados = {
             "tag": f"onibus_viagem_{r['chave']}",
             "group": f"onibus_{r['chave']}",
