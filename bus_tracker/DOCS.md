@@ -5,7 +5,7 @@ Rastreia ônibus **ao vivo** das cidades que usam o sistema **SIUMobile**
 enviar avisos de aproximação e conduzir um rastreio ao vivo no celular
 (Live Activity no iPhone).
 
-Funciona hoje com **Feira de Santana (BA)** e **Belo Horizonte (MG)**, e aceita
+Funciona com **Feira de Santana (BA)**, **Belo Horizonte (MG)** e **Teresina (PI)**, e aceita
 qualquer outra cidade que use o mesmo sistema por configuração manual.
 
 ## Como usar
@@ -147,6 +147,7 @@ salva.
 | --- | --- |
 | Feira de Santana (BA) | `feira_de_santana` |
 | Belo Horizonte (MG) | `belo_horizonte` |
+| Teresina (PI) | `teresina` |
 
 ### Outra cidade (SIUMobile)
 

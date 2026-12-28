@@ -11,6 +11,9 @@ Endpoints usados (verificados em Feira de Santana):
   V3/buscarPrevisoes/{codParada}/false/0/{praca}/...     -> previsões ativas
   V3/retornaVeiculosMapa/{codIt}/0/{praca}/...Veiculos   -> veículos ao vivo
   V3/buscarItinerario/{codIt}/0/{praca}/retornoJSON      -> traçado (X=lon, Y=lat)
+
+Nunca chame as rotas "emite..." do app oficial: elas avisam o motorista ou
+acionam alarme de pânico de verdade.
 """
 
 import json
@@ -42,6 +45,15 @@ CIDADES = {
         "pacote": "com.tacom.siumobilebh",
         "fuso": "America/Sao_Paulo",
         "centro": [-19.9167, -43.9345],
+    },
+    # Valores do app oficial 1.29.2: o domínio é do SETUT, não siumobile.com.br.
+    "teresina": {
+        "nome": "Teresina (PI)",
+        "base": "http://siumobile.setut.com.br:6060/siumobile-ws-v01/rest/ws",
+        "praca": "null",
+        "pacote": "com.tacom.siumobilethe",
+        "fuso": "America/Fortaleza",
+        "centro": [-5.0892, -42.8019],
     },
 }
 
@@ -99,6 +111,8 @@ def configurar(cidade=None, base=None, praca=None, pacote=None):
         _rota_cache.clear()
         _proximas_cache.clear()
         _previsoes_cache.clear()
+        _paradas_iti_cache.clear()
+        _paradas_linha_cache.clear()
     log.info("SIUMobile: cidade=%s base=%s praca=%s pacote=%s",
              _estado["cidade"], _estado["base"], _estado["praca"], _estado["pacote"])
 
