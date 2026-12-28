@@ -38,7 +38,12 @@ segundo detecta embarque, passagem no ponto e chegada.
 6. Previsão de chegada sai só de `_eta()` e `_minutos()`.
 7. Campo novo no trajeto precisa entrar em `_limpa_trajeto` (`webapp.py`), senão é
    descartado ao salvar. Ajuste novo precisa de padrão em `store.py`.
-8. O mapa mostra a rota de um ônibus por vez. Foi pedido do dono.
+8. A viagem sobrevive a reinícios: `guardar_viagens` grava `/data/viagens.json` a cada
+   laço e `retomar_viagens` lê ao ligar. Estado novo de viagem precisa caber em JSON e
+   entrar nos dois. Estado perdido vira aviso repetido ou ônibus esquecido.
+9. `_notificar` devolve `None` quando o HA não respondeu. Quem avisa só marca como
+   avisado se o retorno não for `None`.
+10. O mapa mostra a rota de um ônibus por vez. Foi pedido do dono.
 
 ## Testar
 
@@ -59,8 +64,7 @@ terminal). Diga isso ao entregar.
 ## Ver o app rodando
 
 Pelo Ingress: `/api/log` (atividade), `/api/mapa` (ônibus, trajetos, viagens) e
-`/api/estado` (configuração). Ajustes → *Log detalhado* mostra cada decisão. Não
-reinicie o app durante uma viagem: ela fica só na memória.
+`/api/estado` (configuração). Ajustes → *Log detalhado* mostra cada decisão.
 
 ## Publicar
 

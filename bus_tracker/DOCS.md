@@ -84,6 +84,10 @@ e só é reenviado quando a fase ou a previsão mudam. **Saia agora**, **ônibus
 chegando** e **desça** também tocam numa notificação comum. **Parar** e **Agora
 não** valem para aquele horário inteiro.
 
+A viagem em andamento fica gravada. Depois de uma atualização ou de um reinício, o App
+retoma o mesmo ônibus, sem repetir os avisos. Se ficar mais de 3 h desligado, só tira
+o cartão do celular.
+
 ### Começar quando você sai
 
 Em **Fico livre**, o campo **Saio de** aceita uma zona do Home Assistant, como o

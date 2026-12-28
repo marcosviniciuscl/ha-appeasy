@@ -54,6 +54,7 @@ def laco_poll(motor, intervalo_fn):
             motor.ciclo()
             motor.publicar_ha()
             motor.avaliar_trajetos()
+            motor.guardar_viagens()
         except Exception as e:
             log.exception(f"erro no ciclo: {e}")
             motor.registrar(f"erro no ciclo: {e}", "error")
@@ -66,6 +67,7 @@ def laco_rastreio(motor):
     while True:
         try:
             motor.tick_rastreios()
+            motor.guardar_viagens()
         except Exception as e:
             log.exception(f"erro no rastreio: {e}")
         time.sleep(15)
@@ -110,6 +112,8 @@ def main():
     log.info(f"Cidade: {cidade['nome']} ({cidade['base']})")
     log.info(f"Linhas extras (opções do App): {linhas_extras or 'nenhuma'}")
 
+    motor.retomar_viagens()
+
     escutador = ha.Escutador(motor.tratar_evento)
     escutador.start()
 
@@ -122,14 +126,12 @@ def main():
     def desligar(*_):
         log.info("encerrando…")
         try:
+            motor.guardar_viagens()
             percurso.salvar(force=True)
             tempos.salvar(force=True)
         except Exception:
             pass
-        try:
-            httpd.shutdown()
-        except Exception:
-            pass
+        # httpd.shutdown() aqui travaria: o sinal roda na mesma thread do servidor
         sys.exit(0)
 
     signal.signal(signal.SIGTERM, desligar)

@@ -12,6 +12,10 @@
 - **Começa quando você sai**: novo campo **Saio de** no trajeto, com as zonas do
   Home Assistant. Vale a saída real, até 90 min antes ou 3 h depois do horário. Nos
   dias em que você não foi ao local, não avisa.
+- **Não perde a viagem ao reiniciar**: a viagem em andamento fica gravada e volta no
+  mesmo ônibus e na mesma fase depois de uma atualização ou reinício. Com o Home
+  Assistant fora do ar, os avisos são tentados de novo por até 10 min; o de descer,
+  também.
 - **Previsão com tempos reais**: o app aprende quanto os ônibus levam em cada
   trecho, por faixa de horário. Enquanto há pouca medição, usa a previsão da cidade
   e, sem ela, a velocidade.

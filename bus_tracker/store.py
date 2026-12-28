@@ -9,6 +9,7 @@ log = logging.getLogger("bus_tracker.store")
 
 DIR_DADOS = os.environ.get("DIR_DADOS", "/data")
 ARQ_CONFIG = os.path.join(DIR_DADOS, "bus_tracker.json")
+ARQ_VIAGENS = os.path.join(DIR_DADOS, "viagens.json")
 
 
 def _padroes():
@@ -66,13 +67,33 @@ def carregar():
 
 
 def salvar(cfg):
-    os.makedirs(DIR_DADOS, exist_ok=True)
+    return _gravar(ARQ_CONFIG, json.dumps(cfg, ensure_ascii=False, indent=2))
+
+
+def salvar_viagens(texto):
+    return _gravar(ARQ_VIAGENS, texto)
+
+
+def carregar_viagens():
     try:
+        with open(ARQ_VIAGENS, encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return None
+    except Exception as e:
+        log.warning(f"viagens guardadas ilegíveis: {e}")
+        return None
+
+
+def _gravar(arquivo, texto):
+    """Troca o arquivo de uma vez: uma queda no meio não o corrompe."""
+    try:
+        os.makedirs(DIR_DADOS, exist_ok=True)
         fd, tmp = tempfile.mkstemp(dir=DIR_DADOS, prefix=".bustracker-")
         with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(cfg, f, ensure_ascii=False, indent=2)
-        os.replace(tmp, ARQ_CONFIG)
+            f.write(texto)
+        os.replace(tmp, arquivo)
         return True
     except Exception as e:
-        log.error(f"falha ao salvar config: {e}")
+        log.error(f"falha ao salvar {os.path.basename(arquivo)}: {e}")
         return False

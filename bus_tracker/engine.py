@@ -1,5 +1,6 @@
 """Motor: observa os ônibus, decide os avisos e conduz o rastreio ao vivo."""
 
+import json
 import logging
 import threading
 import time
@@ -12,6 +13,7 @@ import ha
 import percurso
 import rotas as rotas_ruas
 import siumobile as api
+import store
 import tempos
 import viagem
 from siumobile import norm_sigla
@@ -29,6 +31,8 @@ SAIR_ANTES_MIN = 10         # começa a acompanhar quando faltar isso para sair
 NO_PONTO_M = 100
 MUDOU_S = 90                # previsão mudou menos que isso: não reenvia o cartão
 VEL_MEDIA_KMH = 18.0        # sem ônibus na rua nem tempos aprendidos
+RETOMAR_MAX_S = 3 * 3600    # viagem guardada há mais tempo que isso já acabou
+TENTAR_ENVIO_S = 600        # HA fora do ar: insiste no mesmo aviso por este tempo
 DESTINO_TOL_M = 500         # a linha atende o destino se passar a menos que isso
 CHEGADA_M = 200
 PASSOU_M = 60
@@ -111,6 +115,10 @@ class Motor:
         self._inicios = {}        # (trajeto_id, horário) -> cartões iniciados
         self._presenca = {}       # trajeto_id -> {dt, dentro, saiu_ts} do local de saída
         self._envios = {}         # pessoa_id -> [dia UTC, notificações enviadas]
+        self._retomado_ts = 0.0   # quando as viagens foram retomadas do disco
+        self._falha_ts = {}       # pessoa_id -> ts da primeira falha de envio seguida
+        self._limpezas = []       # [pessoa_id, tag, ts] que falharam e serão refeitas
+        self._viagens_txt = ""    # última gravação, para não escrever à toa
         self._zonas = []          # zonas do HA, para o formulário de trajeto
         self._perc_ult = {}       # veículo -> (ts, lat, lon) do último ponto gravado
 
@@ -1231,6 +1239,11 @@ class Motor:
                                "linha no trajeto ou marque em Ônibus", "warning")
             return None
         pos_pessoa, idade_gps = self.posicao_com_idade(pessoa.get("entidade"))
+        if not pos_pessoa:
+            # HA reiniciando: usa a última posição conhecida, se for recente
+            ult = (self.fixes.get(pessoa["id"]) or [None])[-1]
+            if ult and time.time() - ult.ts < viagem.HISTORICO_S:
+                pos_pessoa, idade_gps = (ult.lat, ult.lon), time.time() - ult.ts
         ref = pos_pessoa or self.posicao_casa()
         if pos_pessoa:
             atraso = f" · HA atualizou há {_fmt_idade(idade_gps)}" if idade_gps is not None else ""
@@ -1314,7 +1327,7 @@ class Motor:
             for b in candidatos:
                 eta = b.get("eta_min")
                 risco = self._risco(ponto["tempo_min"], eta, margem)
-                viagem = b.get("tempo_viagem_min")
+                no_onibus = b.get("tempo_viagem_min")
                 coletados.append({
                     "linha": self.sigla_exib(sigla),
                     "ponto": ponto,
@@ -1323,9 +1336,9 @@ class Motor:
                         "eta_min": eta, "fonte": b.get("fonte"),
                         "dist_m": round(b.get("dist_ponto") or 0),
                         "risco": risco, "trecho": b.get("trecho") or [],
-                        "tempo_viagem_min": viagem,
+                        "tempo_viagem_min": no_onibus,
                         "sair_min": round(eta - ponto["tempo_min"] - margem, 1) if eta is not None else None,
-                        "chega_min": round(eta + (viagem or 0), 1) if eta is not None else None,
+                        "chega_min": round(eta + (no_onibus or 0), 1) if eta is not None else None,
                         "tempo_total_min": eta if (eta is not None and risco != "perdeu") else None,
                     },
                 })
@@ -1462,6 +1475,65 @@ class Motor:
         self._log_trajeto(t, info)
         return info
 
+    # ---------------------------------------------- viagens entre reinícios
+    def guardar_viagens(self):
+        """Grava as viagens em andamento e o que já foi avisado hoje."""
+        with self.lock:
+            d = {
+                "rastreios": self.rastreios,
+                "presenca": {k: {**p, "dt": p["dt"].isoformat()}
+                             for k, p in self._presenca.items()},
+                "encerradas": {k: {dt.isoformat(): ts for dt, ts in v.items()}
+                               for k, v in self.encerradas.items()},
+                "inicios": [[list(k), n] for k, n in self._inicios.items()],
+                "avisos": [[list(k), ts] for k, ts in self.avisos.items()],
+                "envios": self._envios,
+                "limpezas": self._limpezas,
+                # posições recentes: sem elas o embarque só seria percebido depois
+                "fixes": self.fixes if self.rastreios or self._presenca else {},
+                "trilhas": self.trilhas if self.rastreios else {},
+            }
+            txt = json.dumps(d, separators=(",", ":"))
+            if txt == self._viagens_txt:
+                return
+        if store.salvar_viagens(f'{{"ts":{time.time()},"dados":{txt}}}'):
+            self._viagens_txt = txt
+
+    def retomar_viagens(self):
+        """Volta ao ponto em que estava antes de um reinício ou atualização."""
+        bruto = store.carregar_viagens()
+        if not bruto:
+            return
+        try:
+            d, idade = bruto["dados"], time.time() - bruto["ts"]
+            quando = datetime.fromisoformat
+            novo = {
+                "rastreios": dict(d["rastreios"]),
+                "_presenca": {k: {**p, "dt": quando(p["dt"])} for k, p in d["presenca"].items()},
+                "encerradas": {k: {quando(dt): ts for dt, ts in v.items()}
+                               for k, v in d["encerradas"].items()},
+                "_inicios": {tuple(k): n for k, n in d["inicios"]},
+                "avisos": {tuple(k): ts for k, ts in d["avisos"]},
+                "_envios": dict(d["envios"]),
+                "_limpezas": list(d["limpezas"]),
+                "fixes": {k: [viagem.Fix(*f) for f in v] for k, v in d["fixes"].items()},
+                "trilhas": {k: [tuple(p) for p in v] for k, v in d["trilhas"].items()},
+            }
+        except Exception as e:
+            self.registrar(f"viagens guardadas inválidas ({e}); começando do zero", "warning")
+            return
+        with self.lock:
+            for campo, valor in novo.items():
+                setattr(self, campo, valor)
+            self._retomado_ts = time.time()
+        for chave, r in list(self.rastreios.items()):
+            if idade > RETOMAR_MAX_S:
+                self.parar_rastreio(chave)       # só para tirar o cartão do celular
+            else:
+                self.registrar(f"Viagem retomada: linha {r['linha']}, "
+                               + ("a bordo" if r.get("a_bordo") else
+                                  f"veículo {r['bus_id']}" if r["bus_id"] else "procurando ônibus"))
+
     # ------------------------------------------------- horário do trajeto
     def ocorrencia(self, t):
         """Horário do trajeto que vale agora: (datetime, minutos, ativa) ou None.
@@ -1488,10 +1560,12 @@ class Motor:
         """Anota se a pessoa está no local de saída e quando saiu dele."""
         chave = str(t.get("id"))
         oc = self.ocorrencia(t)
-        zona = self._zona(t)
-        if not oc or not oc[2] or not zona:
+        if not oc or not oc[2] or not t.get("zona_saida"):
             self._presenca.pop(chave, None)
             return
+        zona = self._zona(t)
+        if not zona:
+            return            # HA reiniciando: vale o que já se sabia
         fixes = self.atualizar_gps(pessoa)
         p = self._presenca.get(chave)
         if not p or p["dt"] != oc[0]:
@@ -1827,10 +1901,11 @@ class Motor:
             espera = float(self.cfg["ajustes"].get("cooldown_min", 45)) * 60
             if sair_min <= 2 and r["alertas"] < ALERTAS_POR_HORARIO \
                     and agora - self.avisos.get(k, 0) >= espera:
-                self.avisos[k] = agora
-                r["alertas"] += 1
                 som = False       # quem toca é o alerta
-                self.enviar_saida({**info, "ponto": ponto, "linha": bus["linha"]}, bus, r)
+                if self.enviar_saida({**info, "ponto": ponto, "linha": bus["linha"]},
+                                     bus, r) is not None:
+                    self.avisos[k] = agora
+                    r["alertas"] += 1
         else:
             fase = "esperando"
             txt = (f"{passa}. Saia às {self._hhmm(agora + sair_min * 60)}, "
@@ -1861,6 +1936,11 @@ class Motor:
         return False
 
     def _notificar(self, pessoa, titulo, mensagem, extra=None, essencial=False):
+        """True se enviou, False se não é para enviar, None se vale tentar de novo.
+
+        Depois de `TENTAR_ENVIO_S` só com falhas devolve False, para um celular mal
+        configurado não ser tentado para sempre.
+        """
         servico = (pessoa.get("notify") or "").replace("notify.", "")
         if not servico:
             self.registrar(f"{pessoa['nome']} sem serviço de notificação configurado", "warning")
@@ -1883,13 +1963,19 @@ class Motor:
             return False
         try:
             codigo = ha.chamar_servico("notify", servico, dados)
+            erro = f"HTTP {codigo}" if codigo and codigo >= 400 else ""
         except Exception as e:
-            self.registrar(f"falha ao notificar {pessoa['nome']}: {e}", "error")
-            return False
-        if codigo and codigo >= 400:
-            self.registrar(f"falha ao notificar {pessoa['nome']} (HTTP {codigo})", "error")
-            return False
-        return True
+            erro = str(e)
+        if not erro:
+            self._falha_ts.pop(pessoa["id"], None)
+            return True
+        with self.lock:
+            self._envios[pessoa["id"]][1] -= 1
+        if pessoa["id"] not in self._falha_ts:
+            self._falha_ts[pessoa["id"]] = time.time()
+            self.registrar(f"falha ao notificar {pessoa['nome']}: {erro}. Vou tentar de novo",
+                           "warning")
+        return None if time.time() - self._falha_ts[pessoa["id"]] < TENTAR_ENVIO_S else False
 
     def _texto_ponto(self, alvo, curto=False):
         """Complemento do aviso: ponto mais próximo ou onde o ônibus passa."""
@@ -1946,10 +2032,13 @@ class Motor:
         else:
             titulo = f"Sai agora para pegar a linha {info['linha']}"
             msg = f"Ônibus em {eta_txt} · ~{caminhada:.0f} min a pé até {info['ponto']['nome']}."
-        self._alerta(pessoa, info["id"], titulo, msg, "mdi:walk", _cor_risco(bus.get("risco")),
-                     {"action": f"RECUSAR|{info['pessoa_id']}|{info['linha']}|{bus['id']}|"
-                                f"{info['id']}", "title": "Agora não"}, r)
-        self.registrar(f"Saída sugerida a {info['pessoa']}: linha {info['linha']} · {msg}")
+        ok = self._alerta(pessoa, info["id"], titulo, msg, "mdi:walk",
+                          _cor_risco(bus.get("risco")),
+                          {"action": f"RECUSAR|{info['pessoa_id']}|{info['linha']}|{bus['id']}|"
+                                     f"{info['id']}", "title": "Agora não"}, r)
+        if ok:
+            self.registrar(f"Saída sugerida a {info['pessoa']}: linha {info['linha']} · {msg}")
+        return ok
 
     def _alerta(self, pessoa, chave, titulo, msg, icone, cor, acao, r=None, essencial=False):
         """Notificação que toca. Uma por trajeto: a nova substitui a anterior.
@@ -1957,9 +2046,7 @@ class Motor:
         Fica separada do cartão porque a documentação do app do HA não garante
         som ao atualizar um cartão ao vivo.
         """
-        if r is not None:
-            r["alerta"] = True
-        self._notificar(pessoa, titulo, msg, {
+        ok = self._notificar(pessoa, titulo, msg, {
             "tag": f"onibus_alerta_{chave}",
             "group": f"onibus_{chave}",
             "channel": "Bus Tracker",
@@ -1968,6 +2055,9 @@ class Motor:
             "interruption_level": "time-sensitive",
             "actions": [acao],
         }, essencial=essencial)
+        if r is not None and ok:
+            r["alerta"] = True
+        return ok
 
     def _limpar_alerta(self, pessoa, r):
         if r.pop("alerta", None):
@@ -1995,6 +2085,7 @@ class Motor:
                 return
         if som is None:
             som = not r.get("fase")
+        antes = {k: r.get(k) for k in ("fase", "cartao_bus", "ref", "ultimo_push", "progresso")}
         r.update(fase=fase, cartao_bus=r["bus_id"], ref=ref, ultimo_push=agora, texto=texto,
                  progresso=progresso)
         dados = {
@@ -2014,7 +2105,9 @@ class Motor:
             dados["critical_text"] = curto
         if progresso is not None:
             dados.update(progress=progresso, progress_max=100)
-        self._notificar(pessoa, f"Ônibus para {self._curto(r.get('destino_nome'))}", texto, dados)
+        if self._notificar(pessoa, f"Ônibus para {self._curto(r.get('destino_nome'))}",
+                           texto, dados) is None:
+            r.update(antes)       # não chegou: tenta de novo na próxima volta
 
     @staticmethod
     def _curto(nome, n=28):
@@ -2022,17 +2115,20 @@ class Motor:
         return nome if len(nome) <= n else nome[:n - 1].rstrip() + "…"
 
     def push_chegou(self, pessoa, r, bus, d):
-        self._alerta(pessoa, r["chave"], "🚌 Ônibus chegando!",
-                     f"Linha {bus['linha']} a {_fmt_dist(d)} do ponto.", "mdi:bus", "#4CAF50",
-                     {"action": f"PARAR|{r['chave']}", "title": "Encerrar"}, r)
+        return self._alerta(
+            pessoa, r["chave"], "🚌 Ônibus chegando!",
+            f"Linha {bus['linha']} a {_fmt_dist(d)} do ponto.", "mdi:bus", "#4CAF50",
+            {"action": f"PARAR|{r['chave']}", "title": "Encerrar"}, r)
 
     def push_destino(self, pessoa, r):
         """Aviso para descer. Continua na tela depois que a viagem termina."""
-        self._alerta(pessoa, r["chave"], "🏁 Chegando ao destino",
-                     f"Desça em {r.get('destino_nome') or 'seu destino'}.",
-                     "mdi:flag-checkered", "#22c55e",
-                     {"action": f"PARAR|{r['chave']}", "title": "Ok"}, essencial=True)
-        r.pop("alerta", None)
+        ok = self._alerta(pessoa, r["chave"], "🏁 Chegando ao destino",
+                          f"Desça em {r.get('destino_nome') or 'seu destino'}.",
+                          "mdi:flag-checkered", "#22c55e",
+                          {"action": f"PARAR|{r['chave']}", "title": "Ok"}, essencial=True)
+        if ok is not None:
+            r.pop("alerta", None)
+        return ok
 
     _ATIVIDADE_VEICULO = ("automotive", "in_vehicle", "driving")
 
@@ -2058,7 +2154,18 @@ class Motor:
 
     def limpar(self, pessoa, *tags):
         for tag in tags:
-            self._notificar(pessoa, "", "clear_notification", {"tag": tag}, essencial=True)
+            if self._notificar(pessoa, "", "clear_notification", {"tag": tag},
+                               essencial=True) is None:
+                self._limpezas.append([pessoa["id"], tag, time.time()])
+
+    def _refazer_limpezas(self):
+        """Tira do celular os cartões que não deu para tirar com o HA fora do ar."""
+        pendentes, self._limpezas = self._limpezas, []
+        for pessoa_id, tag, ts in pendentes:
+            pessoa = self._pessoa(pessoa_id)
+            em_uso = tag.rsplit("_", 1)[-1] in self.rastreios
+            if pessoa and not em_uso and time.time() - ts < RETOMAR_MAX_S:
+                self.limpar(pessoa, tag)
 
     # -------------------------------------------------------------- rastreio
     def iniciar_rastreio(self, pessoa_id, sigla, bus_id, trajeto_id, destino=None,
@@ -2114,6 +2221,8 @@ class Motor:
 
     def tick_rastreios(self):
         """Atualiza os rastreios: espera, a bordo e destino."""
+        if self._limpezas:
+            self._refazer_limpezas()
         with self.lock:
             ativos = list(self.rastreios.values())
         for r in ativos:
@@ -2147,6 +2256,8 @@ class Motor:
         with self.lock:
             bus = dict(self.onibus.get(r["bus_id"]) or {}) or None
         if not bus:
+            if time.time() - self._retomado_ts < SUMIDO_S:
+                return        # acabou de reiniciar: espera o ônibus voltar ao mapa
             self.registrar(f"Veículo {r['bus_id']} saiu do mapa")
             self._largar_onibus(r)
             return
@@ -2169,8 +2280,7 @@ class Motor:
                 self._cartao(pessoa, r, "passou",
                              f"A {bus['linha']} passou no ponto. Vendo se você embarcou…")
         elif falta <= CHEGADA_M and perto and not r.get("avisou_chegou"):
-            r["avisou_chegou"] = True
-            self.push_chegou(pessoa, r, bus, max(falta, 0))
+            r["avisou_chegou"] = self.push_chegou(pessoa, r, bus, max(falta, 0)) is not None
 
     def _tick_a_bordo(self, pessoa, r):
         """Dentro do ônibus: mostra quanto falta e avisa a hora de descer.
@@ -2217,9 +2327,11 @@ class Motor:
             folga = raio + vel / 3.6 * float(aj.get("intervalo_segundos", 30))
             if not chegou and bus and restante is not None and restante <= folga:
                 chegou = True
-            if chegou:
+            if chegou or r.get("chegou"):
+                r["chegou"] = True
+                if self.push_destino(pessoa, r) is None:
+                    return        # HA fora do ar: insiste, este aviso não pode se perder
                 self.registrar(f"{pessoa['nome']} chegou a {r.get('destino_nome') or 'seu destino'}")
-                self.push_destino(pessoa, r)
                 self.encerrar_viagem(r["trajeto_id"], "viagem concluída")
                 self.parar_rastreio(chave)
                 return

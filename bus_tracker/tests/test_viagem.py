@@ -39,6 +39,8 @@ class Mundo:
         self.estados = {}
         self.api_fora = False
         self.previsoes = []
+        self.ha_fora = False
+        self.disco = None
         api._previsoes_cache.clear()
         tempos.limpar()
         percurso._dados.clear()
@@ -54,7 +56,7 @@ class Mundo:
         mp.setattr(engine, "datetime", Relogio)
         mp.setattr(engine.time, "time", lambda: self.agora.timestamp())
         mp.setattr(engine.time, "sleep", lambda s: None)
-        mp.setattr(ha, "estado", lambda e, ttl=0: self.estados.get(e))
+        mp.setattr(ha, "estado", lambda e, ttl=0: None if self.ha_fora else self.estados.get(e))
         mp.setattr(ha, "ingress_url", lambda: "")
         mp.setattr(ha, "remover_estado", lambda e: None)
         mp.setattr(ha, "chamar_servico", self._servico)
@@ -68,6 +70,8 @@ class Mundo:
         mp.setattr(api, "paradas_com_coordenadas", lambda c: paradas)
         mp.setattr(api, "veiculos_do_itinerario", self._veiculos)
         mp.setattr(api, "previsoes_da_parada", lambda c, a=False: self.previsoes)
+        mp.setattr(store, "salvar_viagens", self._gravar)
+        mp.setattr(store, "carregar_viagens", lambda: json.loads(self.disco or "null"))
         mp.setattr(tempos, "salvar", lambda force=False: None)
         mp.setattr(percurso, "salvar", lambda force=False: None)
         mp.setattr(engine.rotas_ruas, "caminhada", lambda a, b: {
@@ -86,7 +90,22 @@ class Mundo:
         self.pessoa(p(4000, 300))
         self.atividade("Stationary")
 
+    def _gravar(self, texto):
+        self.disco = texto
+        return True
+
+    def reiniciar(self):
+        """Processo novo: só sobra o que foi gravado no disco."""
+        self.motor.guardar_viagens()
+        self.reiniciar_sem_gravar()
+
+    def reiniciar_sem_gravar(self):
+        self.motor = engine.Motor(self.cfg, lambda c: None)
+        self.motor.retomar_viagens()
+
     def _servico(self, dom, srv, dados):
+        if self.ha_fora:
+            return 502
         self.envios.append((self.agora, dados))
         return 200
 
@@ -467,3 +486,87 @@ def test_sem_desvio_o_caminho_real_e_o_oficial(monkeypatch):
     info = percurso.percurso_real(rota, "1", 7)
     assert info["desvios"] == []
     assert [q[1:] for q in info["pontos"]] == rota.pts
+
+
+# -------------------------------------------------- reinício no meio da viagem
+def com_paradas(m, passo, eventos):
+    """Roda `passo` e dispara cada {segundo: função} uma vez."""
+    feitos = set()
+
+    def f(s):
+        passo(s)
+        for quando, faz in eventos.items():
+            if s >= quando and quando not in feitos:
+                feitos.add(quando)
+                faz()
+    return f
+
+
+def resumo_viagem(m):
+    """O que a pessoa ouviu, sem os horários."""
+    return [d["title"] + "|" + d["message"].split(" ")[0] for _, d in tocaram(m)]
+
+
+# minutos depois das 17:30. Saída às 17:35; no ponto ~17:47; ônibus ~17:50; destino ~18:04
+@pytest.mark.parametrize("minuto", [1, 4, 11, 18, 21, 27, 33])
+def test_reiniciar_no_meio_nao_muda_a_viagem(mundo, minuto):
+    normal = livre(mundo, zona_saida="zone.trabalho")
+    normal.rodar(hora(16), hora(20), ida_do_trabalho(normal, 95 * 60))
+    m = livre(mundo, zona_saida="zone.trabalho")
+    antes = {}
+
+    def reinicia():
+        antes.update(json.loads(json.dumps(m.motor.rastreios))["t1"])
+        m.reiniciar()
+        assert m.motor.rastreios["t1"]["bus_id"] == antes["bus_id"]
+        assert m.motor.rastreios["t1"]["a_bordo"] == antes["a_bordo"]
+    m.rodar(hora(16), hora(20), com_paradas(
+        m, ida_do_trabalho(m, 95 * 60), {(90 + minuto) * 60 - 1: reinicia}))
+    assert antes and resumo_viagem(m) == resumo_viagem(normal)
+    assert abs(len(m.envios) - len(normal.envios)) <= 2
+    assert not m.motor.rastreios
+
+
+def test_reiniciar_nao_reabre_viagem_encerrada(mundo):
+    m = mundo()
+    m.rodar(hora(6), hora(6, 25), circulando(m))
+    m.motor.parar_pelo_usuario("t1")
+    n = len(m.envios)
+    m.reiniciar()
+    m.rodar(hora(6, 26), hora(7, 30), circulando(m))
+    assert len(m.envios) == n
+
+
+# HA fora do ar por 4 min: esperando, andando, embarcando e na chegada
+@pytest.mark.parametrize("minuto", [-1, 8, 19, 31])
+def test_ha_fora_do_ar_no_meio_da_viagem(mundo, minuto):
+    m = livre(mundo, zona_saida="zone.trabalho")
+    ini = (90 + minuto) * 60
+    m.rodar(hora(16), hora(20), com_paradas(m, ida_do_trabalho(m, 95 * 60), {
+        ini: lambda: setattr(m, "ha_fora", True),
+        ini + 240: lambda: setattr(m, "ha_fora", False)}))
+    assert m.titulos().count("🏁 Chegando ao destino") == 1
+    assert any("embarcou" in x["msg"] for x in m.motor.log)
+    assert ("clear_notification", "onibus_viagem_t1") in \
+        [(d["message"], d["data"]["tag"]) for _, d in m.envios]
+    assert not m.motor.rastreios
+
+
+def test_viagem_velha_so_tira_o_cartao(mundo):
+    m = livre(mundo)
+    m.rodar(hora(17, 25), hora(17, 40), circulando(m))
+    assert m.motor.rastreios
+    m.motor.guardar_viagens()
+    m.agora = hora(23)
+    n = len(m.envios)
+    m.reiniciar_sem_gravar()
+    assert not m.motor.rastreios
+    assert {d["message"] for _, d in m.envios[n:]} == {"clear_notification"}
+
+
+def test_arquivo_de_viagens_estragado_nao_impede_de_ligar(mundo):
+    m = mundo()
+    m.agora = hora(6)
+    m.disco = '{"ts": 1, "dados": {"rastreios": 3}}'
+    m.reiniciar_sem_gravar()
+    assert m.motor.rastreios == {}
