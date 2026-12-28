@@ -620,3 +620,39 @@ def test_andar_para_outro_ponto_muda_o_ponto_e_mantem_o_onibus(mundo):
     assert not any("Não dá mais tempo" in x for x in msgs)
     assert any("embarcou na linha 001 (veículo b1)" in x for x in msgs)
     assert m.titulos().count("🏁 Chegando ao destino") == 1
+
+
+def test_embarque_com_uma_so_posicao_depois_do_ponto(mundo):
+    """Viagem real de 28/12: 6 min sem GPS no ponto e uma posição já no ônibus."""
+    m = mundo()
+    v = 25 / 3.6
+    m.agora = hora(6, 20)
+    m.pessoa(p(4000, 10))
+    ts = []
+
+    def passo(s):
+        x = 1000 + s * v                      # passa no ponto (4 km) aos 432 s
+        m.bus = {"b1": x, "b2": max(0.0, x - 3000)}
+        if s >= 560 and not ts:
+            ts.append(m.agora)
+            m.pessoa(p(x, 10), acc=20)
+    m.rodar(hora(6, 20), hora(6, 30), passo)
+    r = m.motor.rastreios["t1"]
+    assert r["a_bordo"] and r["bus_id"] == "b1"
+    assert r["bordo_ts"] - ts[0].timestamp() <= 30
+
+
+def test_ficar_no_ponto_quando_o_onibus_passa_nao_e_embarque(mundo):
+    m = mundo()
+    m.agora = hora(6)
+    m.pessoa(p(4000, 10))
+    n = [0]
+    circ = circulando(m)
+
+    def passo(s):
+        circ(s)
+        if s // 60 > n[0]:
+            n[0] = s // 60
+            m.pessoa(p(4000 + n[0] % 3 * 30, 10))
+    m.rodar(hora(6), hora(7, 15), passo)
+    assert not any("embarcou" in x["msg"] for x in m.motor.log)

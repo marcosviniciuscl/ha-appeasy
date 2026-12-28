@@ -8,6 +8,9 @@
   HA. Ele virou opção em Ajustes, desligada.
 - **Contagem**: o cartão mostra quantos minutos faltam e se atualiza a cada 2 min
   quando o ônibus está perto.
+- **Embarque percebido antes**: se você estava no ponto quando o ônibus passou, basta
+  uma posição sua junto dele, longe do ponto. Antes eram duas, e no iPhone a segunda
+  pode demorar minutos.
 - "Saia agora" e "chegando" tocam no próprio cartão, em vez de abrir outra
   notificação.
 - No iPhone, tocar no aviso abre o painel, e os avisos importantes passam pelo modo

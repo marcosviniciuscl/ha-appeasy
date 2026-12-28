@@ -1698,7 +1698,8 @@ class Motor:
                 continue
             trilha = trilhas[b["id"]]
             m = viagem.trecho_junto(fixes, trilha)
-            if not m and viagem.mesmo_rumo(fixes, trilha, em_veiculo):
+            if not m and (viagem.mesmo_rumo(fixes, trilha, em_veiculo)
+                          or self._seguiu_do_ponto(t, b["id"], fixes[-1], trilha)):
                 m = 1.0
             if m and (melhor is None or m > melhor[0]):
                 melhor = (m, b)
@@ -1710,6 +1711,15 @@ class Motor:
             if viagem.segue_rota(fixes, rota, s_dest):
                 return {"linha": linha, "bus_id": None, "cod_it": cod_it, "destino": destino}
         return None
+
+    def _seguiu_do_ponto(self, t, bus_id, fix, trilha):
+        """A pessoa estava no ponto quando este ônibus passou e agora está longe
+        dali, junto dele. Basta uma posição: no iPhone a segunda pode demorar 5 min."""
+        r = self.rastreios.get(str(t.get("id"))) or {}
+        p = r.get("passou")
+        return bool(p and p["bus_id"] == bus_id and 0 < fix.ts - p["ts"] < 900
+                    and geo.haversine((fix.lat, fix.lon), (p["lat"], p["lon"])) >= 300
+                    and viagem.junto(trilha, fix))
 
     def marcar_embarque(self, t, pessoa, emb):
         """Passa o trajeto para o modo "a bordo"."""
@@ -2321,6 +2331,8 @@ class Motor:
             self._largar_onibus(r)
             if perto:
                 r["espera_ate"] = time.time() + ESPERA_EMBARQUE_S
+                r["passou"] = {"bus_id": bus["id"], "ts": time.time() - 60,
+                               "lat": ponto["lat"], "lon": ponto["lon"]}
                 self._cartao(pessoa, r, "passou",
                              f"A {bus['linha']} passou no ponto. Vendo se você embarcou…")
         elif falta <= CHEGADA_M and perto and not r.get("avisou_chegou"):
