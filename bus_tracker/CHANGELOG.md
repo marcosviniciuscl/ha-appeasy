@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.515.0
+
+- **Avisos só no horário do trajeto**: desde a 0.47.0 o app avisava sobre
+  qualquer ônibus indo ao destino, a qualquer hora e em qualquer dia. Agora só
+  avisa nos dias e horários cadastrados. **Trajeto sem horário não avisa mais**,
+  só aparece no mapa.
+- **Fim da repetição**: quando o rastreio terminava, o ciclo seguinte criava
+  outro e notificava de novo. "Parar", "Agora não" e a chegada ao destino agora
+  valem para o horário inteiro.
+- **Embarque detectado de verdade**: a regra antiga exigia duas leituras seguidas
+  a 15 km/h com 15 s entre elas, mas o iPhone manda a posição a cada 1 a 5 min, e
+  a atividade "Unknown" bloqueava a detecção. Agora cada posição é comparada com
+  o lugar onde o ônibus estava naquele instante.
+- **Não perde mais a viagem no meio**: um GPS atrasado parecia "longe do ônibus" e
+  encerrava o modo a bordo. Uma falha pontual da API também não derruba mais o
+  rastreio, e a viagem pode durar até 150 min.
+- **Destino final**: o aviso de descer também usa a posição do ônibus. Linhas que
+  só passam a mais de 500 m do destino não contam mais (antes eram 2 km).
+- **Menos notificações**: o cartão ao vivo só é reenviado quando algo muda, e há
+  um limite por dia e por pessoa (padrão 100, em Ajustes).
+- **Regras antigas da aba Avisos** (removida na 0.30.0) continuavam disparando
+  sem ter onde desligar. Não disparam mais.
+
 ## 0.514.0
 
 - **Rota real × rota do sistema**: o app agora **aprende o caminho que os ônibus

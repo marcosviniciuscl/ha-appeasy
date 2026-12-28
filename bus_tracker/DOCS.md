@@ -16,9 +16,7 @@ qualquer outra cidade que use o mesmo sistema por configuração manual.
 2. Em **Ônibus**, escolha quais linhas e pessoas aparecem no mapa.
 3. Em **Pessoas**, cadastre quem recebe avisos (celular + localização do HA).
 4. Em **Trajetos**, cadastre os ônibus que cada pessoa pega e os horários.
-5. Em **Avisos**, crie regras (linha, dias, horário) para receber notificação
-   quando o ônibus estiver chegando.
-6. Em **Ajustes**, calibre distância, velocidade a pé, tempo entre avisos e fuso.
+5. Em **Ajustes**, calibre distância, velocidade a pé, tempo entre avisos e fuso.
 
 ## Trajetos e caminhada
 
@@ -66,15 +64,23 @@ Com isso o App calcula e mostra:
 - o **ETA do ônibus** no ponto e o **tempo total** para conseguir pegá-lo;
 - o **risco** de perder o ônibus: *dá tempo*, *corra* ou *pode perder*.
 
-Sempre que um ônibus **indo ao destino** estiver chegando perto do ponto de
-embarque, o App envia uma notificação ao vivo com o **tempo do ônibus até o
-ponto**, o **seu tempo a pé** e o **risco** de perdê-lo; se estiver em cima (ou
-já não der tempo), também avisa para **sair agora**. O **rastreio ao vivo (Live
-Activity) começa automaticamente** quando o ônibus cumpre as condições do
-trajeto e acompanha o veículo **até ele passar pelo ponto** — não há seleção
-manual. Isso **não depende de estar dentro da janela do horário**: a janela só
-define o ônibus preferido pelo tipo escolhido. Os cálculos usam a posição real
-dos ônibus (SIUMobile) e a sua localização no Home Assistant.
+Os avisos só saem **no horário e nos dias do trajeto**. Um trajeto **sem
+horário** aparece no mapa, mas não avisa. A tolerância fica em **Ajustes →
+Tolerância do horário** (padrão 30 min):
+
+| Tipo | Quando pode avisar |
+| --- | --- |
+| **Passa no ponto** | da tolerância antes até a tolerância depois do horário |
+| **Fico livre** | da tolerância antes até 60 min depois, só para ônibus que passam depois do horário |
+| **Chegar no destino** | até 3 h antes, só para o ônibus que chega dentro da tolerância |
+
+Dentro do horário, o App começa a acompanhar o ônibus quando faltam uns 10 min
+para você sair (ou quando ele chega à distância de aviso), avisa a **hora de
+sair** e mantém um cartão ao vivo no celular até o ônibus passar. O cartão só é
+reenviado quando o tempo ou o risco mudam. **Parar** e **Agora não** valem para
+aquele horário inteiro.
+
+Há um **limite de notificações por dia** por pessoa (padrão 100, em Ajustes).
 
 No mapa, quando o trajeto tem um ônibus chegando: o **ônibus** e o **ponto de
 embarque** ficam destacados na cor do risco, a **rota** aparece e o **caminho
@@ -96,14 +102,19 @@ ao longo do tempo. Em **Ônibus → Rotas no mapa** você escolhe:
 Assim fica fácil ver quando um motorista desvia do trajeto registrado. O
 aprendizado pode ser desligado em **Ajustes** (*Aprender a rota real*).
 
-## Chegada ao destino
+## A bordo e chegada ao destino
 
-Quando você está **a bordo** e chega a `raio_chegada_destino_m` (padrão 200 m,
-ajustável em **Ajustes**) do ponto de destino, o app avisa **“Chegou!”** e
-**encerra o rastreio e a rota** do trajeto — a decisão usa a **sua** posição, e
-não só a do ônibus. Cada trajeto pode ter ainda uma **hora limite** (opcional)
-para o aviso “sair agora” parar de ser enviado depois de certo horário, e o
-aviso não é disparado se você já estiver no destino.
+O App percebe que você **embarcou** comparando as posições do seu celular com o
+lugar onde cada ônibus do trajeto estava **no mesmo instante**. O iPhone manda a
+localização a cada 1 a 5 min em movimento, então a confirmação leva uns minutos.
+Vale qualquer ônibus que vá ao destino, não só o que estava sendo acompanhado.
+
+A bordo, o aviso de **descer** sai quando **você ou o ônibus** chega perto do
+destino (`raio_chegada_destino_m`, padrão 200 m, em **Ajustes**). Pelo ônibus, o
+App soma o que ele anda até a próxima leitura, para não avisar tarde. Depois
+disso o rastreio termina e não recomeça naquele horário.
+
+Cada trajeto pode ter uma **hora limite** (opcional) para parar de avisar.
 
 ## Cidades
 

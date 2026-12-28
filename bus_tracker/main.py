@@ -52,7 +52,6 @@ def laco_poll(motor, intervalo_fn):
         try:
             motor.ciclo()
             motor.publicar_ha()
-            motor.avaliar_avisos()
             motor.avaliar_trajetos()
         except Exception as e:
             log.exception(f"erro no ciclo: {e}")

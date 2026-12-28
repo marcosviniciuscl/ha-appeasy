@@ -469,7 +469,7 @@ class Handler(BaseHTTPRequestHandler):
 
         if caminho.startswith("/api/parar/"):
             chave = caminho.rsplit("/", 1)[-1]
-            return self._json({"ok": motor.parar_rastreio(chave)})
+            return self._json({"ok": motor.parar_pelo_usuario(chave)})
 
         if caminho.startswith("/api/teste/"):
             pid = caminho.rsplit("/", 1)[-1]

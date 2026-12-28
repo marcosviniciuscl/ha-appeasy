@@ -20,6 +20,7 @@ def _padroes():
             "fuso": "",                   # vazio = usa o fuso da cidade escolhida
             "intervalo_segundos": 30,
             "atualizacao_rastreio_s": 90, # cadência do Live Activity
+            "max_notificacoes_dia": 100,  # por pessoa; 0 = sem limite (o app do HA aceita 500)
             "simulacao": False,           # true = não envia nada, só registra no log
             "diagnostico": False,         # true = loga detalhes dos trajetos (debug)
             "velocidade_caminhada_kmh": 4.5,  # velocidade média a pé

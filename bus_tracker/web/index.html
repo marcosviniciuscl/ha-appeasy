@@ -570,6 +570,9 @@
       <input type="number" id="aj-limiar" step="100">
       <label class="f">Intervalo mínimo entre avisos (min)</label>
       <input type="number" id="aj-cooldown">
+      <label class="f">Máximo de notificações por dia, por pessoa (0 = sem limite)</label>
+      <input type="number" id="aj-max-notif" step="10" min="0">
+      <p class="hint">O app do Home Assistant aceita 500 por dia por celular, somando tudo que o HA envia. O aviso de descer do ônibus sai mesmo depois do limite.</p>
       <label class="f">Velocidade mínima p/ cálculo (km/h)</label>
       <input type="number" id="aj-vel" step="1">
       <label class="f">Leitura da API a cada (s)</label>
@@ -584,7 +587,7 @@
       <input type="number" id="aj-fator" step="0.1">
       <label class="f">Margem de embarque (min)</label>
       <input type="number" id="aj-margem" step="1">
-      <label class="f">Avisar saída até (min antes)</label>
+      <label class="f">Tolerância do horário (min antes e depois)</label>
       <input type="number" id="aj-janela" step="5">
       <label class="f">Finalizar a viagem ao chegar (m) do destino</label>
       <input type="number" id="aj-raio-chegada" step="25">
@@ -933,7 +936,7 @@ function renderTrajetos(){
         ? '<div class="meta">ponto de embarque fixo: '+esc(t.ponto.nome)+'</div>' : "";
       return `<div class="item${cls}"><div>
         <div class="nome">${esc(linhas)}${t.destino && t.destino.nome ? " → "+esc(t.destino.nome) : ""}</div>
-        <div class="meta">${esc((t.horarios||[]).join(", ")||"sem horário")} · ${esc(tipoTxt)} · ${esc(dias)}${limTxt}</div>
+        <div class="meta">${esc((t.horarios||[]).join(", ")||"sem horário: aparece no mapa, mas não avisa")} · ${esc(tipoTxt)} · ${esc(dias)}${limTxt}</div>
         ${pontoFixo}
       </div><div class="dir">
         ${agora}
@@ -1756,6 +1759,7 @@ function renderAjustes(){
   const a = est.ajustes||{};
   document.getElementById("aj-limiar").value = a.limiar_aviso_m;
   document.getElementById("aj-cooldown").value = a.cooldown_min;
+  document.getElementById("aj-max-notif").value = a.max_notificacoes_dia;
   document.getElementById("aj-vel").value = a.velocidade_min_kmh;
   document.getElementById("aj-intervalo").value = a.intervalo_segundos;
   document.getElementById("aj-rastreio").value = a.atualizacao_rastreio_s;
@@ -1779,6 +1783,7 @@ async function salvarAjustes(){
     dist_max_embarque_m: +document.getElementById("aj-dist-max").value || 2000,
     limiar_aviso_m: +document.getElementById("aj-limiar").value,
     cooldown_min: +document.getElementById("aj-cooldown").value,
+    max_notificacoes_dia: +document.getElementById("aj-max-notif").value,
     velocidade_min_kmh: +document.getElementById("aj-vel").value,
     intervalo_segundos: +document.getElementById("aj-intervalo").value,
     atualizacao_rastreio_s: +document.getElementById("aj-rastreio").value,
@@ -1801,7 +1806,7 @@ function renderRastreios(d){
     const p = est.pessoas.find(p=>p.id===x.pessoa_id)||{nome:x.pessoa_id};
     const chave = x.chave || x.pessoa_id;
     return `<div class="item"><div><div class="nome">${esc(p.nome)} · linha ${esc(x.linha)}</div>
-      <div class="meta">veículo ${esc(x.bus_id)} · desde ${fmtHora(x.inicio)} · início ${fmtDist(x.d0)}</div></div>
+      <div class="meta">veículo ${esc(x.bus_id||"não identificado")} · desde ${fmtHora(x.inicio)} · início ${fmtDist(x.d0)}</div></div>
       <div class="dir"><button class="bt del" onclick="pararRastreio('${esc(chave)}')">Parar</button></div></div>`;
   }).join("") : '<div class="vazio">Nenhum rastreio automático em andamento. Ele começa sozinho quando um trajeto entra no horário.</div>';
 }
