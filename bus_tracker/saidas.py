@@ -1,0 +1,169 @@
+"""Aprende a que horas os ônibus saem de verdade do terminal.
+
+O quadro oficial lista horários que não acontecem. Aqui fica o que foi visto: a hora
+de cada saída e as horas do dia em que o app estava olhando. Uma saída só vale como
+habitual se apareceu em pelo menos metade dos dias parecidos (útil, sábado, domingo)
+em que o app olhava naquela hora.
+
+Persistência: `<DIR_DADOS>/saidas.json`.
+"""
+
+import json
+import logging
+import os
+import statistics
+import tempfile
+import threading
+import time
+from datetime import timedelta
+
+log = logging.getLogger("bus_tracker.saidas")
+
+DIR_DADOS = os.environ.get("DIR_DADOS", "/data")
+ARQ = os.path.join(DIR_DADOS, "saidas.json")
+
+TERMINAL_M = 300       # até aqui o ônibus ainda está no terminal
+SAIU_M = 800           # daqui em diante a saída está confirmada
+VISTO_TARDE_M = 1500   # apareceu no mapa já rodando: estima a saída até aqui
+VEL_MS = 5.0           # 18 km/h, para essa estimativa
+ESPERA_MAX_S = 1200    # entre a última leitura no terminal e a confirmação
+FOLGA_MIN = 10         # saídas a até isso uma da outra são o mesmo horário
+DIAS_MIN = 3           # dias parecidos observados para confiar
+FREQ_MIN = 0.5
+GUARDAR_DIAS = 35
+SALVAR_A_CADA = 300
+
+_lock = threading.RLock()
+_dados = {}       # "SIGLA|cod_it" -> {"AAAA-MM-DD": {"s": [minutos], "h": [horas olhadas]}}
+_partida = {}     # veículo -> (chave, ts da partida provável, já contou)
+_ultimo_salvo = 0.0
+_sujo = False
+
+
+def _chave(sigla, cod_it):
+    return f"{(sigla or '').upper().lstrip('0') or '0'}|{int(cod_it)}"
+
+
+def _tipo(dia):
+    return min(max(dia.weekday() - 4, 0), 2)      # 0 útil, 1 sábado, 2 domingo
+
+
+def carregar():
+    global _dados
+    try:
+        with open(ARQ, encoding="utf-8") as f:
+            bruto = json.load(f)
+        with _lock:
+            _dados = {k: {d: {"s": list(x["s"]), "h": list(x["h"])} for d, x in v.items()}
+                      for k, v in bruto.items()}
+    except FileNotFoundError:
+        pass
+    except Exception as e:
+        log.warning("saidas.json inválido (%s); recomeçando", e)
+
+
+def salvar(force=False):
+    global _sujo, _ultimo_salvo
+    with _lock:
+        if not (_sujo or force):
+            return
+        texto = json.dumps(_dados, separators=(",", ":"))
+        _sujo, _ultimo_salvo = False, time.time()
+    try:
+        os.makedirs(DIR_DADOS, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=DIR_DADOS, prefix=".saidas-")
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(texto)
+        os.replace(tmp, ARQ)
+    except Exception as e:
+        log.warning("não salvei saidas.json: %s", e)
+
+
+def limpar():
+    with _lock:
+        _dados.clear()
+        _partida.clear()
+
+
+def _dia(chave, dt):
+    global _sujo
+    dias = _dados.setdefault(chave, {})
+    nome = dt.date().isoformat()
+    if nome not in dias:
+        limite = (dt.date() - timedelta(days=GUARDAR_DIAS)).isoformat()
+        for d in [d for d in dias if d < limite]:
+            del dias[d]
+        dias[nome] = {"s": [], "h": []}
+        _sujo = True
+    return dias[nome]
+
+
+def olhou(sigla, cod_it, dt):
+    """O app leu este itinerário nesta hora, com ou sem ônibus."""
+    global _sujo
+    with _lock:
+        d = _dia(_chave(sigla, cod_it), dt)
+        if dt.hour not in d["h"]:
+            d["h"].append(dt.hour)
+            _sujo = True
+        vencido = _sujo and time.time() - _ultimo_salvo > SALVAR_A_CADA
+    if vencido:
+        salvar()
+
+
+def registrar(veiculo, sigla, cod_it, s, dt):
+    """Recebe a posição `s` (m) do ônibus na rota; `dt` é a hora local."""
+    global _sujo
+    chave, ts = _chave(sigla, cod_it), dt.timestamp()
+    with _lock:
+        ant = _partida.get(veiculo)
+        if s <= TERMINAL_M:
+            _partida[veiculo] = (chave, ts, False)
+            return
+        if not ant or ant[0] != chave:
+            # já apareceu rodando: perto do começo dá para estimar a saída
+            ant = (chave, ts - s / VEL_MS, s > VISTO_TARDE_M)
+            _partida[veiculo] = ant
+        if ant[2] or s < SAIU_M:
+            return
+        _partida[veiculo] = (chave, ant[1], True)
+        if ts - ant[1] > ESPERA_MAX_S:
+            return
+        saida = dt - timedelta(seconds=ts - ant[1])
+        _dia(chave, saida)["s"].append(saida.hour * 60 + saida.minute)
+        _sujo = True
+
+
+def _parecidos(chave, dia):
+    limite = (dia - timedelta(days=GUARDAR_DIAS)).isoformat()
+    hoje = dia.isoformat()
+    for nome, d in _dados.get(chave, {}).items():
+        if limite <= nome < hoje and _tipo(dia.fromisoformat(nome)) == _tipo(dia):
+            yield d
+
+
+def conhece(sigla, cod_it, dia, minuto):
+    """Já olhou esta hora em dias parecidos suficientes para dizer o que acontece?"""
+    with _lock:
+        n = sum(minuto // 60 in d["h"] for d in _parecidos(_chave(sigla, cod_it), dia))
+    return n >= DIAS_MIN
+
+
+def habituais(sigla, cod_it, dia):
+    """[minuto do dia] das saídas que costumam acontecer em dias como `dia`."""
+    with _lock:
+        dias = [(list(d["s"]), set(d["h"])) for d in _parecidos(_chave(sigla, cod_it), dia)]
+    grupos = []
+    for m in {x for s, _ in dias for x in s}:
+        olhados = [s for s, h in dias if m // 60 in h]
+        perto = [min(v, key=lambda x: abs(x - m)) for v in
+                 ([x for x in s if abs(x - m) <= FOLGA_MIN] for s in olhados) if v]
+        if len(olhados) >= DIAS_MIN and len(perto) >= FREQ_MIN * len(olhados):
+            grupos.append((-len(perto), sum(abs(x - m) for x in perto), m,
+                           int(statistics.median(perto))))
+    saida, usados = [], []
+    for _, _, m, mediana in sorted(grupos):
+        if all(abs(m - u) > FOLGA_MIN for u in usados):
+            usados.append(m)
+            saida.append(mediana)
+    return sorted(saida)

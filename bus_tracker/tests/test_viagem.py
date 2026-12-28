@@ -15,6 +15,7 @@ import engine
 import geo
 import ha
 import percurso
+import saidas
 import siumobile as api
 import store
 import tempos
@@ -44,6 +45,7 @@ class Mundo:
         self.disco = None
         api._previsoes_cache.clear()
         tempos.limpar()
+        saidas.limpar()
         percurso._dados.clear()
         percurso.limpar_cache()
         rota = geo.Rota([p(m) for m in range(0, 12001, 200)])
@@ -73,6 +75,7 @@ class Mundo:
         mp.setattr(api, "previsoes_da_parada", lambda c, a=False: self.previsoes)
         mp.setattr(store, "salvar_viagens", self._gravar)
         mp.setattr(store, "carregar_viagens", lambda: json.loads(self.disco or "null"))
+        mp.setattr(saidas, "salvar", lambda force=False: None)
         mp.setattr(tempos, "salvar", lambda force=False: None)
         mp.setattr(percurso, "salvar", lambda force=False: None)
         mp.setattr(engine.rotas_ruas, "caminhada", lambda a, b: {
@@ -329,7 +332,8 @@ def test_resumo_usa_a_saida_do_terminal(mundo):
     m.rodar(hora(17), hora(17, 35), lambda s: None)
     (_, d), = m.avisos()
     # 4 km a 18 km/h = 13 min depois da saída; 12 min a pé + 2 de margem
-    assert "sai do terminal às 17:45 e passa ~17:58. Saia às 17:44" in d["message"]
+    assert "prevista às 17:45, ainda não confirmada" in d["message"]
+    assert "passa ~17:58. Saia às 17:44" in d["message"]
 
 
 def test_sem_onibus_toca_quando_aparece_um(mundo):
@@ -702,3 +706,56 @@ def test_descer_de_onibus_parado_e_sair_andando_encerra(mundo):
     msgs = " ".join(x["msg"] for x in m.motor.log)
     assert "saiu do ônibus" in msgs and "sem sinal novo" not in msgs
     assert "🏁 Chegando ao destino" not in m.titulos()
+
+
+def dias_uteis_antes(n):
+    d, saida = hora(12), []
+    while len(saida) < n:
+        d -= timedelta(days=1)
+        if d.weekday() < 5:
+            saida.append(d)
+    return saida
+
+
+def ver_saida(dia, h, mi, vid="b1"):
+    t0 = dia.replace(hour=h, minute=mi)
+    for k in range(20):
+        saidas.registrar(vid, "001", 7, max(0, (k - 4) * 150), t0 + timedelta(seconds=30 * (k - 4)))
+
+
+def test_aprende_a_saida_real_e_ignora_a_que_nao_existe(mundo):
+    """A cidade anuncia 17:45, mas o ônibus sai de verdade às 17:52."""
+    m = livre(mundo)
+    m.previsoes = [{"prev": "SAÍDA: 17:45", "codItinerario": 7}]
+    for i, dia in enumerate(dias_uteis_antes(4)):
+        for h in (17, 18):
+            saidas.olhou("001", 7, dia.replace(hour=h))
+        ver_saida(dia, 17, 50 + i)
+    hoje = hora(12).date()
+    assert saidas.habituais("001", 7, hoje) == [pytest.approx(17 * 60 + 51, abs=2)]
+    m.rodar(hora(17), hora(17, 35), lambda s: None)
+    (_, d), = m.avisos()
+    assert "costuma sair do terminal ~17:5" in d["message"] and "17:45" not in d["message"]
+
+
+def test_saida_rara_ou_pouco_observada_nao_vale(mundo):
+    mundo().agora = hora(12)
+    hoje = hora(12).date()
+    dias = dias_uteis_antes(5)
+    for d in dias[:2]:
+        saidas.olhou("001", 7, d.replace(hour=9))
+        ver_saida(d, 9, 0)
+    assert saidas.habituais("001", 7, hoje) == [] and not saidas.conhece("001", 7, hoje, 540)
+    for d in dias[2:]:
+        saidas.olhou("001", 7, d.replace(hour=9))
+    assert saidas.conhece("001", 7, hoje, 540) and saidas.habituais("001", 7, hoje) == []
+
+
+def test_ciclo_grava_a_saida(mundo):
+    m = mundo()
+    m.cfg["ajustes"]["aprender_percurso"] = True
+    m.rodar(hora(8), hora(8, 30), lambda s: m.bus.update(b1=max(0, s - 600) * 5))
+    (chave, dias), = saidas._dados.items()
+    (d,), = [list(dias.values())]
+    assert chave == "1|7" and d["h"] == [8]
+    assert len(d["s"]) == 1 and abs(d["s"][0] - (8 * 60 + 10)) <= 2

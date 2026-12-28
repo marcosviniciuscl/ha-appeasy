@@ -12,6 +12,7 @@ import geo
 import ha
 import percurso
 import rotas as rotas_ruas
+import saidas
 import siumobile as api
 import store
 import tempos
@@ -187,7 +188,7 @@ class Motor:
             self.registrar(self.erro_ciclo, "warning")
             return
 
-        vistos = {}
+        vistos, lidos = {}, []
         novos = 0
         for sigla in siglas:
             linha = catalogo.get(sigla)
@@ -212,6 +213,8 @@ class Motor:
                 except Exception as e:
                     self.registrar(f"itinerário {cod_it}: veículos falharam ({e})", "warning")
                     continue
+                if rota:
+                    lidos.append((sigla_exib, cod_it))
                 for v in veiculos:
                     vid = v.get("numVeicGestor")
                     if not vid:
@@ -225,6 +228,11 @@ class Motor:
                 time.sleep(0.2)
 
         agora = time.time()
+        local = datetime.fromtimestamp(agora, _tz(self.cfg["ajustes"]["fuso"]))
+        aprender = self.cfg["ajustes"].get("aprender_percurso", True)
+        if vistos and aprender:       # tudo vazio pode ser falha da cidade
+            for sigla, cod_it in lidos:
+                saidas.olhou(sigla, cod_it, local)
         with self.lock:
             for vid, (sigla, cod_it, rota, lat, lon, bruto) in vistos.items():
                 antigo = self.onibus.get(vid)
@@ -279,10 +287,11 @@ class Motor:
                 trilha.append((agora, lat, lon))
                 while agora - trilha[0][0] > viagem.HISTORICO_S:
                     trilha.pop(0)
-                if rota and self.cfg["ajustes"].get("aprender_percurso", True):
+                if rota and aprender:
                     self._registrar_percurso(vid, sigla, cod_it, lat, lon)
                     if novo["offset"] <= percurso.DESVIO_MAX_M:
                         tempos.registrar(vid, sigla, cod_it, novo["s"], agora, self._hora(agora))
+                        saidas.registrar(vid, sigla, cod_it, novo["s"], local)
                 if novo["primeira_vez"]:
                     novos += 1
 
@@ -809,9 +818,11 @@ class Motor:
         return dt.timestamp()
 
     def proxima_saida(self, t, ponto, livre_ts):
-        """Próxima saída programada que passa no ponto a tempo, sem ônibus na rua.
+        """Próxima saída do terminal que passa no ponto a tempo, sem ônibus na rua.
 
-        Devolve {'linha','saida_ts','passa_ts','sair_ts'} ou None. O tempo do
+        Vale o que o app já viu acontecer. O horário da cidade só entra enquanto
+        falta histórico daquela hora, porque muitos deles não existem na prática.
+        Devolve {'linha','saida_ts','passa_ts','sair_ts','real'} ou None. O tempo do
         terminal ao ponto é o aprendido ou, sem ele, uma média de ônibus urbano.
         """
         if not ponto.get("cod"):
@@ -819,21 +830,28 @@ class Motor:
         its, _ = self._itinerarios_destino(t)
         margem = float(self.cfg["ajustes"].get("margem_embarque_min", 2))
         melhor = None
+        agora = datetime.fromtimestamp(time.time(), _tz(self.cfg["ajustes"]["fuso"]))
+        opcoes = [(cod_it, self._proximo_hhmm(*divmod(m, 60)), True)
+                  for cod_it, (_, _, linha) in its.items()
+                  for m in saidas.habituais(linha, cod_it, agora.date())]
         for pv in api.previsoes_recentes(ponto["cod"]):
             p = api.ler_previsao(pv.get("prev"))
             cod_it = viagem.numero(pv.get("codItinerario"))
             if not p or p[0] != "saida" or cod_it not in its:
                 continue
+            if not saidas.conhece(its[cod_it][2], cod_it, agora.date(), p[1][0] * 60 + p[1][1]):
+                opcoes.append((cod_it, self._proximo_hhmm(*p[1]), False))
+        for cod_it, saida, real in opcoes:
             rota, _, linha = its[cod_it]
             s_p, _ = rota.projetar((ponto["lat"], ponto["lon"]))
-            saida = self._proximo_hhmm(*p[1])
             passa = saida + 60 * self._minutos({"linha": linha, "cod_it": int(cod_it)}, 0, s_p,
                                                VEL_MEDIA_KMH)
             sair = passa - 60 * (ponto["tempo_min"] + margem)
             if saida < time.time() - 60 or sair < livre_ts - 60 * margem:
                 continue
             if not melhor or passa < melhor["passa_ts"]:
-                melhor = {"linha": linha, "saida_ts": saida, "passa_ts": passa, "sair_ts": sair}
+                melhor = {"linha": linha, "saida_ts": saida, "passa_ts": passa, "sair_ts": sair,
+                          "real": real}
         return melhor
 
     def _trecho(self, sigla, cod_it, rota, s_ini, s_fim):
@@ -1906,8 +1924,10 @@ class Motor:
             livre = agora + 60 * max(sit["alvo_min"] or 0, 0)
             prox = self.proxima_saida(t, info["ponto"], livre) if info.get("destino") else None
             if prox:
-                txt = (f"Nenhum ônibus na rua ainda. A {prox['linha']} sai do terminal às "
-                       f"{self._hhmm(prox['saida_ts'])} e passa ~{self._hhmm(prox['passa_ts'])}. "
+                quando = (f"costuma sair do terminal ~{self._hhmm(prox['saida_ts'])}" if prox["real"]
+                          else f"tem saída prevista às {self._hhmm(prox['saida_ts'])}, ainda não "
+                               "confirmada pelo histórico,")
+                txt = (f"Nenhum ônibus na rua ainda. A {prox['linha']} {quando} e passa ~{self._hhmm(prox['passa_ts'])}. "
                        f"Saia às {self._hhmm(max(prox['sair_ts'], agora))}.")
                 self._cartao(pessoa, r, "procurando", txt, ref=prox["passa_ts"],
                              curto=self._hhmm(prox["passa_ts"]))

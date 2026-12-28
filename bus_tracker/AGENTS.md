@@ -10,6 +10,7 @@ guia a pessoa até descer. O comportamento para o usuário está em `DOCS.md`.
 | `engine.py` | `Motor`: lê a API, escolhe ponto e ônibus, conduz a viagem, notifica |
 | `viagem.py` | Regras puras: janela do horário, zona de saída, embarque |
 | `percurso.py` | Caminho real aprendido (`/data/percursos.json`) |
+| `saidas.py` | Saídas reais do terminal (`/data/saidas.json`) |
 | `tempos.py` | Tempo real por trecho (`/data/tempos.json`) |
 | `siumobile.py` | Cliente da API da cidade |
 | `rotas.py`, `geo.py` | Caminhada por ruas (OSRM) e geometria |
@@ -51,7 +52,9 @@ segundo detecta embarque, passagem no ponto e chegada.
    avisado se o retorno não for `None`.
 10. Não confie no `no-store`: medido no HA do dono, a resposta chega de fora com
     `max-age=3600`. Leitura do painel passa por `api()`, que torna a URL única.
-11. O mapa mostra a rota de um ônibus por vez. Foi pedido do dono.
+11. O quadro da cidade lista saídas que não existem. Só `saidas.habituais` pode ser
+    apresentado como certo; horário da cidade aparece como não confirmado.
+12. O mapa mostra a rota de um ônibus por vez. Foi pedido do dono.
 
 ## Testar
 

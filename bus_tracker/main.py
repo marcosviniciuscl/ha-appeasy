@@ -27,6 +27,7 @@ import store
 from engine import Motor
 import ha
 import percurso
+import saidas
 import rotas
 import siumobile as api
 import tempos
@@ -77,6 +78,7 @@ def main():
     cfg = store.carregar()
     percurso.carregar()
     tempos.carregar()
+    saidas.carregar()
     opcoes = opcoes_app()
 
     salva = cfg.get("cidade") if isinstance(cfg.get("cidade"), dict) else None
@@ -129,6 +131,7 @@ def main():
             motor.guardar_viagens()
             percurso.salvar(force=True)
             tempos.salvar(force=True)
+            saidas.salvar(force=True)
         except Exception:
             pass
         # httpd.shutdown() aqui travaria: o sinal roda na mesma thread do servidor

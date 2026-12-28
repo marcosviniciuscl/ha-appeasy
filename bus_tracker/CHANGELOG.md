@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.517.0
+
+- **Horários reais**: o app grava a hora em que cada ônibus sai do terminal. Depois de
+  3 dias parecidos (úteis, sábados ou domingos), só mostra a saída que aconteceu em
+  pelo menos metade deles. Até lá, o horário da cidade aparece como não confirmado.
+- **Teresina (PI)** na lista de cidades.
+
 ## 0.516.1
 
 - **Cartão que aparece no iPhone**: o cartão da viagem agora é uma notificação comum,
