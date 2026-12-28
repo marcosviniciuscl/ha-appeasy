@@ -35,6 +35,7 @@ def _padroes():
             # "cidade" = descobre linhas da cidade que atendem o destino
             "trajetos_sem_linha": "monitoradas",
             "raio_chegada_destino_m": 200,  # finaliza a viagem ao chegar perto do destino
+            "cartao_ao_vivo": False,        # Live Activity; hoje falha no iPhone (iOS 27)
             "aprender_percurso": True,      # aprende o percurso real dos ônibus
         },
         "cidade": {},

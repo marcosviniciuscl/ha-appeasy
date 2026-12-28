@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.516.1
+
+- **Cartão que aparece no iPhone**: o cartão da viagem agora é uma notificação comum,
+  que se atualiza no mesmo lugar. O cartão ao vivo (Live Activity) pode não aparecer
+  ou congelar no iPhone com o app do Home Assistant 2026.12 e iOS 27, sem erro no
+  HA. Ele virou opção em Ajustes, desligada.
+- **Contagem**: o cartão mostra quantos minutos faltam e se atualiza a cada 2 min
+  quando o ônibus está perto.
+- "Saia agora" e "chegando" tocam no próprio cartão, em vez de abrir outra
+  notificação.
+- No iPhone, tocar no aviso abre o painel, e os avisos importantes passam pelo modo
+  Foco. Os campos enviados antes eram os do Android.
+
 ## 0.516.0
 
 - **Resumo na hora de sair** (trajetos "fico livre"): no horário chega uma

@@ -1899,9 +1899,12 @@ class Motor:
         pe, risco = ponto["tempo_min"], self._risco(ponto["tempo_min"], eta, margem)
         sair_min = eta - pe - margem
         passa_ts = agora + eta * 60
-        passa = f"{bus['linha']} passa ~{self._hhmm(passa_ts)}"
+        passa = f"{bus['linha']} passa ~{self._hhmm(passa_ts)}{{em}}"
         r["sair"] = sair_min <= (6 if r.get("sair") else 2)
         som = r.get("fase") in (None, "procurando", "aguardando")
+        vivo, k, alertar = self._ao_vivo(), (r["chave"], bus["id"], "saida"), False
+        if r.get("fase") == "chegando" and ponto["dist_m"] <= NO_PONTO_M:
+            return                # já tocou; o próximo passo é passar no ponto
         if ponto["dist_m"] <= NO_PONTO_M:
             fase, txt = "ponto", f"Você está no ponto. {passa}."
         elif risco == "perdeu":
@@ -1912,21 +1915,24 @@ class Motor:
                   ("Dá tempo." if risco == "ok" else "Corra!")
         elif r["sair"]:
             fase, txt = "sair", f"Saia agora. {passa}, {pe:.0f} min a pé até {ponto['nome']}."
-            k = (r["chave"], bus["id"], "saida")
             espera = float(self.cfg["ajustes"].get("cooldown_min", 45)) * 60
-            if sair_min <= 2 and r["alertas"] < ALERTAS_POR_HORARIO \
-                    and agora - self.avisos.get(k, 0) >= espera:
-                som = False       # quem toca é o alerta
-                if self.enviar_saida({**info, "ponto": ponto, "linha": bus["linha"]},
-                                     bus, r) is not None:
-                    self.avisos[k] = agora
-                    r["alertas"] += 1
+            alertar = (sair_min <= 2 and r["alertas"] < ALERTAS_POR_HORARIO
+                       and agora - self.avisos.get(k, 0) >= espera)
+            som = alertar and not vivo
+            if alertar and vivo:      # quem toca é o alerta
+                enviou = self.enviar_saida({**info, "ponto": ponto, "linha": bus["linha"]},
+                                           bus, r)
         else:
             fase = "esperando"
             txt = (f"{passa}. Saia às {self._hhmm(agora + sair_min * 60)}, "
                    f"{pe:.0f} min a pé até {ponto['nome']}.")
-        self._cartao(pessoa, r, fase, txt, ref=passa_ts, som=som, cor=_cor_risco(risco),
-                     curto=self._hhmm(passa_ts))
+        ok = self._cartao(pessoa, r, fase, txt, ref=passa_ts, som=som, cor=_cor_risco(risco),
+                          curto=self._hhmm(passa_ts))
+        if alertar and (enviou if vivo else ok) is not None:
+            self.avisos[k] = agora
+            r["alertas"] += 1
+            if not vivo:
+                self.registrar(f"Saída sugerida a {pessoa['nome']}: {r.get('texto')}")
 
     # ------------------------------------------------------------ notificações
     def _dentro_da_cota(self, pessoa, essencial):
@@ -1967,8 +1973,9 @@ class Motor:
             ing = ha.ingress_url()
         except Exception:
             ing = ""
-        if ing and not dados_extra.get("clickAction"):
-            dados_extra["clickAction"] = ing
+        if ing:
+            dados_extra.setdefault("clickAction", ing)     # Android
+            dados_extra.setdefault("url", ing)             # iOS
         if dados_extra:
             dados["data"] = dados_extra
         if self.cfg["ajustes"].get("simulacao"):
@@ -2020,7 +2027,7 @@ class Motor:
                 "channel": "Bus Tracker",
                 "color": "#FFB300",
                 "notification_icon": "mdi:bus",
-                "interruption_level": "time-sensitive",
+                "push": {"interruption-level": "time-sensitive"},
                 "actions": [
                     {"action": recusar, "title": "Agora não"},
                 ],
@@ -2058,8 +2065,8 @@ class Motor:
     def _alerta(self, pessoa, chave, titulo, msg, icone, cor, acao, r=None, essencial=False):
         """Notificação que toca. Uma por trajeto: a nova substitui a anterior.
 
-        Fica separada do cartão porque a documentação do app do HA não garante
-        som ao atualizar um cartão ao vivo.
+        Separada do cartão só para descer e no modo ao vivo, em que a documentação
+        do app do HA não garante som ao atualizar.
         """
         ok = self._notificar(pessoa, titulo, msg, {
             "tag": f"onibus_alerta_{chave}",
@@ -2067,7 +2074,7 @@ class Motor:
             "channel": "Bus Tracker",
             "color": cor,
             "notification_icon": icone,
-            "interruption_level": "time-sensitive",
+            "push": {"interruption-level": "time-sensitive"},
             "actions": [acao],
         }, essencial=essencial)
         if r is not None and ok:
@@ -2080,14 +2087,23 @@ class Motor:
 
     def _cartao(self, pessoa, r, fase, texto, ref=None, som=None, cor="#FFB300", curto="",
                 progresso=None):
-        """Cartão ao vivo único da viagem, da espera até descer.
+        """Cartão único da viagem, da espera até descer.
+
+        Por padrão é uma notificação comum, trocada pela tag. O cartão ao vivo do
+        iPhone (`cartao_ao_vivo`) é opcional: com o app do HA 2026.12 e iOS 27 ele
+        pode não aparecer ou congelar, sem erro nenhum aqui (home-assistant/iOS
+        #6332 e #6455).
 
         Só reenvia quando a fase ou o ônibus mudam, ou quando a previsão (`ref`,
-        ts) mudou de verdade e já passou a cadência. O título é sempre o mesmo:
-        no iPhone ele não muda depois que o cartão começa. Os textos usam horas e
-        não "em X min", que ficaria velho entre um envio e outro.
+        ts) mudou de verdade e já passou a cadência. `{em}` no texto vira
+        " (em X min)" e faz a contagem andar; no cartão ao vivo some. O título é
+        fixo porque o cartão ao vivo não o troca. Devolve o mesmo que `_notificar`.
         """
         agora = time.time()
+        vivo = self._ao_vivo()
+        falta = max(0, round((ref - agora) / 60)) if ref and "{em}" in texto and not vivo \
+            else None
+        texto = texto.replace("{em}", f" (em {falta} min)" if falta else "")
         onde = (r.get("ponto") or {}).get("nome")
         igual = (r.get("fase"), r.get("cartao_bus"), r.get("cartao_ponto")) == \
             (fase, r["bus_id"], onde)
@@ -2096,22 +2112,22 @@ class Motor:
                 mudou = ref != r.get("ref")
             else:
                 mudou = abs(ref - r["ref"]) >= MUDOU_S \
-                    or abs((progresso or 0) - (r.get("progresso") or 0)) >= 10
+                    or (vivo and abs((progresso or 0) - (r.get("progresso") or 0)) >= 10)
+            if falta is not None and r.get("falta") is not None:
+                mudou = mudou or r["falta"] - falta >= (2 if falta <= 10 else 5)
             cadencia = float(self.cfg["ajustes"].get("atualizacao_rastreio_s", 90))
             if not mudou or agora - r["ultimo_push"] < cadencia:
-                return
+                return False
         if som is None:
             som = not r.get("fase")
         antes = {k: r.get(k) for k in ("fase", "cartao_bus", "cartao_ponto", "ref",
-                                          "ultimo_push", "progresso")}
+                                          "ultimo_push", "progresso", "falta")}
         r.update(fase=fase, cartao_bus=r["bus_id"], cartao_ponto=onde, ref=ref,
-                 ultimo_push=agora, texto=texto, progresso=progresso)
+                 ultimo_push=agora, texto=texto, progresso=progresso, falta=falta)
         dados = {
             "tag": f"onibus_viagem_{r['chave']}",
             "group": f"onibus_{r['chave']}",
             "channel": "Bus Tracker",
-            "live_update": True,
-            "silent": not som,                 # iOS
             "alert_once": not som,             # Android
             "sticky": True,                    # Android: mantém ao tocar
             "notification_icon": "mdi:walk" if fase in ("sair", "indo", "correr") else "mdi:bus",
@@ -2119,13 +2135,23 @@ class Motor:
             "color": cor,                      # Android
             "actions": [{"action": f"PARAR|{r['chave']}", "title": "Parar"}],
         }
-        if curto:
-            dados["critical_text"] = curto
-        if progresso is not None:
-            dados.update(progress=progresso, progress_max=100)
-        if self._notificar(pessoa, f"Ônibus para {self._curto(r.get('destino_nome'))}",
-                           texto, dados) is None:
+        if vivo:
+            dados.update(live_update=True, silent=not som)
+            if curto:
+                dados["critical_text"] = curto
+            if progresso is not None:
+                dados.update(progress=progresso, progress_max=100)
+        else:
+            dados["push"] = {"interruption-level": "time-sensitive"} if som else \
+                {"interruption-level": "passive", "sound": "none"}
+        ok = self._notificar(pessoa, f"Ônibus para {self._curto(r.get('destino_nome'))}",
+                             texto, dados)
+        if ok is None:
             r.update(antes)       # não chegou: tenta de novo na próxima volta
+        return ok
+
+    def _ao_vivo(self):
+        return bool(self.cfg["ajustes"].get("cartao_ao_vivo"))
 
     @staticmethod
     def _curto(nome, n=28):
@@ -2298,7 +2324,12 @@ class Motor:
                 self._cartao(pessoa, r, "passou",
                              f"A {bus['linha']} passou no ponto. Vendo se você embarcou…")
         elif falta <= CHEGADA_M and perto and not r.get("avisou_chegou"):
-            r["avisou_chegou"] = self.push_chegou(pessoa, r, bus, max(falta, 0)) is not None
+            if self._ao_vivo():
+                ok = self.push_chegou(pessoa, r, bus, max(falta, 0))
+            else:
+                ok = self._cartao(pessoa, r, "chegando", f"A {bus['linha']} está chegando ao "
+                                  f"ponto, a {_fmt_dist(max(falta, 0))}.", som=True)
+            r["avisou_chegou"] = ok is not None
 
     def _tick_a_bordo(self, pessoa, r):
         """Dentro do ônibus: mostra quanto falta e avisa a hora de descer.
@@ -2374,7 +2405,7 @@ class Motor:
         eta = self._minutos(base, s, s + restante)
         r["total_m"] = max(r.get("total_m", 0), restante, 1)
         self._cartao(pessoa, r, "bordo",
-                     f"A bordo da {r['linha']}. Desça ~{self._hhmm(agora + eta * 60)} em "
+                     f"A bordo da {r['linha']}. Desça ~{self._hhmm(agora + eta * 60)}{{em}} em "
                      f"{self._curto(r.get('destino_nome'))}.",
                      ref=agora + eta * 60, cor="#22c55e", curto=self._hhmm(agora + eta * 60),
                      progresso=round(100 * (1 - restante / r["total_m"])))

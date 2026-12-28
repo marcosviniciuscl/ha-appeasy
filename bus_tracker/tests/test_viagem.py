@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import sys
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -209,7 +210,7 @@ def test_chegar_as_so_usa_onibus_que_chega_perto_da_hora(mundo):
     assert m.avisos()
     # viagem de ~15 min no ônibus: nada antes de 7h, nada depois das 8h
     assert min(a for a, _ in m.avisos()) >= hora(7)
-    assert max(a for a, d in m.avisos() if d["title"].startswith("Sai agora")) <= hora(8)
+    assert max(a for a, d in m.avisos() if d["message"].startswith("Saia agora")) <= hora(8)
 
 
 # ------------------------------------------------------- embarque e destino
@@ -304,11 +305,12 @@ def livre(mundo, **t):
 
 
 def cartoes(m):
-    return [(a, d) for a, d in m.avisos() if d["data"].get("live_update")]
+    return [(a, d) for a, d in m.avisos() if d["data"]["tag"].startswith("onibus_viagem_")]
 
 
 def tocaram(m):
-    return [(a, d) for a, d in m.avisos() if not d["data"].get("silent")]
+    return [(a, d) for a, d in m.avisos() if not d["data"].get("silent")
+            and d["data"].get("push", {}).get("sound") != "none"]
 
 
 def test_resumo_na_hora_mesmo_sem_onibus(mundo):
@@ -337,7 +339,7 @@ def test_sem_onibus_toca_quando_aparece_um(mundo):
     toques = tocaram(m)
     assert "Nenhum ônibus vindo" in toques[0][1]["message"]
     # o ônibus aparece a 13 min do ponto e a caminhada leva 12: já é hora de sair
-    assert toques[1][1]["title"] == "Sai agora para pegar a linha 001"
+    assert toques[1][1]["message"].startswith("Saia agora. 001 passa")
     assert toques[1][0] - hora(17, 40) <= timedelta(minutes=1)
     assert len(toques) == 2
 
@@ -486,6 +488,28 @@ def test_sem_desvio_o_caminho_real_e_o_oficial(monkeypatch):
     info = percurso.percurso_real(rota, "1", 7)
     assert info["desvios"] == []
     assert [q[1:] for q in info["pontos"]] == rota.pts
+
+
+def test_cartao_comum_conta_os_minutos_e_nao_usa_live_activity(mundo):
+    m = livre(mundo, zona_saida="zone.trabalho")
+    m.rodar(hora(16), hora(20), ida_do_trabalho(m, 95 * 60))
+    assert not any("live_update" in d["data"] for _, d in m.envios)
+    no_ponto = [int(re.search(r"em (\d+) min", d["message"]).group(1)) for _, d in cartoes(m)
+                if "no ponto. 001" in d["message"]]
+    a_bordo = [int(re.search(r"em (\d+) min", d["message"]).group(1)) for _, d in cartoes(m)
+               if "A bordo" in d["message"]]
+    assert no_ponto and len(a_bordo) >= 4
+    assert a_bordo == sorted(a_bordo, reverse=True) and a_bordo[-1] <= 3
+
+
+def test_modo_ao_vivo_opcional(mundo):
+    m = livre(mundo, zona_saida="zone.trabalho")
+    m.cfg["ajustes"]["cartao_ao_vivo"] = True
+    m.rodar(hora(16), hora(20), ida_do_trabalho(m, 95 * 60))
+    assert all(d["data"]["live_update"] for _, d in cartoes(m))
+    assert "Sai agora para pegar a linha 001" in m.titulos()
+    assert "🚌 Ônibus chegando!" in m.titulos()
+    assert m.titulos().count("🏁 Chegando ao destino") == 1
 
 
 # -------------------------------------------------- reinício no meio da viagem

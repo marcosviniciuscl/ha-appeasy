@@ -592,6 +592,7 @@
       <input type="number" id="aj-raio-chegada" step="25">
       <p class="hint">Quando você chega a essa distância do destino, o app avisa <b>“Chegou!”</b> e encerra o rastreio e a rota do trajeto.</p>
       <div class="row">
+        <label class="switch"><input type="checkbox" id="aj-vivo"><span class="tr"></span> Cartão ao vivo na tela bloqueada (no iPhone pode não aparecer)</label>
         <label class="switch"><input type="checkbox" id="aj-percurso"><span class="tr"></span> Aprender a rota real dos ônibus</label>
       </div>
       <div class="row">
@@ -1764,6 +1765,7 @@ function renderAjustes(){
   document.getElementById("aj-margem").value = a.margem_embarque_min;
   document.getElementById("aj-janela").value = a.janela_saida_min;
   document.getElementById("aj-raio-chegada").value = a.raio_chegada_destino_m || 200;
+  document.getElementById("aj-vivo").checked = !!a.cartao_ao_vivo;
   document.getElementById("aj-percurso").checked = a.aprender_percurso !== false;
   document.getElementById("aj-semlinha").value = a.trajetos_sem_linha || "monitoradas";
   document.getElementById("aj-raio-destino").value = a.raio_destino_m || 3000;
@@ -1786,6 +1788,7 @@ async function salvarAjustes(){
     margem_embarque_min: +document.getElementById("aj-margem").value,
     janela_saida_min: +document.getElementById("aj-janela").value,
     raio_chegada_destino_m: +document.getElementById("aj-raio-chegada").value || 200,
+    cartao_ao_vivo: document.getElementById("aj-vivo").checked,
     aprender_percurso: document.getElementById("aj-percurso").checked,
     simulacao: document.getElementById("aj-sim").checked,
     diagnostico: document.getElementById("aj-diag").checked

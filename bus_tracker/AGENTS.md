@@ -30,9 +30,13 @@ segundo detecta embarque, passagem no ponto e chegada.
 2. O app do HA aceita 500 notificações por dia por celular, somando tudo. Todo
    envio passa por `_notificar`. Fora da janela do trajeto, nenhum envio.
 3. Toda decisão de horário passa por `situacao()`. Não compare horas em outro lugar.
-4. Uma viagem tem um cartão (`_cartao`, tag `onibus_viagem_<id>`) e no máximo um
-   alerta (`_alerta`, tag `onibus_alerta_<id>`). O título do cartão é fixo porque o
-   iPhone não o atualiza. Use horas no texto, não "em X min".
+4. Uma viagem tem um cartão (`_cartao`, tag `onibus_viagem_<id>`), que é uma
+   notificação comum trocada pela tag. Live Activity é opção desligada: no iPhone ela
+   pode não aparecer ou congelar sem erro no HA (home-assistant/iOS #6332, #6455).
+   Nenhum aviso importante pode depender só dela. "Em X min" no texto só com `{em}`,
+   que faz o cartão ser reenviado conforme o tempo passa.
+   No iPhone, som e urgência vão em `push` (`sound`, `interruption-level`) e o toque
+   em `url`; `clickAction` e `alert_once` são do Android.
 5. A API da cidade falha e devolve listas vazias. Ausência momentânea não encerra
    viagem, e resposta vazia não fica em cache longo.
 6. Previsão de chegada sai só de `_eta()` e `_minutos()`.
@@ -57,7 +61,7 @@ Os testes simulam viagens inteiras com relógio, HA e API falsos (`Mundo`), no r
 real do GPS. Todo bug de aviso ou embarque ganha uma simulação. O `Mundo` falha se
 o motor registrar algum erro. Mudou o painel: abra-o num navegador.
 
-O que a simulação não prova: som e aparência do cartão no iPhone, qualidade das
+O que a simulação não prova: som e aparência das notificações no iPhone, qualidade das
 previsões da cidade e a semântica de "SAÍDA: HH:MM" (tratada como hora de saída do
 terminal). Diga isso ao entregar.
 

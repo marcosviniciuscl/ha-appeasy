@@ -79,10 +79,13 @@ Se não houver ônibus vindo, ele diz isso e avisa quando aparecer um. Nos outro
 tipos, o App começa quando faltam uns 10 min para você sair (ou quando o ônibus
 chega à distância de aviso).
 
-Daí em diante **um cartão ao vivo** acompanha a viagem, da espera até você descer,
-e só é reenviado quando a fase ou a previsão mudam. **Saia agora**, **ônibus
-chegando** e **desça** também tocam numa notificação comum. **Parar** e **Agora
-não** valem para aquele horário inteiro.
+Daí em diante **um cartão** acompanha a viagem, da espera até você descer. É uma
+notificação que se atualiza no mesmo lugar, com os minutos que faltam. Só toca quando
+importa: resumo, ônibus novo, **saia agora** e **chegando**. **Desça** vem numa
+notificação própria. **Parar** vale para aquele horário inteiro.
+
+Em **Ajustes** dá para trocar pelo **cartão ao vivo** (Live Activity). No iPhone ele
+pode não aparecer ou congelar, por falhas conhecidas do app do Home Assistant.
 
 A viagem em andamento fica gravada. Depois de uma atualização ou de um reinício, o App
 retoma o mesmo ônibus, sem repetir os avisos. Se ficar mais de 3 h desligado, só tira
