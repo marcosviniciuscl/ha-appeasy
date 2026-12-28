@@ -29,6 +29,7 @@ import ha
 import percurso
 import rotas
 import siumobile as api
+import tempos
 import webapp
 
 OPTIONS_FILE = "/data/options.json"
@@ -73,6 +74,7 @@ def laco_rastreio(motor):
 def main():
     cfg = store.carregar()
     percurso.carregar()
+    tempos.carregar()
     opcoes = opcoes_app()
 
     salva = cfg.get("cidade") if isinstance(cfg.get("cidade"), dict) else None
@@ -121,6 +123,7 @@ def main():
         log.info("encerrando…")
         try:
             percurso.salvar(force=True)
+            tempos.salvar(force=True)
         except Exception:
             pass
         try:

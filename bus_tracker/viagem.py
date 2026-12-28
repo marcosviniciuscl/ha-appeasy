@@ -19,6 +19,9 @@ JUNTO_M = 150             # pessoa e ônibus no mesmo lugar (mais a imprecisão)
 FOLGA_S = 60              # atraso tolerado entre o GPS do ônibus e o do celular
 CHEGAR_ANTES_MIN = 180    # "chegar às X": até quanto antes procura ônibus
 LIVRE_DEPOIS_MIN = 60     # "fico livre às X": por quanto tempo procura ônibus
+ZONA_ANTES_MIN = 90       # com local de saída: sair até isso antes já vale
+ZONA_DEPOIS_MIN = 180     # com local de saída: até quanto depois ainda espera sair
+SAIU_FOLGA_M = 100        # fora da zona só com esta folga (GPS dentro de prédio oscila)
 
 Fix = namedtuple("Fix", "ts lat lon acc vel_kmh")
 
@@ -33,8 +36,10 @@ def _hhmm(valor):
     return h * 60 + m if 0 <= h < 24 and 0 <= m < 60 else None
 
 
-def janela(tipo, dt, margem_min):
+def janela(tipo, dt, margem_min, com_zona=False):
     """(início, fim) em que um horário do trajeto pode gerar aviso."""
+    if tipo == "liberado" and com_zona:
+        return dt - timedelta(minutes=ZONA_ANTES_MIN), dt + timedelta(minutes=ZONA_DEPOIS_MIN)
     if tipo == "chegar":
         return dt - timedelta(minutes=CHEGAR_ANTES_MIN), dt
     depois = max(margem_min, LIVRE_DEPOIS_MIN) if tipo == "liberado" else margem_min
@@ -62,7 +67,7 @@ def ocorrencias(t, agora, margem_min):
         meia_noite = datetime(dia.year, dia.month, dia.day, tzinfo=agora.tzinfo)
         for m in minutos:
             dt = meia_noite + timedelta(minutes=m)
-            ini, fim = janela(tipo, dt, margem_min)
+            ini, fim = janela(tipo, dt, margem_min, bool(t.get("zona_saida")))
             if limite is not None:
                 # limite menor que todos os horários = madrugada do dia seguinte
                 extra = 1440 if limite < minutos[0] else 0
@@ -85,6 +90,14 @@ def ocorrencia_atual(t, agora, margem_min, encerradas=()):
     if hoje:
         return min(hoje), (min(hoje) - agora).total_seconds() / 60, False
     return None
+
+
+def na_zona(fix, zona):
+    """True dentro, False fora, None na dúvida. `zona` = (lat, lon, raio)."""
+    d = geo.haversine((fix.lat, fix.lon), zona[:2])
+    if d <= zona[2] + min(fix.acc or 0, 100):
+        return True
+    return False if d > zona[2] + SAIU_FOLGA_M + min(fix.acc or 0, 100) else None
 
 
 # ------------------------------------------------------------ GPS da pessoa

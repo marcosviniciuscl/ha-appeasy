@@ -1,5 +1,6 @@
 """Viagens simuladas com o ritmo real de GPS do iPhone (1 posição a cada 1-5 min)."""
 
+import json
 import os
 import sys
 from datetime import datetime, timedelta
@@ -12,8 +13,10 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import engine
 import geo
 import ha
+import percurso
 import siumobile as api
 import store
+import tempos
 import viagem
 
 TZ = ZoneInfo("America/Bahia")
@@ -35,6 +38,11 @@ class Mundo:
         self.bus = {}
         self.estados = {}
         self.api_fora = False
+        self.previsoes = []
+        api._previsoes_cache.clear()
+        tempos.limpar()
+        percurso._dados.clear()
+        percurso.limpar_cache()
         rota = geo.Rota([p(m) for m in range(0, 12001, 200)])
         mundo = self
 
@@ -59,6 +67,9 @@ class Mundo:
         mp.setattr(api, "paradas_do_itinerario", lambda c: paradas)
         mp.setattr(api, "paradas_com_coordenadas", lambda c: paradas)
         mp.setattr(api, "veiculos_do_itinerario", self._veiculos)
+        mp.setattr(api, "previsoes_da_parada", lambda c, a=False: self.previsoes)
+        mp.setattr(tempos, "salvar", lambda force=False: None)
+        mp.setattr(percurso, "salvar", lambda force=False: None)
         mp.setattr(engine.rotas_ruas, "caminhada", lambda a, b: {
             "dist_m": geo.haversine(a, b), "pontos": [a, b], "fonte": "ruas"})
         cfg = store._padroes()
@@ -106,6 +117,7 @@ class Mundo:
             self.motor.tick_rastreios()
             self.agora += timedelta(seconds=15)
             n += 1
+        assert [x["msg"] for x in self.motor.log if x["nivel"] == "error"] == []
 
     def avisos(self):
         """Envios que aparecem para a pessoa (sem as limpezas)."""
@@ -256,3 +268,202 @@ def test_limite_diario(mundo):
     m.cfg["ajustes"]["max_notificacoes_dia"] = 3
     m.rodar(hora(6), hora(7, 30), circulando(m))
     assert len(m.avisos()) == 3
+
+
+# ------------------------------------------------- resumo, cartão e local de saída
+TRABALHO = p(4000, 900)      # ~12 min a pé do ponto
+
+
+def livre(mundo, **t):
+    m = mundo(tipo_horario="liberado", horarios=["17:30"], **t)
+    m.estados["zone.trabalho"] = {"attributes": {
+        "latitude": TRABALHO[0], "longitude": TRABALHO[1], "radius": 50,
+        "friendly_name": "Trabalho"}}
+    m.agora = hora(16)
+    m.pessoa(TRABALHO)
+    return m
+
+
+def cartoes(m):
+    return [(a, d) for a, d in m.avisos() if d["data"].get("live_update")]
+
+
+def tocaram(m):
+    return [(a, d) for a, d in m.avisos() if not d["data"].get("silent")]
+
+
+def test_resumo_na_hora_mesmo_sem_onibus(mundo):
+    m = livre(mundo)
+    m.rodar(hora(16), hora(17, 40), lambda s: None)
+    (quando, d), = m.avisos()
+    assert quando == hora(17, 30)
+    assert "Nenhum ônibus vindo" in d["message"]
+
+
+def test_resumo_usa_a_saida_do_terminal(mundo):
+    m = livre(mundo)
+    m.previsoes = [{"prev": "SAÍDA: 17:20", "codItinerario": 7},
+                   {"prev": "SAÍDA: 17:45", "codItinerario": 7},
+                   {"prev": "SAÍDA: 18:30", "codItinerario": 7}]
+    m.rodar(hora(17), hora(17, 35), lambda s: None)
+    (_, d), = m.avisos()
+    # 4 km a 18 km/h = 13 min depois da saída; 12 min a pé + 2 de margem
+    assert "sai do terminal às 17:45 e passa ~17:58. Saia às 17:44" in d["message"]
+
+
+def test_sem_onibus_toca_quando_aparece_um(mundo):
+    m = livre(mundo)
+    m.rodar(hora(17, 25), hora(17, 45),
+            lambda s: m.bus.update(b1=(s - 900) * 5) if s >= 900 else None)
+    toques = tocaram(m)
+    assert "Nenhum ônibus vindo" in toques[0][1]["message"]
+    # o ônibus aparece a 13 min do ponto e a caminhada leva 12: já é hora de sair
+    assert toques[1][1]["title"] == "Sai agora para pegar a linha 001"
+    assert toques[1][0] - hora(17, 40) <= timedelta(minutes=1)
+    assert len(toques) == 2
+
+
+def test_nao_manda_sair_antes_de_ficar_livre(mundo):
+    m = livre(mundo)
+    m.rodar(hora(16), hora(17, 29), circulando(m))
+    assert m.envios == []
+
+
+def ida_do_trabalho(m, sai_s, v=25 / 3.6):
+    """Fica no trabalho até `sai_s`, anda até o ponto e pega o primeiro ônibus."""
+    e = {"bus": None, "gps": -1e9}
+    circ = circulando(m)
+
+    def passo(s):
+        circ(s)
+        lado = 900 - max(0, s - sai_s) * 1.25
+        x = 4000
+        if lado <= 0:
+            e["bus"] = e["bus"] or next((k for k, y in m.bus.items() if 3890 <= y <= 4010), None)
+            lado = 0
+            if e["bus"]:
+                x = m.bus.get(e["bus"], 12000)
+        if s >= sai_s and s - e["gps"] >= 90 or e["gps"] < 0:
+            e["gps"] = s
+            # desce no destino e vai para casa
+            m.pessoa(p(min(x, 10000), lado + max(0, x - 10000) / 5), acc=20)
+    return passo
+
+
+@pytest.mark.parametrize("sai_min", [-40, 5, 100])
+def test_viagem_comeca_quando_sai_do_trabalho(mundo, sai_min):
+    m = livre(mundo, zona_saida="zone.trabalho")
+    ini = hora(16)
+    m.rodar(ini, hora(21), ida_do_trabalho(m, (90 + sai_min) * 60))
+    saiu = hora(17, 30) + timedelta(minutes=sai_min)
+    msgs = [x["msg"] for x in m.motor.log]
+    assert any("saiu de Trabalho" in x for x in msgs)
+    assert any("embarcou na linha 001" in x for x in msgs)
+    assert m.titulos().count("🏁 Chegando ao destino") == 1
+    assert min(a for a, _ in m.avisos()) >= min(saiu, hora(17, 30))
+    # nada fica repetindo enquanto ele ainda está no trabalho
+    assert len([1 for a, _ in tocaram(m) if a < saiu]) <= 2
+    assert len([1 for a, _ in m.avisos() if a < saiu]) <= 12
+    assert len(m.envios) < 45
+    # um cartão só, com o mesmo título, retirado no fim
+    assert {(d["title"], d["data"]["tag"]) for _, d in cartoes(m)} == \
+        {("Ônibus para P10000", "onibus_viagem_t1")}
+    assert ("clear_notification", "onibus_viagem_t1") in \
+        [(d["message"], d["data"]["tag"]) for _, d in m.envios]
+    assert not m.motor.rastreios
+
+
+def test_mapa_mostra_so_a_rota_do_onibus_da_viagem(mundo):
+    m = livre(mundo, zona_saida="zone.trabalho")
+    m.rodar(hora(16), hora(17, 43), ida_do_trabalho(m, 95 * 60))
+    d = json.loads(json.dumps(m.motor.estado_publico()))
+    assert "rotas" not in d and "percursos" not in d
+    (viagem_,), bus_id = d["trajetos"], d["rastreios"][0]["bus_id"]
+    b = next(b for b in d["onibus"] if b["id"] == bus_id)
+    assert viagem_["rota"][0] == pytest.approx([b["lat"], b["lon"]], abs=1e-4)
+    assert viagem_["rota"][-1] == pytest.approx(p(10000), abs=1e-4)
+
+
+def test_dia_em_que_nao_foi_trabalhar_nao_avisa(mundo):
+    m = livre(mundo, zona_saida="zone.trabalho")
+    m.pessoa(p(4000, 300))
+    m.rodar(hora(16), hora(21), circulando(m))
+    assert m.envios == []
+
+
+# --------------------------------------------------- tempos e caminho aprendidos
+def test_aprende_o_tempo_real_do_trecho(mundo):
+    m = mundo()
+    m.cfg["ajustes"]["aprender_percurso"] = True
+    v = 10 / 3.6                    # trânsito a 10 km/h, abaixo do mínimo de 12
+    m.rodar(hora(8), hora(9), lambda s: m.bus.update(b1=s * v))
+    bus = {"id": "b9", "linha": "001", "cod_it": 7, "s": 1000, "vel_kmh": 50, "em_movimento": True}
+    eta, fonte = m.motor._eta(bus, 5000, 4000)
+    assert fonte == "aprendido" and eta == pytest.approx(24, abs=1)
+
+
+def test_sem_aprendizado_usa_a_previsao_da_cidade(mundo):
+    m = mundo()
+    m.agora = hora(8)
+    bus = {"id": "b9", "linha": "001", "cod_it": 7, "s": 1000, "vel_kmh": 50, "em_movimento": True}
+    m.previsoes = [{"numVeicGestor": "b9", "prev": "9 Minutos"}]
+    assert m.motor._eta(bus, 5000, 4000) == (9.0, "cidade")
+    m.previsoes = []
+    api._previsoes_cache.clear()
+    assert m.motor._eta(bus, 5000, 4000)[1] == "velocidade"
+
+
+def test_parado_no_terminal_nao_conta_como_viagem():
+    tempos.limpar()
+    for i in range(20):
+        tempos.registrar("b", "1", 7, 20, i * 60, 8)
+    for i in range(1, 30):
+        tempos.registrar("b", "1", 7, 20 + i * 200, 1140 + i * 30, 8)
+    assert tempos.segundos("1", 7, 500, 4500, 8) == pytest.approx(600, rel=.05)
+
+
+@pytest.mark.parametrize("txt,esperado", [
+    ("2 Minutos", ("min", 2)), ("1 Minuto", ("min", 1)), ("SAÍDA: 17:40", ("saida", (17, 40))),
+    ("", None), (None, None), ("SAÍDA: 99:99", None)])
+def test_le_previsao_da_cidade(txt, esperado):
+    assert api.ler_previsao(txt) == esperado
+
+
+def visitar(pontos, vezes=30):
+    for (la, lo), (lb, lg) in zip(pontos, pontos[1:]):
+        n = max(1, int(geo.haversine((la, lo), (lb, lg)) // 20))
+        for i in range(n):
+            for _ in range(vezes):
+                percurso.registrar("1", 7, la + (lb - la) * i / n, lo + (lg - lo) * i / n)
+
+
+def test_caminho_real_so_muda_onde_ha_desvio(monkeypatch):
+    monkeypatch.setattr(percurso, "salvar", lambda force=False: None)
+    percurso._dados.clear()
+    percurso.limpar_cache()
+    rota = geo.Rota([p(m) for m in range(0, 6001, 100)])
+    # entre 2 e 3 km todos vão pela rua paralela, a 200 m
+    visitar([p(0), p(2000), p(2000, 200), p(3000, 200), p(3000), p(6000)])
+    visitar([p(4000), p(4000, 300)], vezes=5)       # rua transversal pouco usada
+    info = percurso.percurso_real(rota, "1", 7)
+    assert len(info["desvios"]) == 1
+    a, b = info["desvios"][0]
+    assert 1900 <= a <= 2200 and 2800 <= b <= 3100
+    lados = [(la * GRAU_M, lo * GRAU_M) for la, lo in percurso.trecho(info, rota, 0, 6000)]
+    assert all(abs(x) < 1 for s, x in lados if s < 1900 or s > 3100)
+    assert all(170 < x < 230 for s, x in lados if 2200 < s < 2800)
+    # a parada pulada no trecho não serve para embarcar; as outras sim
+    assert not percurso.atende(info, 2500, p(2500))
+    assert percurso.atende(info, 2500, p(2500, 200))
+    assert percurso.atende(info, 1000, p(1000))
+
+
+def test_sem_desvio_o_caminho_real_e_o_oficial(monkeypatch):
+    monkeypatch.setattr(percurso, "salvar", lambda force=False: None)
+    percurso._dados.clear()
+    percurso.limpar_cache()
+    rota = geo.Rota([p(m) for m in range(0, 6001, 100)])
+    visitar([p(0, 15), p(6000, 15)])
+    info = percurso.percurso_real(rota, "1", 7)
+    assert info["desvios"] == []
+    assert [q[1:] for q in info["pontos"]] == rota.pts

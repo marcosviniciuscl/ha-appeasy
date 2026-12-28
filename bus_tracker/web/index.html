@@ -458,13 +458,7 @@
       <div class="chips" id="chips-linhas"></div>
       <label class="f">Pessoas</label>
       <div class="chips" id="chips-pessoas"></div>
-      <label class="f">Rotas no mapa</label>
-      <select id="mapa-rotas-modo" onchange="marcarMapaSujo()">
-        <option value="ambas">Sistema e real (comparar)</option>
-        <option value="sistema">Só a do sistema (oficial)</option>
-        <option value="real">Só a real (mais percorrida)</option>
-      </select>
-      <p class="hint">A <b>rota real</b> é aprendida com o tempo, a partir do caminho que os ônibus de fato fazem — se o motorista desviar do traçado oficial, ela aparece diferente da linha do sistema.</p>
+      <p class="hint">Para não poluir, o mapa mostra só a rota do ônibus da sua viagem. Toque em outro ônibus para ver a dele.</p>
       <div class="row"><button class="bt" onclick="salvarMapa()">Salvar exibição</button><span class="meta" id="mapa-aviso" style="display:none">alterações não salvas</span></div>
     </div>
     <div class="card">
@@ -505,6 +499,11 @@
       <label class="f" id="tr-horarios-lbl">Horários do ônibus</label>
       <input id="tr-horarios" placeholder="06:30, 07:10, 18:20">
       <p class="hint" id="tr-tipo-hint"></p>
+      <div id="tr-zona-cx">
+        <label class="f">Saio de (opcional)</label>
+        <select id="tr-zona"></select>
+        <p class="hint">Escolha uma zona do Home Assistant, como o trabalho. O app começa quando você sair de lá, até 90 min antes ou 3 h depois do horário, e não avisa nos dias em que você não foi.</p>
+      </div>
       <label class="f">Hora limite (opcional — não avisar "sair agora" depois desta hora)</label>
       <input id="tr-limite" placeholder="HH:MM">
       <label class="f">Dias da semana</label>
@@ -936,7 +935,7 @@ function renderTrajetos(){
         ? '<div class="meta">ponto de embarque fixo: '+esc(t.ponto.nome)+'</div>' : "";
       return `<div class="item${cls}"><div>
         <div class="nome">${esc(linhas)}${t.destino && t.destino.nome ? " → "+esc(t.destino.nome) : ""}</div>
-        <div class="meta">${esc((t.horarios||[]).join(", ")||"sem horário: aparece no mapa, mas não avisa")} · ${esc(tipoTxt)} · ${esc(dias)}${limTxt}</div>
+        <div class="meta">${esc((t.horarios||[]).join(", ")||"sem horário: aparece no mapa, mas não avisa")} · ${esc(tipoTxt)} · ${esc(dias)}${limTxt}${t.zona_saida ? " · saindo de "+esc((((est.ha&&est.ha.zonas)||[]).find(z=>z.entity_id===t.zona_saida)||{}).nome||t.zona_saida) : ""}</div>
         ${pontoFixo}
       </div><div class="dir">
         ${agora}
@@ -947,8 +946,17 @@ function renderTrajetos(){
     }).join("");
   }).join("");
 }
+function renderZonas(sel){
+  const zonas = [...((est.ha&&est.ha.zonas)||[])];
+  if (sel && !zonas.some(z=>z.entity_id===sel)) zonas.push({entity_id:sel, nome:sel});
+  const el = document.getElementById("tr-zona");
+  el.innerHTML = '<option value="">Qualquer lugar (só pelo horário)</option>' +
+    zonas.map(z=>`<option value="${esc(z.entity_id)}">${esc(z.nome)}</option>`).join("");
+  el.value = sel||"";
+}
 function renderTipoHorario(){
   const t = document.getElementById("tr-tipo").value;
+  document.getElementById("tr-zona-cx").style.display = t==="liberado" ? "" : "none";
   const lbl = document.getElementById("tr-horarios-lbl");
   const hint = document.getElementById("tr-tipo-hint");
   if (t==="liberado"){
@@ -973,6 +981,7 @@ function novoTrajeto(){
   document.getElementById("tr-horarios").value = "";
   document.getElementById("tr-limite").value = "";
   document.getElementById("tr-tipo").value = "ponto";
+  renderZonas("");
   document.getElementById("tr-ativo").checked = true;
   selLinhasTrajeto = new Set();
   destinoEscolhido = null;
@@ -1004,6 +1013,7 @@ function editarTrajeto(id){
   document.getElementById("tr-horarios").value = (t.horarios||[]).join(", ");
   document.getElementById("tr-limite").value = t.limite || "";
   document.getElementById("tr-tipo").value = t.tipo_horario || "ponto";
+  renderZonas(t.zona_saida);
   document.getElementById("tr-ativo").checked = !!t.ativo;
   selLinhasTrajeto = new Set(linhas);
   destinoEscolhido = (t.destino && t.destino.lat != null) ? {...t.destino} : null;
@@ -1042,6 +1052,7 @@ async function salvarTrajeto(){
     tipo_horario: document.getElementById("tr-tipo").value,
     destino, dias, horarios,
     ponto: pontoEscolhidoTrajeto,
+    zona_saida: document.getElementById("tr-tipo").value==="liberado" ? document.getElementById("tr-zona").value : "",
     limite: document.getElementById("tr-limite").value.trim(),
   };
   const r = await api("/api/trajetos", {trajeto});
@@ -1349,6 +1360,9 @@ async function carregarMapa(primeiro){
   // trecho do ônibus destacado: só de onde ele está até o ponto de embarque
   destaqueLayer.clearLayers();
   (d.trajetos||[]).forEach(t=>{
+    // caminho real do ônibus da viagem até o destino (some ao tocar em outro)
+    if ((t.rota||[]).length > 1 && !onibusSel)
+      L.polyline(t.rota, {color:"#8b5cf6", weight:4, opacity:.55, interactive:false}).addTo(destaqueLayer);
     if (!t.bus_id || t.longe) return;
     const b = (t.onibus||[])[0];
     const trecho = b && b.trecho;
@@ -1358,29 +1372,6 @@ async function carregarMapa(primeiro){
     L.polyline(trecho, {color:"#ffffff", weight:3, opacity:.9,
       className:"rotaAnim", interactive:false}).addTo(destaqueLayer);
   });
-  const rotas = d.rotas||{};
-  const modoRotas = (est.mapa && est.mapa.rotas_modo) || "ambas";
-  if (modoRotas !== "real"){
-    Object.keys(rotas).forEach(sigla=>{
-      rotas[sigla].forEach(pts=>{
-        // interactive:false para não capturar o toque/pan do mapa
-        if (pts.length>1) camadaOutros.addLayer(L.polyline(pts, {color:"#f5a524", weight:2, opacity:.35,
-          dashArray:"1 6", interactive:false }));
-      });
-    });
-  }
-  // rota REAL (aprendida com o caminho que os ônibus de fato fazem)
-  if (modoRotas !== "sistema"){
-    const percursos = d.percursos||{};
-    Object.keys(percursos).forEach(sigla=>{
-      (percursos[sigla]||[]).forEach(pc=>{
-        const pts = pc.pontos||[];
-        if (pts.length>1) camadaOutros.addLayer(L.polyline(pts, {color:"#8b5cf6", weight:3, opacity:.8,
-          interactive:false }));
-      });
-    });
-  }
-
   document.getElementById("m-onibus").textContent = (d.onibus||[]).length+" ônibus";
   document.getElementById("m-pessoas").textContent = (d.lugares||[]).length+" pessoas";
   const pts = d.pontos||[];
@@ -1408,7 +1399,7 @@ async function carregarMapa(primeiro){
       return `<div class="item"><div>
         <div class="nome">${esc(t.pessoa)} · ${esc(linhas)}${t.destino && t.destino.nome ? " → "+esc(t.destino.nome) : ""}</div>
         <div class="meta">${esc(tipoTxt)}${fora}</div>
-        <div class="meta">${t.chegou ? "você chegou ao destino 🏁" : "sem ônibus indo ao destino agora"}</div>
+        <div class="meta">${t.chegou ? "você chegou ao destino 🏁" : esc(textoViagem(t.id) || "sem ônibus indo ao destino agora")}</div>
       </div></div>`;
     }
     let status;
@@ -1437,6 +1428,8 @@ async function carregarMapa(primeiro){
 /* ------------------------------------------------ rota do ônibus selecionado */
 const nomeCurto = s => { s = String(s||""); return s.length>42 ? s.slice(0,41).trim()+"…" : s; };
 const textoEta = p => p.passou ? "já passou" : (p.prev ? esc(p.prev) : (p.eta_min!=null ? "~"+Math.round(p.eta_min)+" min" : "?"));
+// o mesmo texto que está no cartão do celular
+const textoViagem = id => (rastreiosLive.find(x=>String(x.trajeto_id)===String(id))||{}).texto;
 function pintarSelecao(){
   Object.values(mkOnibus).forEach(e=> e.mk.setIcon(busIcon(e.b, e.b.id===onibusSel,
     busesDestaque.has(String(e.b.id)), riscoDestaque[String(e.b.id)])));
@@ -1462,11 +1455,14 @@ async function desenharRotaSel(){
 
   const grupo = L.layerGroup();
   let bounds = null;
-  if ((d.rota||[]).length > 1){
-    const pl = L.polyline(d.rota, {color:"#3d7dff", weight:5, opacity:.85, interactive:false}).addTo(grupo);
+  // caminho que os ônibus fazem de verdade; o oficial só aparece se for diferente
+  const caminho = (d.rota_real||[]).length > 1 ? d.rota_real : (d.rota||[]);
+  if (caminho.length > 1){
+    if (d.desvios) L.polyline(d.rota, {color:"#f5a524", weight:3, opacity:.8, dashArray:"2 7", interactive:false}).addTo(grupo);
+    const pl = L.polyline(caminho, {color:"#3d7dff", weight:5, opacity:.85, interactive:false}).addTo(grupo);
     bounds = pl.getBounds();
     // tracinho animado no sentido em que o ônibus está indo
-    L.polyline(d.rota, {color:"#ffffff", weight:3, opacity:.9, className:"rotaAnim", interactive:false}).addTo(grupo);
+    L.polyline(caminho, {color:"#ffffff", weight:3, opacity:.9, className:"rotaAnim", interactive:false}).addTo(grupo);
   }
   rotaSelMarkers = [];
   paradas.forEach((p, idx)=>{
@@ -1664,8 +1660,6 @@ function renderMapaChips(){
   }
   chips("chips-linhas", [...todas].sort().map(s=>({id:s, rotulo:s})), selLinhas, marcarMapaSujo);
   chips("chips-pessoas", (est.pessoas||[]).map(p=>({id:p.id, rotulo:p.nome})), selPessoas, marcarMapaSujo);
-  const selRotas = document.getElementById("mapa-rotas-modo");
-  if (selRotas && !mapaSujo) selRotas.value = (est.mapa && est.mapa.rotas_modo) || "ambas";
 }
 let dadosOnibus = [];
 let trajetosLive = [];   // estado ao vivo dos trajetos (de /api/mapa)
@@ -1689,8 +1683,7 @@ async function carregarOnibus(){
 }
 
 async function salvarMapa(){
-  await api("/api/mapa", {onibus:[...selLinhas], pessoas:[...selPessoas], rotas:true, pontos:true,
-    rotas_modo: (document.getElementById("mapa-rotas-modo")||{}).value || "ambas"});
+  await api("/api/mapa", {onibus:[...selLinhas], pessoas:[...selPessoas], rotas:true, pontos:true});
   mapaSujo = false;
   await carregarEstado(); carregarMapa();
 }

@@ -98,6 +98,7 @@ def configurar(cidade=None, base=None, praca=None, pacote=None):
         _linhas_cache.update(ts=0.0, dados=[])
         _rota_cache.clear()
         _proximas_cache.clear()
+        _previsoes_cache.clear()
     log.info("SIUMobile: cidade=%s base=%s praca=%s pacote=%s",
              _estado["cidade"], _estado["base"], _estado["praca"], _estado["pacote"])
 
@@ -321,6 +322,35 @@ def previsoes_da_parada(cod_parada, acessiveis=False):
     return d.get("previsoes", [])
 
 
+def ler_previsao(texto):
+    """"6 Minutos" -> ("min", 6); "SAÍDA: 17:40" -> ("saida", (17, 40)); senão None."""
+    texto = str(texto or "").strip().upper()
+    m = re.search(r"SA[IÍ]DA\D*(\d{1,2}):(\d{2})", texto)
+    if m:
+        h, mi = int(m.group(1)), int(m.group(2))
+        return ("saida", (h, mi)) if h < 24 and mi < 60 else None
+    m = re.fullmatch(r"(\d{1,3})\s*MIN\w*\.?", texto)
+    return ("min", int(m.group(1))) if m else None
+
+
+def previsoes_recentes(cod_parada, ttl=60):
+    """`previsoes_da_parada` com cache curto; [] se a API falhar."""
+    agora = time.time()
+    c = _previsoes_cache.get(cod_parada)
+    if c and agora - c[0] < ttl:
+        return c[1]
+    try:
+        lista = previsoes_da_parada(cod_parada)
+    except Exception as e:
+        log.debug(f"previsões da parada {cod_parada}: {e}")
+        lista = []
+    if len(_previsoes_cache) > 500:
+        _previsoes_cache.clear()
+    _previsoes_cache[cod_parada] = (agora, lista)
+    return lista
+
+
+_previsoes_cache = {}
 _paradas_iti_cache = {}
 _paradas_linha_cache = {}
 _proximas_cache = {}

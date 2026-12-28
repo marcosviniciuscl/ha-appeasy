@@ -332,10 +332,6 @@ class Handler(BaseHTTPRequestHandler):
             for chave in ("rotas", "pontos"):
                 if chave in corpo:
                     mapa[chave] = bool(corpo[chave])
-            if "rotas_modo" in corpo:
-                modo = str(corpo.get("rotas_modo") or "").strip().lower()
-                if modo in ("sistema", "real", "ambas"):
-                    mapa["rotas_modo"] = modo
             motor.salvar(cfg)
             return self._json({"ok": True, "mapa": mapa})
 
@@ -573,6 +569,7 @@ class Handler(BaseHTTPRequestHandler):
         tipo = str(t.get("tipo_horario") or "ponto").strip().lower()
         if tipo not in ("ponto", "liberado", "chegar"):
             tipo = "ponto"
+        zona = str(t.get("zona_saida") or "").strip()
         return {
             "id": str(t.get("id") or uuid.uuid4().hex[:8]),
             "ativo": bool(t.get("ativo", True)),
@@ -583,6 +580,7 @@ class Handler(BaseHTTPRequestHandler):
                         "nome": str(destino.get("nome") or "").strip(),
                         "lat": lat, "lon": lon},
             "ponto": self._ponto_embarque(t.get("ponto")),
+            "zona_saida": zona if re.fullmatch(r"zone\.\w+", zona) else "",
             "dias": sorted(set(dias)) if dias else list(range(7)),
             "horarios": sorted(set(horarios)),
             "limite": self._hora(t.get("limite"), ""),
@@ -630,7 +628,8 @@ class Handler(BaseHTTPRequestHandler):
             "cidades": api.cidades(),
             "linhas": linhas,
             "linhas_observadas": motor.linhas_observadas(),
-            "ha": {"pessoas": pessoas_ha, "rastreadores": rastreadores, "notificacoes": notificacoes},
+            "ha": {"pessoas": pessoas_ha, "rastreadores": rastreadores, "notificacoes": notificacoes,
+                   "zonas": motor._zonas},
             "status": {
                 "ultimo_ciclo": motor.ultimo_ciclo,
                 "erro": motor.erro_ciclo,

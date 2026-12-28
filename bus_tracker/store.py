@@ -41,8 +41,7 @@ def _padroes():
         "pessoas": [],
         "regras": [],
         "trajetos": [],
-        "mapa": {"onibus": [], "pessoas": [], "rotas": True, "pontos": True,
-                 "rotas_modo": "ambas"},
+        "mapa": {"onibus": [], "pessoas": [], "rotas": True, "pontos": True},
         "historico": [],
     }
 

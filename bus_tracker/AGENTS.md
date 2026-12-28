@@ -1,0 +1,69 @@
+# Bus Tracker: guia para agentes
+
+App do Home Assistant (Python 3, só `requests`) que lê os ônibus do SIUMobile e
+guia a pessoa até descer. O comportamento para o usuário está em `DOCS.md`.
+
+## Onde fica cada coisa
+
+| Arquivo | Papel |
+| --- | --- |
+| `engine.py` | `Motor`: lê a API, escolhe ponto e ônibus, conduz a viagem, notifica |
+| `viagem.py` | Regras puras: janela do horário, zona de saída, embarque |
+| `percurso.py` | Caminho real aprendido (`/data/percursos.json`) |
+| `tempos.py` | Tempo real por trecho (`/data/tempos.json`) |
+| `siumobile.py` | Cliente da API da cidade |
+| `rotas.py`, `geo.py` | Caminhada por ruas (OSRM) e geometria |
+| `ha.py` | REST e eventos do Home Assistant |
+| `store.py` | Configuração e padrões (`/data/bus_tracker.json`) |
+| `webapp.py`, `web/index.html` | API do painel e o painel (sem build) |
+
+`main.py` roda dois laços: 30 s (`ciclo`, `avaliar_trajetos`) e 15 s
+(`tick_rastreios`). O primeiro escolhe o ônibus e escreve o cartão da espera; o
+segundo detecta embarque, passagem no ponto e chegada.
+
+## Regras que custaram caro
+
+1. O iPhone manda GPS a cada 1 a 5 min em movimento e pode ficar 15 min ou mais
+   mudo parado. A atividade fica "Unknown" com frequência. Nunca exija leituras
+   seguidas em poucos segundos; compare cada posição com a do ônibus **naquele
+   instante**.
+2. O app do HA aceita 500 notificações por dia por celular, somando tudo. Todo
+   envio passa por `_notificar`. Fora da janela do trajeto, nenhum envio.
+3. Toda decisão de horário passa por `situacao()`. Não compare horas em outro lugar.
+4. Uma viagem tem um cartão (`_cartao`, tag `onibus_viagem_<id>`) e no máximo um
+   alerta (`_alerta`, tag `onibus_alerta_<id>`). O título do cartão é fixo porque o
+   iPhone não o atualiza. Use horas no texto, não "em X min".
+5. A API da cidade falha e devolve listas vazias. Ausência momentânea não encerra
+   viagem, e resposta vazia não fica em cache longo.
+6. Previsão de chegada sai só de `_eta()` e `_minutos()`.
+7. Campo novo no trajeto precisa entrar em `_limpa_trajeto` (`webapp.py`), senão é
+   descartado ao salvar. Ajuste novo precisa de padrão em `store.py`.
+8. O mapa mostra a rota de um ônibus por vez. Foi pedido do dono.
+
+## Testar
+
+```
+cd bus_tracker
+python3 -m pytest -q tests
+python3 -m pyflakes *.py
+```
+
+Os testes simulam viagens inteiras com relógio, HA e API falsos (`Mundo`), no ritmo
+real do GPS. Todo bug de aviso ou embarque ganha uma simulação. O `Mundo` falha se
+o motor registrar algum erro. Mudou o painel: abra-o num navegador.
+
+O que a simulação não prova: som e aparência do cartão no iPhone, qualidade das
+previsões da cidade e a semântica de "SAÍDA: HH:MM" (tratada como hora de saída do
+terminal). Diga isso ao entregar.
+
+## Ver o app rodando
+
+Pelo Ingress: `/api/log` (atividade), `/api/mapa` (ônibus, trajetos, viagens) e
+`/api/estado` (configuração). Ajustes → *Log detalhado* mostra cada decisão. Não
+reinicie o app durante uma viagem: ela fica só na memória.
+
+## Publicar
+
+O Home Assistant instala o que está na `main`. Cada versão muda `version` em
+`config.yaml` e o `CHANGELOG.md`, e o `DOCS.md` se o uso mudar. Publicar na `main`
+depende do ok do dono.

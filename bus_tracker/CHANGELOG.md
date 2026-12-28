@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.516.0
+
+- **Resumo na hora de sair** (trajetos "fico livre"): no horário chega uma
+  mensagem com o próximo ônibus e a hora de sair. Se não houver ônibus vindo, ela
+  diz isso, mostra a próxima saída do terminal quando a cidade informa, e avisa
+  quando aparecer um.
+- **Um cartão só**: o mesmo cartão ao vivo acompanha a viagem inteira (esperando,
+  saia agora, a caminho do ponto, a bordo). "Saia agora", "ônibus chegando" e
+  "desça" também tocam numa notificação comum, uma por vez.
+- **Começa quando você sai**: novo campo **Saio de** no trajeto, com as zonas do
+  Home Assistant. Vale a saída real, até 90 min antes ou 3 h depois do horário. Nos
+  dias em que você não foi ao local, não avisa.
+- **Previsão com tempos reais**: o app aprende quanto os ônibus levam em cada
+  trecho, por faixa de horário. Enquanto há pouca medição, usa a previsão da cidade
+  e, sem ela, a velocidade.
+- **"Fico livre" conta a caminhada**: só vale ônibus que dá para pegar saindo no
+  horário. Antes o app podia mandar sair antes dele.
+- **Rota real refeita**: a linha aprendida tinha atalhos em diagonal. Agora ela é a
+  oficial, trocada só nos trechos em que os ônibus desviam. Paradas que os ônibus
+  pulam nesses desvios não são mais sugeridas para embarque.
+- **Mapa mais limpo**: mostra só a rota do ônibus da sua viagem. Ao tocar em outro,
+  mostra a dele, com o traçado oficial pontilhado se for diferente. A opção "Rotas
+  no mapa" saiu.
+- Paradas do ônibus selecionado na ordem da viagem; antes o destino saía errado.
+- Trajeto sem nenhuma linha para acompanhar agora aparece no log.
+
 ## 0.515.0
 
 - **Avisos só no horário do trajeto**: desde a 0.47.0 o app avisava sobre

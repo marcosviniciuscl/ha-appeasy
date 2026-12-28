@@ -71,14 +71,30 @@ Tolerância do horário** (padrão 30 min):
 | Tipo | Quando pode avisar |
 | --- | --- |
 | **Passa no ponto** | da tolerância antes até a tolerância depois do horário |
-| **Fico livre** | da tolerância antes até 60 min depois, só para ônibus que passam depois do horário |
+| **Fico livre** | do horário até 60 min depois; com **Saio de**, veja abaixo |
 | **Chegar no destino** | até 3 h antes, só para o ônibus que chega dentro da tolerância |
 
-Dentro do horário, o App começa a acompanhar o ônibus quando faltam uns 10 min
-para você sair (ou quando ele chega à distância de aviso), avisa a **hora de
-sair** e mantém um cartão ao vivo no celular até o ônibus passar. O cartão só é
-reenviado quando o tempo ou o risco mudam. **Parar** e **Agora não** valem para
-aquele horário inteiro.
+Em **Fico livre**, um resumo chega no horário: o próximo ônibus e a hora de sair.
+Se não houver ônibus vindo, ele diz isso e avisa quando aparecer um. Nos outros
+tipos, o App começa quando faltam uns 10 min para você sair (ou quando o ônibus
+chega à distância de aviso).
+
+Daí em diante **um cartão ao vivo** acompanha a viagem, da espera até você descer,
+e só é reenviado quando a fase ou a previsão mudam. **Saia agora**, **ônibus
+chegando** e **desça** também tocam numa notificação comum. **Parar** e **Agora
+não** valem para aquele horário inteiro.
+
+### Começar quando você sai
+
+Em **Fico livre**, o campo **Saio de** aceita uma zona do Home Assistant, como o
+trabalho. O horário vira referência e vale a saída de verdade:
+
+- saiu até 90 min antes: a viagem começa na hora;
+- ainda está lá no horário: chegam o resumo e um "saia agora"; depois o App fica
+  quieto e mostra o próximo ônibus quando você sair, até 3 h depois do horário;
+- não esteve lá: não avisa nada.
+
+A saída é percebida pelo GPS do celular, então pode atrasar alguns minutos.
 
 Há um **limite de notificações por dia** por pessoa (padrão 100, em Ajustes).
 
@@ -87,20 +103,18 @@ embarque** ficam destacados na cor do risco, a **rota** aparece e o **caminho
 até o ponto** ganha animação de deslocamento. Quando a pessoa **chega ao ponto**,
 a animação de caminhada para e ela é marcada em **verde com "no ponto"**.
 
-## Rotas: sistema × real
+## O que o App aprende
 
-Além do **traçado oficial** do sistema, o app **aprende a rota real** — o
-caminho que os motoristas de fato percorrem — gravando as posições dos ônibus
-ao longo do tempo. Em **Ônibus → Rotas no mapa** você escolhe:
+O App grava por onde os ônibus passam e quanto tempo levam (dá para desligar em
+**Ajustes**, *Aprender a rota real*). Usa isso para:
 
-| Opção | O que mostra |
-| --- | --- |
-| **Sistema** | só o traçado oficial (linha laranja pontilhada) |
-| **Real** | só a rota mais percorrida, aprendida (linha roxa) |
-| **Ambas** | as duas juntas, para comparar |
+- **prever a chegada** com o tempo real de cada trecho naquela faixa de horário.
+  Enquanto há pouca medição, usa a previsão da cidade e, sem ela, a velocidade;
+- **desenhar a rota real**: o traçado oficial, trocado só onde os ônibus desviam;
+- **não sugerir paradas** que ficam num trecho que os ônibus pulam.
 
-Assim fica fácil ver quando um motorista desvia do trajeto registrado. O
-aprendizado pode ser desligado em **Ajustes** (*Aprender a rota real*).
+O mapa mostra só a rota do ônibus da sua viagem, até o destino. Toque em outro
+ônibus para ver a dele; o traçado oficial aparece pontilhado quando é diferente.
 
 ## A bordo e chegada ao destino
 
