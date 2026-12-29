@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.545.0
+
+- **"Já desci" pede confirmação** no app, dentro do mesmo cartão. Um toque só não encerra mais a viagem.
+- **Voltar à viagem**: por 10 minutos depois do "Já desci", a tela Agora mostra o botão para continuar de onde estava,
+  com os avisos de descer. No Histórico fica uma viagem só.
+- Na notificação não dá para perguntar antes. Ao tocar em "Já desci" por ela, o cartão troca, sem som, por um com
+  "Voltar à viagem", e some depois de 10 minutos. São até duas notificações da cota nesse caso.
+- Nenhuma consulta a mais à cidade.
+
 ## 0.544.0
 
 - **Vermelho no mapa quando não dá tempo**: se você leva mais tempo a pé até o ponto do que o ônibus para passar lá, o

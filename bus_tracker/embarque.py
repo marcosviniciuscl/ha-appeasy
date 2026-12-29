@@ -274,6 +274,17 @@ def fechar(f, r, resultado):
     return v
 
 
+def _mesma(v):
+    return v.get("inicio"), v.get("trajeto"), v.get("pessoa")
+
+
+def reabrir(r):
+    """A viagem continua: vale só o registro de quando terminar (no arquivo, o último)."""
+    k = (round(r.get("inicio") or 0), r.get("trajeto_id"), r.get("pessoa_id"))
+    with _lock:
+        _viagens[:] = [v for v in _viagens if _mesma(v) != k]
+
+
 def _gravar(v):
     try:
         os.makedirs(DIR_DADOS, exist_ok=True)
@@ -300,6 +311,7 @@ def carregar():
     except Exception as e:
         log.warning("não li embarque.jsonl: %s", e)
         return
+    lidas = list({_mesma(v): v for v in lidas}.values())      # reaberta: vale a última
     with _lock:
         _viagens[:] = lidas[-GUARDAR:]
     if total > GUARDAR * 2:

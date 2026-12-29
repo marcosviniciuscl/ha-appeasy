@@ -580,7 +580,7 @@ class Handler(BaseHTTPRequestHandler):
 
         if caminho.startswith("/api/responder/"):
             acao = str(corpo.get("acao") or "")
-            if acao not in ("PEGUEI", "NAOPEGUEI", "DESCI", "AVISAR"):
+            if acao not in ("PEGUEI", "NAOPEGUEI", "DESCI", "AVISAR", "VOLTAR", "DESCIMESMO"):
                 return self._erro("resposta desconhecida")
             motor.tratar_acao(f"{acao}|{caminho.rsplit('/', 1)[-1]}")
             return self._json({"ok": True})

@@ -1,5 +1,6 @@
 """Motor: observa os ônibus, decide os avisos e conduz a viagem até descer."""
 
+import copy
 import math
 import json
 import logging
@@ -33,6 +34,7 @@ log = logging.getLogger("bus_tracker.motor")
 
 DIAS = ["seg", "ter", "qua", "qui", "sex", "sab", "dom"]
 RASTREIO_MAX_MIN = 90       # esperando o mesmo ônibus
+VOLTAR_S = 600             # tempo para voltar à viagem depois do "Já desci"
 BORDO_MAX_MIN = 150         # dentro do ônibus
 SUMIDO_S = 180              # ônibus fora da API por menos que isso continua valendo
 CARTOES_POR_HORARIO = 4     # vezes que o cartão pode recomeçar no mesmo horário
@@ -202,6 +204,7 @@ class Motor:
         self._falha_ts = {}       # pessoa_id -> ts da primeira falha de envio seguida
         self._atividades = {}     # pessoa_id -> [(ts, estado)] do sensor de atividade
         self._pedidos_gps = {}    # pessoa_id -> [ts] pedidos de posição da última hora
+        self.desfazer = {}        # chave -> viagem que o "Já desci" encerrou, por VOLTAR_S
         self._limpezas = []       # [pessoa_id, tag, ts] que falharam e serão refeitas
         self._viagens_txt = ""    # última gravação, para não escrever à toa
         self._zonas = []          # zonas do HA, para o formulário de trajeto
@@ -1746,10 +1749,11 @@ class Motor:
                 "envios": self._envios,
                 "pedidos_gps": self._pedidos_gps,
                 "limpezas": self._limpezas,
+                "desfazer": self.desfazer,
                 "feitos": self.feitos,
                 # posições recentes: sem elas o embarque só seria percebido depois
-                "fixes": self.fixes if self.rastreios or self._presenca else {},
-                "trilhas": self.trilhas if self.rastreios else {},
+                "fixes": self.fixes if self.rastreios or self._presenca or self.desfazer else {},
+                "trilhas": self.trilhas if self.rastreios or self.desfazer else {},
             }
             txt = json.dumps(d, separators=(",", ":"))
             if txt == self._viagens_txt:
@@ -1774,6 +1778,7 @@ class Motor:
                 "avisos": {tuple(k): ts for k, ts in d["avisos"]},
                 "_envios": dict(d["envios"]),
                 "_limpezas": list(d["limpezas"]),
+                "desfazer": dict(d.get("desfazer") or {}),
                 "_pedidos_gps": dict(d.get("pedidos_gps") or {}),
                 "feitos": dict(d.get("feitos") or {}),
                 "fixes": {k: [viagem.Fix(*f) for f in v] for k, v in d["fixes"].items()},
@@ -2530,7 +2535,8 @@ class Motor:
         pendentes, self._limpezas = self._limpezas, []
         for pessoa_id, tag, ts in pendentes:
             pessoa = self._pessoa(pessoa_id)
-            em_uso = tag.rsplit("_", 1)[-1] in self.rastreios
+            chave = tag.rsplit("_", 1)[-1]
+            em_uso = chave in self.rastreios or chave in self.desfazer
             if pessoa and not em_uso and time.time() - ts < RETOMAR_MAX_S:
                 self.limpar(pessoa, tag)
 
@@ -2583,7 +2589,7 @@ class Motor:
             s_p = rota.projetar((r["ponto"]["lat"], r["ponto"]["lon"]))[0]
             b["passou"] = diario.passagem(trilha, rota, s_p)
 
-    def parar_rastreio(self, chave, motivo="encerrada"):
+    def parar_rastreio(self, chave, motivo="encerrada", manter_cartao=False):
         """Encerra o rastreio e tira o cartão e o alerta do celular, sem avisar.
 
         O aviso para descer fica na tela. A viagem vai para o diário com o `motivo`.
@@ -2595,7 +2601,7 @@ class Motor:
         pessoa = self._pessoa(r.get("pessoa_id"))
         if pessoa:
             self._limpar_alerta(pessoa, r)
-            if r.get("fase"):
+            if r.get("fase") and not manter_cartao:
                 self.limpar(pessoa, f"onibus_viagem_{r['chave']}")
         diario.fechar(self._diario(r), motivo)
         if r.get("filtro"):
@@ -2614,6 +2620,9 @@ class Motor:
         """Atualiza os rastreios: espera, a bordo e destino."""
         if self._limpezas:
             self._refazer_limpezas()
+        for chave, v in list(self.desfazer.items()):
+            if time.time() > v["ate"]:
+                self.confirmar_descida(chave)
         with self.lock:
             ativos = list(self.rastreios.values())
         for r in ativos:
@@ -2730,15 +2739,67 @@ class Motor:
                 r["pulados"].append(p["bus_id"])
                 r.update(espera_ate=0, passou=None)
 
-    def responder_desceu(self, chave):
-        """Botão "Já desci": encerra a viagem ou, se ela já acabou, anota a hora real."""
+    def responder_desceu(self, chave, no_celular=False):
+        """Botão "Já desci": encerra a viagem ou, se ela já acabou, anota a hora real.
+
+        A viagem fica guardada por `VOLTAR_S`, para quem tocou sem querer. A notificação
+        não tem como perguntar antes: com `no_celular`, o cartão dela vira o de voltar.
+        """
         r = self.rastreios.get(str(chave))
         if not r:
             diario.desceu(chave)
             return
-        self._diario(r)["desceu"] = time.time()
-        self.parar_rastreio(chave, "você avisou que desceu")
-        self.encerrar_viagem(r["trajeto_id"], "você avisou que desceu")
+        chave, tid, agora = str(chave), str(r["trajeto_id"]), time.time()
+        self._diario(r)
+        copia, antes = copy.deepcopy(r), set(self.encerradas.get(tid, {}))
+        r["diario"]["desceu"] = agora
+        ate = agora + VOLTAR_S
+        pessoa = self._pessoa(r.get("pessoa_id"))
+        no_celular = bool(no_celular and pessoa and r.get("a_bordo") and self._notificar(
+            pessoa, f"Viagem da {r['linha']} encerrada",
+            f"Tocou sem querer? Dá para voltar até {self._hhmm(ate)}.",
+            {"tag": f"onibus_viagem_{chave}", "group": f"onibus_{chave}", "channel": "Bus Tracker",
+             "alert_once": True, "timeout": VOLTAR_S, "notification_icon": "mdi:bus",
+             "push": {"interruption-level": "passive", "sound": "none"},
+             "actions": [{"action": f"VOLTAR|{chave}", "title": "Voltar à viagem"}]},
+            essencial=True))
+        self.parar_rastreio(chave, "você avisou que desceu", manter_cartao=no_celular)
+        self.encerrar_viagem(tid, "você avisou que desceu")
+        if copia.get("a_bordo"):
+            novas = [dt.isoformat() for dt in self.encerradas.get(tid, {}) if dt not in antes]
+            with self.lock:
+                self.desfazer[chave] = {"r": copia, "ts": agora, "ate": ate, "horarios": novas,
+                                        "no_celular": no_celular}
+
+    def confirmar_descida(self, chave):
+        """Desceu mesmo, ou passou o tempo de voltar: esquece a viagem guardada."""
+        with self.lock:
+            v = self.desfazer.pop(str(chave), None)
+        pessoa = v and self._pessoa(v["r"].get("pessoa_id"))
+        if pessoa and v["no_celular"] and str(chave) not in self.rastreios:
+            self.limpar(pessoa, f"onibus_viagem_{chave}")
+
+    def voltar_viagem(self, chave):
+        """Botão "Voltar à viagem": continua a bordo, como se o "Já desci" não existisse."""
+        chave = str(chave)
+        v = self.desfazer.get(chave)
+        if not v or time.time() > v["ate"] or chave in self.rastreios \
+                or not self._trajeto(v["r"]["trajeto_id"]):
+            self.registrar(f"Não dá mais para voltar à viagem {chave}")
+            return False
+        r = v["r"]
+        r.pop("alerta", None)                   # já saiu do celular
+        r.update(fase="voltou", fora=0)         # refaz o cartão na próxima volta, sem som
+        diario.reabrir(r["diario"])
+        embarque.reabrir(r)
+        feitas = self.encerradas.get(str(r["trajeto_id"]), {})
+        for h in v["horarios"]:
+            feitas.pop(datetime.fromisoformat(h), None)
+        with self.lock:
+            self.desfazer.pop(chave, None)
+            self.rastreios[chave] = r
+        self.registrar(f"Viagem retomada por você: linha {r['linha']}, a bordo")
+        return True
 
     def _tick_a_bordo(self, pessoa, r):
         """Dentro do ônibus: mostra quanto falta e avisa a hora de descer.
@@ -2888,9 +2949,9 @@ class Motor:
     def tratar_evento(self, evento):
         if evento.get("event_type") != "mobile_app_notification_action":
             return
-        self.tratar_acao((evento.get("data") or {}).get("action") or "")
+        self.tratar_acao((evento.get("data") or {}).get("action") or "", no_celular=True)
 
-    def tratar_acao(self, acao):
+    def tratar_acao(self, acao, no_celular=False):
         """Botão da notificação ou do mapa. No iPhone, o da notificação só aparece
         com o dedo pressionado nela, por isso o mapa tem os mesmos botões."""
         partes = acao.split("|")
@@ -2899,7 +2960,11 @@ class Motor:
         elif partes[0] in ("PEGUEI", "NAOPEGUEI") and len(partes) >= 2:
             self.responder_embarque(partes[1], partes[0] == "PEGUEI")
         elif partes[0] == "DESCI" and len(partes) >= 2:
-            self.responder_desceu(partes[1])
+            self.responder_desceu(partes[1], no_celular)
+        elif partes[0] == "VOLTAR" and len(partes) >= 2:
+            self.voltar_viagem(partes[1])
+        elif partes[0] == "DESCIMESMO" and len(partes) >= 2:
+            self.confirmar_descida(partes[1])
         elif partes[0] == "AVISAR" and len(partes) >= 2:
             r = self.rastreios.get(partes[1])
             if r and r.get("a_bordo") and not r.get("contato"):
@@ -3042,5 +3107,9 @@ class Motor:
             "casa": (lambda p, c: {"lat": p[0], "lon": p[1], "raio": c.get("raio", 150)}
                      if p else None)(self.posicao_casa(), self.cfg.get("casa") or {}),
             "rastreios": rastreios,
+            "encerrou": [{"chave": k, "linha": v["r"]["linha"], "ts": v["ts"], "ate": v["ate"],
+                          "pessoa": (self._pessoa(v["r"].get("pessoa_id")) or {}).get("nome", "")}
+                         for k, v in list(self.desfazer.items())
+                         if v["ate"] > agora and k not in self.rastreios],
             "log": registros,
         }

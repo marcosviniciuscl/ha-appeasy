@@ -1098,6 +1098,52 @@ def test_mapa_a_bordo_tem_uma_posicao_so(mundo, trava):
     assert max(s) > 9000
 
 
+@pytest.mark.parametrize("onde", ["celular", "app"])
+def test_ja_desci_sem_querer_volta_a_viagem(mundo, onde):
+    m = mundo()
+    base = viagem_completa(m, 60)
+    m.rodar(hora(6, 20), hora(6, 35), base)
+    r = m.motor.rastreios["t1"]
+    subiu, inicio = r["bordo_ts"], r["diario"]["inicio"]
+    n = len(m.avisos())
+    if onde == "celular":
+        tocar(m, "DESCI|t1")
+        novo, = m.avisos()[n:]
+        assert novo[1]["data"]["actions"][0]["action"] == "VOLTAR|t1"
+        assert novo[1]["data"]["tag"] == "onibus_viagem_t1"
+        tocar(m, "DESCI|t1")                      # segundo toque não estraga a volta
+    else:
+        m.motor.tratar_acao("DESCI|t1")
+        assert len(m.avisos()) == n
+    pub = m.motor.estado_publico()
+    assert not pub["rastreios"] and pub["encerrou"][0]["linha"] == r["linha"]
+    # sobrevive a um reinício do app
+    m.motor.guardar_viagens()
+    m.motor.desfazer, m.motor.encerradas = {}, {}
+    m.motor.retomar_viagens()
+    assert m.motor.voltar_viagem("t1")
+    r = m.motor.rastreios["t1"]
+    assert r["a_bordo"] and r["bordo_ts"] == subiu and not diario.listar()
+    assert not m.motor._viagem_encerrada(m.motor._trajeto("t1"))
+    assert not m.motor.voltar_viagem("t1")
+    n = len(tocaram(m))
+    m.rodar(hora(6, 35), hora(6, 45), lambda s: base(s + 900))
+    assert any("descer" in d["title"] for _, d in tocaram(m)[n:])
+    v, = diario.listar()
+    assert v["inicio"] == inicio and v["resultado"] == "chegou ao destino" and not v.get("desceu")
+
+
+def test_ja_desci_nao_volta_depois_de_dez_minutos(mundo):
+    m = mundo()
+    base = viagem_completa(m, 60)
+    m.rodar(hora(6, 20), hora(6, 35), base)
+    tocar(m, "DESCI|t1")
+    m.rodar(hora(6, 35), hora(6, 47), lambda s: base(s + 900))
+    assert not m.motor.desfazer and not m.motor.rastreios
+    assert not m.motor.voltar_viagem("t1")
+    assert m.motor.estado_publico()["encerrou"] == []
+
+
 def test_ja_desci_encerra_ou_anota_no_diario(mundo):
     m = mundo()
     base = viagem_completa(m, 60)
