@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.541.0
+
+- **O mais recente em cima** também dentro de cada viagem do Histórico (o que aconteceu e os avisos enviados) e nos
+  arquivos importados. As outras listas do que já aconteceu já eram assim.
+
 ## 0.540.0
 
 - **Rota em cima da rua**: a linha era o traçado da cidade, que tem poucos pontos, corta esquinas e passa ao lado da

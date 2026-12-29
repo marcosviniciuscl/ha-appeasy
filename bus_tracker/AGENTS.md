@@ -85,6 +85,8 @@ segundo detecta embarque, passagem no ponto e chegada.
     em laço para isso, porque essa rota consulta a cidade.
     Quem está a bordo não tem marcador próprio: `onibusComGente()` junta pessoa e ônibus em `bordo_pos`, que
     `_tick_a_bordo` calcula. Não escolha a posição de novo na tela.
+    Lista do que já aconteceu mostra o mais recente em cima (pedido do dono). O que ainda vai acontecer (paradas,
+    próximos ônibus, passos da rota) segue a ordem natural, e gráfico vai da esquerda para a direita.
     O desenho do ônibus é um dos 4 de `MARCAS` (`marcador_onibus`, lista também em `store.MARCADORES`). Marcador
     novo sai de `htmlMarca()`. `noTraco()` só ajusta o desenho à rota visível; as contas usam a posição original.
     No cadastro, `tj` é o trajeto aberto e `mudouTrajeto()` redesenha tudo a partir dele. Em Avisos cada toque

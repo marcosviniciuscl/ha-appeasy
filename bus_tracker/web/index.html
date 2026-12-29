@@ -2823,7 +2823,7 @@ function renderCompartilhar(d){
     renderCompartilhar(cpD);
   });
   document.getElementById("cp-exportar").disabled = !d.linhas.some(l=>!cpFora.has(l.id));
-  document.getElementById("cp-importados").innerHTML = d.importados.map(x=>{
+  document.getElementById("cp-importados").innerHTML = [...d.importados].sort((a,b)=>(b.criado||0)-(a.criado||0)).map(x=>{
     const u = x.usadas, repetidas = u ? x.viagens - u.viagens : 0;
     return `<div class="cp-item"><b>${cpNomes(x)}</b><div class="meta">Arquivo de ${cpQuando(x.criado)}, com ${cpN(x.viagens,"viagem","viagens")} e ${cpN(x.comparacoes,"comparação","comparações")}${cpPeriodo(x)}.${
       repetidas > 0 ? ` ${cpN(repetidas,"viagem não conta: o app já tinha visto, ou a rota mudou","viagens não contam: o app já tinha visto, ou a rota mudou")}.` : ""}${
@@ -2912,10 +2912,12 @@ async function carregarDiario(){
   porHtml(el, vs.length ? `<div class="sec">Viagens</div><div class="gr">${vs.map(v=>{
     const bs = v.onibus||[], e = v.embarque, b = (e && bs.find(x=>String(x.id)===String(e[1]))) || bs.find(x=>x.passou) || bs[0], id = String(v.inicio);
     const linha = (e && e[2]) || (b||{}).linha, fim = v.desceu || v.fim, dur = e ? Math.round((fim-e[0])/60) : 0, d = b ? erroDaPrevisao(b).min : null;
-    const l = bs.map(linhaOnibusDiario), av = v.avisos||[];
-    if (e) l.push(`Embarque percebido às ${fmtHora(e[0])}, na linha ${esc(e[2])}${e[1] ? " (veículo "+esc(e[1])+")" : ""}.`);
-    if (v.desceu) l.push(`Você avisou que desceu às ${fmtHora(v.desceu)}.`);
-    (v.sem_sinal||[]).forEach(x=>l.push(`Ônibus sem posição nova de ${fmtHora(x[0])} a ${fmtHora(x[1])}.`));
+    // o mais recente em cima, como em todo registro do que já aconteceu
+    const ev = bs.map(b=>[b.passou ? b.passou[1] : (erroDaPrevisao(b).ref||[0])[0], linhaOnibusDiario(b)]), av = [...(v.avisos||[])].sort((a,b)=>b[0]-a[0]);
+    if (e) ev.push([e[0], `Embarque percebido às ${fmtHora(e[0])}, na linha ${esc(e[2])}${e[1] ? " (veículo "+esc(e[1])+")" : ""}.`]);
+    if (v.desceu) ev.push([v.desceu, `Você avisou que desceu às ${fmtHora(v.desceu)}.`]);
+    (v.sem_sinal||[]).forEach(x=>ev.push([x[0], `Ônibus sem posição nova de ${fmtHora(x[0])} a ${fmtHora(x[1])}.`]));
+    const l = ev.sort((a,b)=>b[0]-a[0]).map(x=>x[1]);
     return `<details class="db" data-id="${esc(id)}"${abertas.has(id)?" open":""}><summary class="li">${linha ? `<span class="pt-l">${esc(linha)}</span>` : ic("bus")}<span class="c"><b class="q">${esc(ruaComNumero(v.destino)||"Sem destino")}</b>
         <span class="meta">${maiuscula(quandoFoi(e ? e[0] : v.inicio))}${dur > 0 ? `, ${dur} min` : ""}${varias ? ", "+esc(v.pessoa) : ""}</span></span>${d==null ? "" : `<span class="tag ${Math.abs(d) <= 3 ? "v" : "a"}">${txtErro(d)}</span>`}</summary>
       <div class="dn"><p class="meta" style="margin:0 0 6px"><b>${esc(maiuscula(v.resultado))}</b>, de ${fmtHora(v.inicio)} a ${fmtHora(v.fim)}.</p>${l.map(x=>`<p class="meta" style="margin:0 0 6px">${x}</p>`).join("")}
