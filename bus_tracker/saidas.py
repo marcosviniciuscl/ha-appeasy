@@ -32,7 +32,8 @@ ESPERA_MAX_S = 1200    # entre a última leitura no terminal e a confirmação
 FOLGA_MIN = 10         # saídas a até isso uma da outra são o mesmo horário
 DIAS_MIN = 3           # dias parecidos observados para confiar
 FREQ_MIN = 0.5
-GUARDAR_DIAS = 35
+JANELA_DIAS = 35       # o que ainda vale para o horário de dia útil
+GUARDAR_DIAS = 120     # sábados e domingos são poucos: precisam de mais semanas
 SALVAR_A_CADA = 300
 
 _lock = threading.RLock()
@@ -138,7 +139,7 @@ def registrar(veiculo, sigla, cod_it, s, dt):
 
 
 def _parecidos(chave, dia):
-    limite = (dia - timedelta(days=GUARDAR_DIAS)).isoformat()
+    limite = (dia - timedelta(days=JANELA_DIAS)).isoformat()
     hoje = dia.isoformat()
     for nome, d in _dados.get(chave, {}).items():
         if limite <= nome < hoje and tipo_do_dia(dia.fromisoformat(nome)) == tipo_do_dia(dia):
@@ -177,9 +178,10 @@ def habituais(sigla, cod_it, dia):
 def vistas(sigla, cod_it, tipo):
     """Todas as saídas gravadas num tipo de dia, para a tela de aprendizado."""
     with _lock:
-        dias = [(list(d["s"]), set(d["h"])) for nome, d in
-                _dados.get(_chave(sigla, cod_it), {}).items()
-                if tipo_do_dia(date.fromisoformat(nome)) == tipo]
+        todos = _dados.get(_chave(sigla, cod_it), {})
+        limite = (date.fromisoformat(max(todos)) - timedelta(days=JANELA_DIAS)).isoformat() if todos else ""
+        dias = [(list(d["s"]), set(d["h"])) for nome, d in todos.items()
+                if nome >= limite and tipo_do_dia(date.fromisoformat(nome)) == tipo]
     return [{"min": m, "dias": n, "olhados": o, "habitual": _habitual(n, o)}
             for m, n, o in _grupos(dias)]
 

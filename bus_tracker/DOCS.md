@@ -32,10 +32,11 @@ No ponto escolhido:
 - **Em destaque**: o primeiro ônibus que dá para pegar, com até quando você pode sair a pé.
 - **Também vindo**: os outros. As linhas marcadas em **Ônibus** vêm da posição ao vivo; as
   demais, da previsão da cidade.
-- **Costuma passar mais tarde**: só linhas marcadas, nas próximas 4 h. A chance é a conta de
-  dias parecidos em que um ônibus passou perto daquela hora: **chance alta** a partir de
-  80%, **às vezes** entre 20% e 80%; abaixo disso não aparece. Com menos de 3 dias, **ainda
-  aprendendo**. Dias em que o App não estava olhando ficam fora da conta.
+- **Costuma passar mais tarde**: só linhas marcadas, nas próximas 4 h. A chance vem
+  dos dias parecidos em que um ônibus passou perto daquela hora, com a margem de erro já
+  descontada (limite inferior de Wilson, 95%): **chance alta** é de 80% ou mais, **chance
+  boa** é de 50% ou mais, **às vezes** é menos que isso. Até 20% dos dias não aparece. Com
+  poucos dias, **ainda aprendendo**. Dias em que o App não estava olhando ficam fora da conta.
 
 Feriados nacionais, e os locais de Feira de Santana, contam como domingo.
 
@@ -57,6 +58,21 @@ para ver cada etapa. A confiança vem de onde saiu o número:
 
 Linhas não marcadas em **Ônibus** só entram com a previsão da cidade, que cobre os próximos
 minutos. Para sair mais tarde, valem só as linhas marcadas, pelo que o App aprendeu.
+
+## Modelos
+
+A aba **Memória > Modelos** acompanha dois modelos que tentam corrigir a hora de chegada: árvores
+de decisão somadas e uma rede neural pequena. A cada 3 min, para cada ônibus na rua, o App anota
+quanto prevê até 1, 2,5, 5 e 8 km adiante e depois grava a hora real.
+
+1. **Juntando dados**: até ter 3 dias, 40 viagens e 800 comparações.
+2. **Em teste**: os modelos preveem junto, sem mudar o que você vê, e treinam de novo toda
+   madrugada.
+3. **Em uso**: quando um deles cumpre os seis itens da tela, nas viagens dos últimos 14 dias. Se
+   deixar de errar menos, sai sozinho.
+
+A chuva vem da primeira entidade `weather.` do Home Assistant, se houver. O treino usa o numpy; se
+ele não puder ser instalado, a tela avisa e o App segue com a conta atual.
 
 ## Trajetos e caminhada
 

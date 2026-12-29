@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.527.0
+
+- **Chance com margem de segurança**: usa o limite inferior de Wilson (95%). "Chance alta"
+  exige 16 de 16 dias, por exemplo; de 4 dias em diante pode aparecer "Chance boa". 3 de 3
+  dias volta a ser "ainda aprendendo". Sábados e domingos passam a somar até 120 dias.
+- **Previsto e real**: o App anota a previsão de cada ônibus e a hora em que ele passou.
+- **Dois modelos aprendendo**: árvores de decisão (gradient boosting) e uma rede neural, que
+  corrigem a conta atual. Treinam no próprio Home Assistant, de madrugada.
+- **Só entram em uso se forem melhores**: por 5 dias e 100 viagens, erro pelo menos 5% menor,
+  sem ser sorte e sem piorar os erros grandes. Se piorarem, o App volta à conta atual.
+- **Memória, aba Modelos**: erro de cada um, o que falta para aprovar, erro por dia e por
+  distância, o que mais pesa e a curva de treino da rede.
+
 ## 0.525.1
 
 - **Mapa mais limpo**: só os pontos onde dá para pegar um ônibus que está na lista têm

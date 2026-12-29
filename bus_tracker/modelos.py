@@ -1,0 +1,319 @@
+"""Os modelos que aprendem o erro da conta atual, e a regra para começar a usá-los.
+
+Há dois: árvores de decisão somadas (gradient boosting) e uma rede neural pequena. Os dois
+respondem por quanto multiplicar o tempo da conta atual. `treino.py` treina os dois num
+processo à parte, de madrugada, com o que `previsoes` gravou.
+
+Um modelo treinado fica em teste: prevê junto, sem mudar nada na tela. Só entra em uso se
+errar menos que a conta atual em viagens que ainda não tinham acontecido quando ele previu
+(`avaliar`), e sai sozinho se deixar de ser melhor.
+
+Aqui não há numpy: se ele faltar, só o treino para.
+"""
+
+import json
+import logging
+import math
+import os
+import random
+import subprocess
+import sys
+import threading
+from datetime import datetime
+
+log = logging.getLogger("bus_tracker.modelos")
+
+DIR_DADOS = os.environ.get("DIR_DADOS", "/data")
+ARQ = os.path.join(DIR_DADOS, "modelos.json")
+ARQ_ESTADO = os.path.join(DIR_DADOS, "modelos_estado.json")
+
+NOMES = ("arvore", "rede")
+CORRECAO_MAX = 0.6           # em log: de 0,55 a 1,8 vez a conta atual
+
+# para treinar
+DIAS_TREINO = 3
+VIAGENS_TREINO = 40
+AMOSTRAS_TREINO = 800
+TREINAR_A_CADA_S = 20 * 3600
+TREINO_MAX_S = 1200
+HORAS_TREINO = (1, 2, 3, 4)
+
+# para entrar em uso
+JANELA_S = 14 * 24 * 3600
+DIAS_USO = 5
+VIAGENS_USO = 100
+MELHORA_MIN = 0.05
+SORTEIOS = 400
+TROCAR = 0.97                # o outro aprovado precisa errar 3% menos para tomar o lugar
+
+_lock = threading.RLock()
+_modelo = None
+_estado = {"uso": None, "historico": [], "tentou": 0, "erro": ""}
+_treinando = False
+_aval = (0, None)
+
+
+def limpar():
+    global _modelo, _treinando, _aval
+    with _lock:
+        _modelo, _treinando, _aval = None, False, (0, None)
+        _estado.update(uso=None, historico=[], tentou=0, erro="")
+
+
+def carregar():
+    global _modelo
+    for arq, alvo in ((ARQ, "modelo"), (ARQ_ESTADO, "estado")):
+        try:
+            with open(arq, encoding="utf-8") as f:
+                d = json.load(f)
+            with _lock:
+                if alvo == "modelo":
+                    _modelo = d if _serve(d) else None
+                else:
+                    _estado.update({k: d[k] for k in _estado if k in d})
+        except FileNotFoundError:
+            pass
+        except Exception as e:
+            log.warning("%s inválido: %s", os.path.basename(arq), e)
+    if not _modelo:
+        _estado["uso"] = None
+
+
+def _serve(d):
+    """O modelo guardado responde e dá número finito com as entradas de hoje?"""
+    try:
+        r = _calcular(d, d["chaves"][0], [0.0] * d["entradas"])
+        return all(math.isfinite(v) for v in r.values())
+    except Exception:
+        return False
+
+
+def _salvar_estado():
+    try:
+        os.makedirs(DIR_DADOS, exist_ok=True)
+        with open(ARQ_ESTADO + ".novo", "w", encoding="utf-8") as f:
+            json.dump(_estado, f)
+        os.replace(ARQ_ESTADO + ".novo", ARQ_ESTADO)
+    except Exception as e:
+        log.warning("não salvei o estado dos modelos: %s", e)
+
+
+# -------------------------------------------------------------------- prever
+def _calcular(mod, k, x):
+    if len(x) != mod["entradas"]:
+        raise ValueError("entradas mudaram")
+    x = list(x) + [float(k == c) for c in mod["chaves"]]
+    soma = mod["arvore"]["ini"]
+    for no in mod["arvore"]["arvores"]:
+        while len(no) == 4:                             # [entrada, corte, esquerda, direita]
+            no = no[2] if x[no[0]] <= no[1] else no[3]
+        soma += no[0]
+    z = [(v - m) / d for v, m, d in zip(x, mod["media"], mod["desvio"])]
+    redes = []
+    for camadas in mod["redes"]:
+        a = z
+        for n, (pesos, vies) in enumerate(camadas):
+            a = [sum(p * v for p, v in zip(linha, a)) + b for linha, b in zip(pesos, vies)]
+            if n < len(camadas) - 1:
+                a = [math.tanh(v) for v in a]
+        redes.append(a[0])
+    return {n: math.exp(max(-CORRECAO_MAX, min(CORRECAO_MAX, v)))
+            for n, v in (("arvore", soma), ("rede", sum(redes) / len(redes)))}
+
+
+def prever(k, x):
+    """{'arvore': fator, 'rede': fator} sobre a conta atual, ou None sem modelo treinado."""
+    mod = _modelo
+    if not mod:
+        return None
+    try:
+        return _calcular(mod, k, x)
+    except Exception as e:
+        log.debug("modelo não respondeu: %s", e)
+        return None
+
+
+def em_uso():
+    return _estado["uso"] if _modelo else None
+
+
+# ------------------------------------------------------------------- validar
+def _p90(v):
+    return sorted(v)[min(len(v) - 1, int(0.9 * len(v)))]
+
+
+def _comparar(notas, coluna, tz):
+    """Erro do modelo e da conta atual nas mesmas previsões, em minutos."""
+    if not notas:
+        return {"n": 0, "viagens": 0, "dias": 0}
+    base = [abs(x[4] - x[3]) / 60 for x in notas]
+    mod = [abs(x[coluna] - x[3]) / 60 for x in notas]
+    viagens, dias = {}, {}
+    for x, b, m in zip(notas, base, mod):
+        for grupo, chave in ((viagens, x[1]), (dias, datetime.fromtimestamp(x[0], tz).date())):
+            g = grupo.setdefault(chave, [0.0, 0])
+            g[0] += b - m
+            g[1] += 1
+    # previsões da mesma viagem erram juntas: sorteia viagens inteiras
+    sorteio, grupos = random.Random(7), list(viagens.values())
+    medias = []
+    for _ in range(SORTEIOS if len(grupos) > 1 else 0):
+        am = sorteio.choices(grupos, k=len(grupos))
+        medias.append(sum(g[0] for g in am) / sum(g[1] for g in am))
+    medias.sort()
+    mb, mm = sum(base) / len(base), sum(mod) / len(mod)
+    return {"n": len(notas), "viagens": len(viagens), "dias": len(dias),
+            "erro_base": round(mb, 2), "erro": round(mm, 2),
+            "melhora": round((mb - mm) / mb, 3) if mb else 0.0,
+            "ganho_min": [round(medias[int(len(medias) * q)], 2) for q in (0.025, 0.975)] if medias else None,
+            "p90_base": round(_p90(base), 1), "p90": round(_p90(mod), 1),
+            "dias_melhor": sum(g[0] > 0 for g in dias.values())}
+
+
+def _criterios(c):
+    g = c.get("ganho_min")
+    return [
+        {"nome": "dias", "ok": c["dias"] >= DIAS_USO, "tem": c["dias"], "alvo": DIAS_USO},
+        {"nome": "viagens", "ok": c["viagens"] >= VIAGENS_USO, "tem": c["viagens"], "alvo": VIAGENS_USO},
+        {"nome": "melhora", "ok": c.get("melhora", 0) >= MELHORA_MIN, "tem": c.get("melhora"), "alvo": MELHORA_MIN},
+        {"nome": "certeza", "ok": bool(g) and g[0] > 0, "tem": g, "alvo": 0},
+        {"nome": "piores", "ok": bool(g) and c["p90"] <= c["p90_base"], "tem": c.get("p90"), "alvo": c.get("p90_base")},
+        {"nome": "maioria", "ok": bool(g) and 2 * c["dias_melhor"] > c["dias"], "tem": c.get("dias_melhor"), "alvo": c["dias"]},
+    ]
+
+
+def avaliar(notas, agora, tz):
+    """Compara nos últimos 14 dias e decide qual está em uso. Devolve o placar."""
+    juntas = [x for x in notas if x[0] >= agora - JANELA_S and x[5] is not None and x[6] is not None]
+    placar = {}
+    for n, coluna in (("arvore", 5), ("rede", 6)):
+        c = _comparar(juntas, coluna, tz)
+        c["criterios"] = _criterios(c)
+        c["aprovado"] = all(x["ok"] for x in c["criterios"])
+        placar[n] = c
+    with _lock:
+        uso = _estado["uso"]
+        novo, motivo = uso, ""
+        aprovados = sorted((n for n in NOMES if placar[n]["aprovado"]), key=lambda n: placar[n]["erro"])
+        if uso and placar[uso]["n"] and placar[uso]["melhora"] <= 0:
+            novo, motivo = None, "deixou de errar menos que a conta atual"
+        if aprovados and (not novo or (aprovados[0] != novo and placar[aprovados[0]]["erro"]
+                                       < TROCAR * placar[novo]["erro"])):
+            novo = aprovados[0]
+            motivo = (f"errou {placar[novo]['melhora'] * 100:.0f}% menos em "
+                      f"{placar[novo]['viagens']} viagens")
+        if novo != uso and _modelo:
+            _estado["uso"] = novo
+            _estado["historico"] = (_estado["historico"] + [
+                {"ts": round(agora), "de": uso, "para": novo, "motivo": motivo}])[-20:]
+            _salvar_estado()
+            log.info("previsão: %s -> %s (%s)", uso or "conta atual", novo or "conta atual", motivo)
+    return placar
+
+
+def placar(notas_fn, agora, tz, ttl=600):
+    """`avaliar` com cache: a conta sorteia viagens centenas de vezes."""
+    global _aval
+    ts, feito = _aval
+    if feito is None or agora - ts > ttl:
+        feito = avaliar(notas_fn(), agora, tz)
+        _aval = (agora, feito)
+    return feito
+
+
+# ------------------------------------------------------------------- treinar
+def falta_treinar(resumo):
+    """O que falta juntar para o primeiro treino: [(nome, tem, alvo)]."""
+    return [{"nome": n, "tem": resumo[c], "alvo": alvo} for n, c, alvo in (
+        ("dias", "dias", DIAS_TREINO), ("viagens", "viagens", VIAGENS_TREINO),
+        ("comparações", "comparacoes", AMOSTRAS_TREINO))]
+
+
+def talvez_treinar(resumo, agora, hora):
+    """Dispara o treino num processo à parte, uma vez por dia, quando há dados."""
+    global _treinando
+    with _lock:
+        if _treinando or agora - _estado["tentou"] < TREINAR_A_CADA_S \
+                or any(x["tem"] < x["alvo"] for x in falta_treinar(resumo)) \
+                or (_modelo and hora not in HORAS_TREINO):
+            return False
+        _treinando = True
+        _estado["tentou"] = agora
+        _salvar_estado()
+    threading.Thread(target=_treinar, daemon=True, name="treino").start()
+    return True
+
+
+def _treinar():
+    global _modelo, _treinando, _aval
+    erro = ""
+    try:
+        r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "treino.py")],
+                           capture_output=True, text=True, timeout=TREINO_MAX_S,
+                           env={**os.environ, "DIR_DADOS": DIR_DADOS, "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"})
+        if r.returncode:
+            erro = (r.stderr.strip().splitlines() or ["treino parou"])[-1][:200]
+        else:
+            with open(ARQ + ".treinado", encoding="utf-8") as f:
+                novo = json.load(f)
+            if _serve(novo):
+                os.replace(ARQ + ".treinado", ARQ)
+                with _lock:
+                    _modelo, _aval = novo, (0, None)
+                log.info("modelos treinados com %s comparações", novo["relatorio"]["amostras"])
+            else:
+                erro = "o modelo treinado não passou na conferência"
+    except Exception as e:
+        erro = f"{type(e).__name__}: {e}"[:200]
+    with _lock:
+        _treinando = False
+        _estado["erro"] = erro
+        _salvar_estado()
+    if erro:
+        log.warning("treino falhou: %s", erro)
+
+
+# -------------------------------------------------------------------- painel
+def _por_dia(notas, tz):
+    dias = {}
+    for x in notas:
+        d = dias.setdefault(datetime.fromtimestamp(x[0], tz).date().isoformat(), [0, 0.0, 0, 0.0, 0.0])
+        d[0] += 1
+        d[1] += abs(x[4] - x[3]) / 60
+        if x[5] is not None and x[6] is not None:
+            d[2] += 1
+            d[3] += abs(x[5] - x[3]) / 60
+            d[4] += abs(x[6] - x[3]) / 60
+    return [{"dia": d, "n": n, "base": round(b / n, 2),
+             "arvore": round(a / m, 2) if m else None, "rede": round(r / m, 2) if m else None}
+            for d, (n, b, m, a, r) in sorted(dias.items())]
+
+
+def _por_distancia(notas):
+    grupos = {}
+    for x in notas:
+        grupos.setdefault(x[7], []).append(x)
+    saida = []
+    for m, xs in sorted(grupos.items()):
+        ys = [x for x in xs if x[5] is not None and x[6] is not None]
+        media = lambda c, v: round(sum(abs(x[c] - x[3]) for x in v) / len(v) / 60, 2) if v else None  # noqa: E731
+        # com modelo, os três nas mesmas previsões; sem, só a conta atual
+        saida.append({"m": m, "n": len(ys or xs), "base": media(4, ys or xs),
+                      "arvore": media(5, ys), "rede": media(6, ys)})
+    return saida
+
+
+def tela(notas_fn, resumo, agora, tz):
+    notas = notas_fn()
+    p = placar(notas_fn, agora, tz)
+    ult = [x for x in notas if x[0] >= agora - JANELA_S]
+    with _lock:
+        mod = _modelo
+        fase = "uso" if em_uso() else "teste" if mod else "juntando"
+        return {"ok": True, "fase": fase, "uso": em_uso(), "dados": resumo,
+                "falta": falta_treinar(resumo), "treinando": _treinando, "erro": _estado["erro"],
+                "historico": _estado["historico"][::-1], "placar": p, "janela_dias": JANELA_S // 86400,
+                "erro_base": round(sum(abs(x[4] - x[3]) for x in ult) / len(ult) / 60, 2) if ult else None,
+                "por_dia": _por_dia(notas, tz), "por_distancia": _por_distancia(ult),
+                "treino": mod["relatorio"] if mod else None}
+

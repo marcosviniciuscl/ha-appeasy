@@ -18,6 +18,9 @@ guia a pessoa até descer. O comportamento para o usuário está em `DOCS.md`.
 | `pontos.py` | Pontos perto da pessoa e o que vem em cada um; não avisa nada |
 | `planejador.py` | Rota até um lugar, com a confiança de cada parte; não avisa nem cria viagem |
 | `lugares.py` | Destinos: zonas do HA, pontos e endereço (Nominatim, só a pedido) |
+| `previsoes.py` | Anota previsto x real por ônibus (`/data/previsoes.jsonl`) e aplica o modelo em uso |
+| `modelos.py` | Usa, valida e troca os modelos (`/data/modelos.json`, `modelos_estado.json`); sem numpy |
+| `treino.py` | Treina árvores e rede num processo à parte; único que usa numpy |
 | `chance.py` | Chance e hora provável num ponto, de `voltas` e `saidas`; só lê |
 | `feriados.py` | Feriado conta como domingo em `saidas.tipo_do_dia` |
 | `siumobile.py` | Cliente da API da cidade |
@@ -82,6 +85,11 @@ segundo detecta embarque, passagem no ponto e chegada.
     `buscar=1` em `/api/lugares` sai do App.
 20. O mapa não mostra todos os pontos: o dono achou poluído. Etiqueta só onde pegar o que está
     na lista (`por_linha`); o resto só aparece bem de perto.
+21. Modelo só muda previsão depois de aprovado em `modelos.avaliar`, com previsões anotadas
+    antes do resultado. O ensaio do treino não aprova nada. A conta atual (`_minutos`,
+    `tempos`) continua pura: é a régua. O modelo entra só em `_eta_da_posicao`.
+22. Entrada nova do modelo muda `previsoes._entrada` e `treino.ENTRADAS` juntas; as gravações
+    antigas com outro tamanho são ignoradas no treino.
 
 ## Testar
 

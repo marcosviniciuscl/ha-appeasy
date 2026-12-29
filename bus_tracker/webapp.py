@@ -25,8 +25,10 @@ import aprendizado
 import diario
 import geo
 import lugares
+import modelos
 import planejador
 import pontos
+import previsoes
 import saidas
 import siumobile as api
 
@@ -307,6 +309,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"log": list(motor.log), "diag": list(motor.log_diag)})
         if caminho == "/api/diario":
             return self._json({"viagens": diario.listar()})
+        if caminho == "/api/modelos":
+            return self._json(modelos.tela(previsoes.notas, previsoes.resumo(), time.time(),
+                                           self.motor.fuso()))
         if caminho == "/api/aprendizado":
             return self._aprendizado(parse_qs(urlparse(self.path).query))
         return self._erro("rota desconhecida", 404)

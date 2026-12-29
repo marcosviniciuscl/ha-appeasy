@@ -5,6 +5,7 @@ itinerários da linha com o mesmo destino. Conta em quantos dias parecidos houve
 perto daquela hora, entre os dias em que o app estava olhando. Só lê.
 """
 
+import math
 import statistics
 from datetime import date, datetime, timedelta
 
@@ -13,17 +14,34 @@ import voltas
 
 FOLGA_MIN = 10          # passagens a até isso uma da outra são o mesmo horário
 DIAS_MIN = 3
-ALTA = 0.8
+ALTA = 0.8              # a chance é, com 95% de confiança, pelo menos isso
+BOA = 0.5
+Z = 1.96
 RARA = 0.2
 TERMINAL_M = 300        # daqui para trás vale a saída do terminal, não a passagem
 BURACO = 15             # trechos sem leitura entre dois vistos: passou por eles
 
 
+def wilson(vezes, dias, z=Z):
+    """Limite inferior do intervalo de Wilson: 3 de 3 dias dá 0,44; 16 de 16 dá 0,81."""
+    if not dias:
+        return 0.0
+    p, z2 = vezes / dias, z * z
+    return max(0.0, (p + z2 / (2 * dias) - z * math.sqrt((p * (1 - p) + z2 / (4 * dias)) / dias))
+               / (1 + z2 / dias))
+
+
 def situacao(vezes, dias):
-    """'alta', 'as_vezes', 'rara' ou 'aprendendo' (poucos dias)."""
+    """'alta', 'boa', 'as_vezes', 'rara' ou 'aprendendo' (faltam dias para afirmar)."""
     if dias < DIAS_MIN:
         return "aprendendo"
-    return "alta" if vezes >= ALTA * dias else "rara" if vezes <= RARA * dias else "as_vezes"
+    if vezes <= RARA * dias:
+        return "rara"
+    minimo = wilson(vezes, dias)
+    if minimo >= BOA:
+        return "alta" if minimo >= ALTA else "boa"
+    # veio quase sempre, mas em poucos dias: ainda não dá para dizer que falha
+    return "aprendendo" if vezes >= ALTA * dias else "as_vezes"
 
 
 def _na_viagem(t, i):
@@ -56,7 +74,7 @@ def passagens(sigla, itinerarios, tz):
             for d, minutos in saidas.do_itinerario(sigla, cod_it).items():
                 dias.setdefault(d, ([], []))[0].extend(minutos)
             continue
-        for v in voltas.listar(voltas.chave(sigla, cod_it)):
+        for v in voltas.listar(voltas.chave(sigla, cod_it), voltas.GUARDAR_S):
             r = _na_viagem(v["t"], int(s // voltas.PASSO_M))
             if r:
                 dt = datetime.fromtimestamp(v["i"] + 60 * r[0], tz)
@@ -68,7 +86,7 @@ def passagens(sigla, itinerarios, tz):
 def horarios(sigla, itinerarios, dia, tz):
     """[{min, de, ate, vezes, dias, situacao}] de um dia como `dia`, em ordem de hora."""
     tipo, hoje = saidas.tipo_do_dia(dia), dia.isoformat()
-    limite = (dia - timedelta(days=saidas.GUARDAR_DIAS)).isoformat()
+    limite = (dia - timedelta(days=saidas.JANELA_DIAS if tipo == 0 else saidas.GUARDAR_DIAS)).isoformat()
     vistas = passagens(sigla, itinerarios, tz)
     ini = None              # antes da primeira viagem gravada, não ver ônibus não prova nada
     if any(s > TERMINAL_M for _, s in itinerarios) and voltas.desde():
@@ -95,5 +113,6 @@ def horarios(sigla, itinerarios, dia, tz):
             usados.append(m)
             saida.append({"min": round(statistics.median(perto)), "de": min(perto),
                           "ate": max(perto), "vezes": len(perto), "dias": olhados, "tipo": tipo,
+                          "minimo": round(wilson(len(perto), olhados), 2),
                           "situacao": situacao(len(perto), olhados)})
     return sorted(saida, key=lambda x: x["min"])

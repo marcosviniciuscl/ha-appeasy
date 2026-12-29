@@ -125,7 +125,7 @@ def test_chance_conta_os_dias_em_que_passou(m):
         if i == 0:
             viagem_as(d, 19, 0)             # uma vez só
     (a,), (b,), (c,) = horarios(9), horarios(15), horarios(19)
-    assert (a["vezes"], a["dias"], a["situacao"]) == (5, 5, "alta")
+    assert (a["vezes"], a["dias"], a["situacao"]) == (5, 5, "boa")
     assert (a["de"], a["ate"]) == (9 * 60 + 12, 9 * 60 + 16)        # 4 km adiante do terminal
     assert (b["vezes"], b["dias"], b["situacao"]) == (2, 5, "as_vezes")
     assert c["situacao"] == "rara"
@@ -171,7 +171,7 @@ def test_antes_da_primeira_viagem_gravada_nao_conta(m):
     for d in dias[:3]:
         viagem_as(d, 9, 0)
     (a,) = horarios()
-    assert (a["vezes"], a["dias"], a["situacao"]) == (3, 3, "alta")
+    assert (a["vezes"], a["dias"], a["situacao"]) == (3, 3, "aprendendo")
 
 
 def test_costuma_passar_nao_repete_quem_ja_vem(m):
@@ -212,4 +212,12 @@ def test_por_linha_sem_nada_vindo_usa_o_aprendido(m):
     m.motor.ciclo()
     r = pontos.proximos(m.motor)
     (g,) = r["por_linha"]
-    assert g["vindo"] == [] and g["depois"]["situacao"] == "alta"
+    assert g["vindo"] == [] and g["depois"]["situacao"] == "boa"
+
+
+@pytest.mark.parametrize("vezes,dias,minimo,situacao", [
+    (3, 3, .44, "aprendendo"), (4, 4, .51, "boa"), (10, 10, .72, "boa"), (16, 16, .81, "alta"),
+    (24, 25, .80, "alta"), (5, 10, .24, "as_vezes"), (1, 6, .03, "rara"), (2, 2, .34, "aprendendo")])
+def test_wilson_so_promete_com_dias_suficientes(vezes, dias, minimo, situacao):
+    assert chance.wilson(vezes, dias) == pytest.approx(minimo, abs=.006)
+    assert chance.situacao(vezes, dias) == situacao

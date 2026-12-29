@@ -27,7 +27,9 @@ import store
 from engine import Motor
 import diario
 import ha
+import modelos
 import percurso
+import previsoes
 import saidas
 import rotas
 import siumobile as api
@@ -58,6 +60,7 @@ def laco_poll(motor, intervalo_fn):
             motor.publicar_ha()
             motor.avaliar_trajetos()
             motor.guardar_viagens()
+            motor.treinar_modelos()
         except Exception as e:
             log.exception(f"erro no ciclo: {e}")
             motor.registrar(f"erro no ciclo: {e}", "error")
@@ -82,6 +85,8 @@ def main():
     tempos.carregar()
     saidas.carregar()
     voltas.carregar()
+    modelos.carregar()
+    previsoes.carregar()
     diario.carregar()
     opcoes = opcoes_app()
 

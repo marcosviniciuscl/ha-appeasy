@@ -11,7 +11,9 @@ from zoneinfo import ZoneInfo
 import diario
 import geo
 import ha
+import modelos
 import percurso
+import previsoes
 import rotas as rotas_ruas
 import saidas
 import siumobile as api
@@ -150,6 +152,7 @@ class Motor:
         self._zonas = []          # zonas do HA, para o formulário de trajeto
         self._servicos_notify = set()       # serviços notify.* que existem no HA
         self._perc_ult = {}       # veículo -> (ts, lat, lon) do último ponto gravado
+        self._chuva = (0, False)  # (ts, chove?) da entidade de clima do HA
 
     # ------------------------------------------------------------------ log
     def registrar(self, msg, nivel="info", diag=False):
@@ -267,6 +270,7 @@ class Motor:
         if vistos and aprender:       # tudo vazio pode ser falha da cidade
             for sigla, cod_it in lidos:
                 saidas.olhou(sigla, cod_it, local)
+        chuva = aprender and self._chovendo(agora)
         with self.lock:
             for vid, (sigla, cod_it, rota, lat, lon, bruto) in vistos.items():
                 antigo = self.onibus.get(vid)
@@ -333,6 +337,7 @@ class Motor:
                     if novo["offset"] <= percurso.DESVIO_MAX_M:
                         tempos.registrar(vid, sigla, cod_it, novo["s"], agora, self._hora(agora))
                         saidas.registrar(vid, sigla, cod_it, novo["s"], local)
+                        self._medir_previsao(vid, novo, rota, agora, local, chuva)
                 novo["rumo_mapa"] = _rumo_mapa(novo, rota)
                 if novo["primeira_vez"]:
                     novos += 1
@@ -722,6 +727,40 @@ class Motor:
     def fuso(self):
         return _tz(self.cfg["ajustes"]["fuso"])
 
+    def _medir_previsao(self, vid, bus, rota, agora, local, chuva):
+        """Anota o que a conta atual (e os modelos em teste) preveem, para comparar depois."""
+        def base(s0, s1):
+            seg = tempos.segundos(bus["linha"], bus["cod_it"], s0, s1, local.hour)
+            return (60 * self._minutos(bus, s0, s1), False) if seg is None else (seg, True)
+        try:
+            previsoes.registrar(vid, voltas.chave(bus["linha"], bus["cod_it"]), bus["s"],
+                                rota.comprimento, agora, local, base, bus["vel_kmh"], chuva)
+        except Exception as e:
+            log.debug(f"previsão x real ({vid}): {e}")
+
+    def _chovendo(self, agora):
+        """Chove agora, segundo a primeira entidade de clima do HA? Lê a cada 10 min."""
+        ts, chuva = self._chuva
+        if agora - ts > 600:
+            try:
+                clima = next((e["state"] for e in ha.estados()
+                              if e.get("entity_id", "").startswith("weather.")), "")
+                chuva = clima in ("rainy", "pouring", "lightning-rainy")
+            except Exception as e:
+                log.debug(f"clima: {e}")
+            self._chuva = (agora, chuva)
+        return chuva
+
+    def treinar_modelos(self):
+        """Uma vez por dia treina; de tempos em tempos confere se um modelo já é melhor."""
+        agora = time.time()
+        modelos.talvez_treinar(previsoes.resumo(), agora, self._hora(agora))
+        antes = modelos.em_uso()
+        modelos.placar(previsoes.notas, agora, self.fuso(), ttl=3600)
+        if modelos.em_uso() != antes:
+            nomes = {None: "a conta atual", "arvore": "as árvores", "rede": "a rede neural"}
+            self.registrar(f"previsão de chegada agora usa {nomes[modelos.em_uso()]}")
+
     def _hora(self, ts):
         """Hora do dia (0-23) no fuso configurado."""
         return datetime.fromtimestamp(ts, _tz(self.cfg["ajustes"]["fuso"])).hour
@@ -790,9 +829,11 @@ class Motor:
                             + self._minutos(bus, s, s_alvo, VEL_MEDIA_KMH), "saida")
                 if p and aprendido is None:
                     return float(p[1]), "cidade"
+        # o modelo só muda isto depois de aprovado em `modelos.avaliar`
         if aprendido is not None:
-            return aprendido / 60, "aprendido"
-        return self._minutos(bus, s, s_alvo), "velocidade"
+            return previsoes.corrigir(bus.get("id"), s, s_alvo, aprendido, True) / 60, "aprendido"
+        return previsoes.corrigir(bus.get("id"), s, s_alvo, 60 * self._minutos(bus, s, s_alvo),
+                                  False) / 60, "velocidade"
 
     def _proximo_hhmm(self, h, m):
         """ts do HH:MM mais perto de agora (a virada do dia não atrapalha)."""

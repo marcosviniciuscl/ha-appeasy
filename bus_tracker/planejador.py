@@ -185,7 +185,7 @@ class _Plano:
                     tipo = ("dia útil", "sábado", "domingo ou feriado") if h["dias"] == 1 else \
                         ("dias úteis", "sábados", "domingos e feriados")
                     saida.append({"ts": ts, "de": de, "ate": ate, "fonte": "aprendido", "id": None,
-                                  "conf": {"alta": "alta", "as_vezes": "media"}.get(h["situacao"], "baixa"),
+                                  "conf": {"alta": "alta", "boa": "media"}.get(h["situacao"], "baixa"),
                                   "porque": f"Passou em {h['vezes']} de {h['dias']} {tipo[h['tipo']]}"
                                             + (", ainda aprendendo" if h["situacao"] == "aprendendo" else "")})
         saida.sort(key=lambda x: x["ts"])

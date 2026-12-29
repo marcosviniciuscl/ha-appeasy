@@ -12,6 +12,9 @@ RUN apk add --no-cache \
     py3-requests \
     tzdata
 
+# só para treinar os modelos; sem ele o App funciona, com a conta de sempre
+RUN apk add --no-cache py3-numpy || echo "numpy indisponivel: os modelos nao serao treinados"
+
 WORKDIR /app
 COPY . .
 

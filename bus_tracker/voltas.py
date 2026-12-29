@@ -38,7 +38,8 @@ CAUDA_M = 600           # faltando menos que isso, chegou ao fim
 CONFIRMA_M = 500        # quanto precisa andar na viagem nova para confirmar a volta
 SUMIU_S = 1800
 MIN_M = 1000            # viagem vista por menos que isso não é gravada
-GUARDAR_S = 45 * 24 * 3600
+GUARDAR_S = 120 * 24 * 3600
+JANELA_S = 45 * 24 * 3600
 MAX_DESVIO = 80         # posições fora da rota guardadas por viagem
 
 _lock = threading.RLock()
@@ -105,8 +106,8 @@ def fechar_todas():
         _pendentes.clear()
 
 
-def listar(k):
-    limite = time.time() - GUARDAR_S
+def listar(k, janela_s=JANELA_S):
+    limite = time.time() - janela_s
     with _lock:
         return [v for v in _viagens if v["k"] == k and v["i"] > limite]
 

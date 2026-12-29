@@ -55,7 +55,7 @@ def test_sem_onibus_usa_o_que_aprendeu_e_diz_a_faixa(pe):
     pe.motor.ciclo()
     o = rota(pe)[0]
     espera, bus = o["etapas"][1], o["etapas"][2]
-    assert bus["fonte"] == "aprendido" and espera["conf"] == "alta"
+    assert bus["fonte"] == "aprendido" and espera["conf"] == "media"      # 4 de 4 dias
     assert espera["porque"] == "Passou em 4 de 4 dias úteis"
     # chega antes do mais cedo que já passou, e a espera vai até o mais tarde
     assert espera["min"] == pytest.approx(2) and espera["max"] == pytest.approx(8)

@@ -1,0 +1,212 @@
+"""Treina as árvores e a rede neural. Roda sozinho, num processo à parte (`modelos._treinar`).
+
+Lê `previsoes.jsonl`, aprende log(tempo real / conta atual) e escreve `modelos.json.treinado`.
+Os últimos dias ficam de fora do treino para medir o erro (o "ensaio"); depois os modelos são
+refeitos com tudo. Quem decide se um modelo entra em uso não é o ensaio, é `modelos.avaliar`.
+"""
+
+import json
+import os
+import time
+
+import numpy as np
+
+import modelos
+import previsoes
+
+ENTRADAS = ["hora", "hora", "dia", "dia", "distância", "conta atual", "lugar na linha", "lugar na linha",
+            "velocidade", "ritmo do ônibus", "ônibus da frente", "chuva", "trecho já medido"]
+HUBER = 0.3                 # erro maior que isso (em log) pesa menos: viagem fora do comum
+ARVORES, PROFUNDIDADE, TAXA, FOLHA_MIN, CAIXAS = 200, 3, 0.07, 30, 32
+OCULTAS, EPOCAS, PACIENCIA, LOTE, PASSO, DECAI, REDES = (24, 12), 80, 10, 256, 3e-3, 1e-3, 3
+
+
+def ler(arq):
+    linhas = []
+    with open(arq, encoding="utf-8") as f:
+        for linha in f:
+            try:
+                a = json.loads(linha)
+                if len(a["x"]) == len(ENTRADAS) and a["r"] > 0 and a["b"] > 0:
+                    linhas.append(a)
+            except (ValueError, KeyError, TypeError):
+                continue
+    return linhas[-previsoes.MAX_ARQ:]
+
+
+# ------------------------------------------------------------------- árvores
+def _arvore(B, g, idx, cortes, prof):
+    """Um nó: [entrada, corte, esquerda, direita] ou [valor]. `B` são as entradas em caixas."""
+    folha = [float(TAXA * g[idx].sum() / (len(idx) + 5.0))]
+    if prof == 0 or len(idx) < 2 * FOLHA_MIN:
+        return folha
+    total, n, melhor = g[idx].sum(), len(idx), (1e-9, None, None)
+    for j, c in enumerate(cortes):
+        if not len(c):
+            continue
+        b = B[idx, j]
+        soma = np.cumsum(np.bincount(b, g[idx], len(c) + 1))[:-1]
+        cont = np.cumsum(np.bincount(b, minlength=len(c) + 1))[:-1]
+        ganho = soma ** 2 / (cont + 5.0) + (total - soma) ** 2 / (n - cont + 5.0) - total ** 2 / (n + 5.0)
+        ganho[(cont < FOLHA_MIN) | (n - cont < FOLHA_MIN)] = -1
+        k = int(np.argmax(ganho))
+        if ganho[k] > melhor[0]:
+            melhor = (ganho[k], j, k)
+    _, j, k = melhor
+    if j is None:
+        return folha
+    esq = B[idx, j] <= k
+    return [j, float(cortes[j][k]), _arvore(B, g, idx[esq], cortes, prof - 1),
+            _arvore(B, g, idx[~esq], cortes, prof - 1)]
+
+
+def _responde(no, X):
+    if len(no) == 1:
+        return np.full(len(X), no[0])
+    esq, r = X[:, no[0]] <= no[1], np.empty(len(X))
+    r[esq], r[~esq] = _responde(no[2], X[esq]), _responde(no[3], X[~esq])
+    return r
+
+
+def treinar_arvores(X, y, Xv=None, yv=None, quantas=ARVORES):
+    cortes = [np.unique(np.quantile(X[:, j], np.linspace(0, 1, CAIXAS + 1)[1:-1])) for j in range(X.shape[1])]
+    cortes = [c[c < X[:, j].max()] for j, c in enumerate(cortes)]
+    B = np.stack([np.searchsorted(c, X[:, j], side="left") for j, c in enumerate(cortes)], 1)
+    ini = float(np.median(y))
+    p, todos, arvores, curva = np.full(len(y), ini), np.arange(len(y)), [], []
+    pv = np.full(len(yv), ini) if yv is not None else None
+    for _ in range(quantas):
+        no = _arvore(B, np.clip(y - p, -HUBER, HUBER), todos, cortes, PROFUNDIDADE)
+        arvores.append(no)
+        p += _responde(no, X)
+        if yv is not None:
+            pv += _responde(no, Xv)
+            curva.append(float(np.abs(yv - pv).mean()))
+    if curva:
+        arvores = arvores[:int(np.argmin(curva)) + 1]
+    return {"ini": ini, "arvores": arvores}
+
+
+def usar_arvores(m, X):
+    return m["ini"] + sum((_responde(a, X) for a in m["arvores"]), np.zeros(len(X)))
+
+
+# --------------------------------------------------------------------- rede
+def _frente(ws, Z):
+    ativ = [Z]
+    for n, (W, b) in enumerate(ws):
+        a = ativ[-1] @ W.T + b
+        ativ.append(np.tanh(a) if n < len(ws) - 1 else a)
+    return ativ
+
+
+def treinar_rede(Z, y, semente, Zv=None, yv=None, epocas=EPOCAS):
+    """(pesos, curva [(treino, teste)], melhor época). Adam, com parada antecipada se há teste."""
+    rng = np.random.default_rng(semente)
+    tam = [Z.shape[1], *OCULTAS, 1]
+    ws = [[rng.normal(0, np.sqrt(1 / a), (b, a)), np.zeros(b)] for a, b in zip(tam, tam[1:])]
+    ws[-1][0] *= 0.1                    # começa quase igual à conta atual
+    m1 = [[np.zeros_like(p) for p in c] for c in ws]
+    m2 = [[np.zeros_like(p) for p in c] for c in ws]
+    curva, melhor, passo = [], (np.inf, ws, 0), 0
+    for ep in range(1, epocas + 1):
+        ordem = rng.permutation(len(y))
+        for i in range(0, len(y), LOTE):
+            ix = ordem[i:i + LOTE]
+            ativ = _frente(ws, Z[ix])
+            delta = (np.clip(ativ[-1][:, 0] - y[ix], -HUBER, HUBER) / len(ix))[:, None]
+            passo += 1
+            for n in range(len(ws) - 1, -1, -1):
+                grads = (delta.T @ ativ[n] + DECAI * ws[n][0] / 10, delta.sum(0))
+                if n:
+                    delta = (delta @ ws[n][0]) * (1 - ativ[n] ** 2)
+                for q, g in enumerate(grads):
+                    m1[n][q] = 0.9 * m1[n][q] + 0.1 * g
+                    m2[n][q] = 0.999 * m2[n][q] + 0.001 * g * g
+                    ws[n][q] = ws[n][q] - PASSO * (m1[n][q] / (1 - 0.9 ** passo)) / (
+                        np.sqrt(m2[n][q] / (1 - 0.999 ** passo)) + 1e-8)
+        if yv is None:
+            continue
+        et = float(np.abs(_frente(ws, Z)[-1][:, 0] - y).mean())
+        ev = float(np.abs(_frente(ws, Zv)[-1][:, 0] - yv).mean())
+        curva.append([round(et, 4), round(ev, 4)])
+        if ev < melhor[0]:
+            melhor = (ev, [[W.copy(), b.copy()] for W, b in ws], ep)
+        elif ep - melhor[2] >= PACIENCIA:
+            break
+    return (melhor[1], curva, melhor[2]) if yv is not None else (ws, [], epocas)
+
+
+def usar_redes(redes, Z):
+    return np.mean([_frente(ws, Z)[-1][:, 0] for ws in redes], 0)
+
+
+# --------------------------------------------------------------------- tudo
+def treinar(linhas):
+    t0 = time.time()
+    chaves = sorted({a["k"] for a in linhas})
+    X = np.array([a["x"] + [float(a["k"] == c) for c in chaves] for a in linhas], float)
+    real, base = np.array([a["r"] for a in linhas]), np.array([a["b"] for a in linhas])
+    y = np.clip(np.log(real / base), -1.5, 1.5)
+    dia = np.array([a["d"] for a in linhas])
+    dias = sorted(set(dia))
+    n = max(1, round(0.2 * len(dias)))
+    ensaio, parada = np.isin(dia, dias[-n:]), np.isin(dia, dias[-2 * n:-n])
+    treino = ~ensaio & ~parada
+
+    media, desvio = X[treino].mean(0), X[treino].std(0)
+    desvio[desvio < 1e-6] = 1.0
+    Z = (X - media) / desvio
+    arv = treinar_arvores(X[treino], y[treino], X[parada], y[parada])
+    feitas = [treinar_rede(Z[treino], y[treino], s, Z[parada], y[parada]) for s in range(REDES)]
+    redes = [f[0] for f in feitas]
+
+    def erro(p, q=ensaio):
+        fator = np.exp(np.clip(p, -modelos.CORRECAO_MAX, modelos.CORRECAO_MAX))
+        return float(np.abs(base[q] * fator - real[q]).mean() / 60)
+
+    e_arv, e_rede = erro(usar_arvores(arv, X[ensaio])), erro(usar_redes(redes, Z[ensaio]))
+    # quanto o erro sobe ao embaralhar cada informação
+    grupos = {}
+    for j in range(X.shape[1]):
+        grupos.setdefault(ENTRADAS[j] if j < len(ENTRADAS) else "linha e sentido", []).append(j)
+    rng, pesa = np.random.default_rng(0), []
+    for nome, js in grupos.items():
+        Xe = X[ensaio].copy()
+        Xe[:, js] = Xe[rng.permutation(len(Xe))][:, js]
+        pesa.append({"nome": nome, "arvore": round(erro(usar_arvores(arv, Xe)) - e_arv, 3),
+                     "rede": round(erro(usar_redes(redes, (Xe - media) / desvio)) - e_rede, 3)})
+
+    # versão final: tudo o que há, com o tamanho que funcionou no ensaio
+    media, desvio = X.mean(0), X.std(0)
+    desvio[desvio < 1e-6] = 1.0
+    Z = (X - media) / desvio
+    arv_f = treinar_arvores(X, y, quantas=len(arv["arvores"]))
+    redes_f = [treinar_rede(Z, y, s, epocas=max(1, f[2]))[0] for s, f in enumerate(feitas)]
+    return {
+        "chaves": chaves, "entradas": len(ENTRADAS), "media": media.tolist(), "desvio": desvio.tolist(),
+        "arvore": arv_f,
+        "redes": [[[W.round(6).tolist(), b.round(6).tolist()] for W, b in ws] for ws in redes_f],
+        "relatorio": {
+            "ts": round(time.time()), "durou_s": round(time.time() - t0, 1), "amostras": len(linhas),
+            "viagens": len({a["v"] for a in linhas}), "dias": len(dias),
+            "ensaio": {"dias": n, "n": int(ensaio.sum()), "base": round(erro(np.zeros(ensaio.sum())), 2),
+                       "arvore": round(e_arv, 2), "rede": round(e_rede, 2)},
+            "arvores": len(arv_f["arvores"]), "camadas": [X.shape[1], *OCULTAS, 1], "redes": REDES,
+            "curva": feitas[0][1], "epoca": feitas[0][2],
+            "pesa": sorted(pesa, key=lambda x: -max(x["arvore"], x["rede"]))},
+    }
+
+
+def main():
+    try:
+        os.nice(15)                     # o app e o Home Assistant vêm primeiro
+    except OSError:
+        pass
+    m = treinar(ler(previsoes.ARQ))
+    with open(modelos.ARQ + ".treinado", "w", encoding="utf-8") as f:
+        json.dump(m, f, separators=(",", ":"))
+
+
+if __name__ == "__main__":
+    main()

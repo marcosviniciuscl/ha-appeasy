@@ -1067,3 +1067,30 @@ def test_resposta_pelo_mapa_vale_como_a_da_notificacao(mundo):
         httpd.shutdown()
         httpd.server_close()
     assert m.motor.rastreios["t1"]["a_bordo"]
+
+
+def test_ciclo_mede_a_previsao_e_o_modelo_aprovado_muda_a_chegada(monkeypatch):
+    """O modelo só mexe na chegada depois de aprovado; antes, a conta fica igual."""
+    import modelos
+    import previsoes
+    previsoes.limpar()
+    modelos.limpar()
+    monkeypatch.setattr(previsoes, "_gravar", lambda a: None)
+    monkeypatch.setattr(ha, "estados", lambda *a: [{"entity_id": "weather.casa", "state": "rainy"}])
+    m = Mundo(monkeypatch)
+    m.cfg["ajustes"]["aprender_percurso"] = True
+    m.cfg["mapa"]["onibus"] = ["001"]
+    m.agora = datetime(2026, 12, 29, 12, 0, tzinfo=TZ)
+    for i in range(12):
+        m.bus = {"b1": 1000 + 200 * i}
+        m.motor.ciclo()
+        m.agora += timedelta(seconds=30)
+    assert previsoes.resumo()["comparacoes"] >= 1 and m.motor._chuva[1] is True
+    bus = m.motor.onibus["b1"]
+    antes = m.motor._eta(bus, 9000)[0]
+    monkeypatch.setattr(modelos, "_modelo", {"x": 1})
+    monkeypatch.setattr(modelos, "prever", lambda k, x: {"arvore": 1.5, "rede": 1.0})
+    assert m.motor._eta(bus, 9000)[0] == pytest.approx(antes)
+    modelos._estado["uso"] = "arvore"
+    assert m.motor._eta(bus, 9000)[0] == pytest.approx(1.5 * antes, rel=.02)
+    modelos.limpar()
