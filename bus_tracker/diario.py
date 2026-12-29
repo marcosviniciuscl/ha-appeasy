@@ -66,6 +66,13 @@ def nova(pessoa, trajeto_id, destino):
             "embarque": None, "fim": None, "resultado": ""}
 
 
+def no_ponto(d, ponto, ts):
+    """Guarda quando a pessoa chegou ao ponto; outro ponto recomeça a conta."""
+    ant = d.get("no_ponto")
+    if ts and (not ant or ant[1] != ponto or ts < ant[0]):
+        d["no_ponto"] = [ts, ponto]
+
+
 def _limitar(lista):
     if len(lista) > MAX_ITENS:
         del lista[1]          # a primeira conta: é a que fez a pessoa sair

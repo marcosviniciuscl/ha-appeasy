@@ -31,6 +31,10 @@ def _padroes():
             "osrm_base": "https://routing.openstreetmap.de/routed-foot",  # roteamento a pé
             "raio_destino_m": 3000,       # raio p/ achar pontos ao marcar o destino no mapa
             "dist_max_embarque_m": 2000,  # limite de caminhada até o ponto de embarque
+            "avisar_saida_min": 5,          # "saia em X min"; 0 = só o "saia agora"
+            "aviso_ultimo_onibus": True,    # só mais um ônibus provável hoje à noite
+            "aviso_linha_parada": True,     # linha sem ônibus numa hora em que costuma ter
+            "resumo_semana": True,          # sábado de manhã, sem som
             "aviso_descer_min": 3,          # "prepare-se" quando faltar isso; 0 = não avisa
             "raio_chegada_destino_m": 200,  # finaliza a viagem ao chegar perto do destino
             "aprender_percurso": True,      # aprende o percurso real dos ônibus

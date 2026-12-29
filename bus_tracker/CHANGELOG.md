@@ -12,15 +12,31 @@
   sem ser sorte e sem piorar os erros grandes. Se piorarem, o App volta à conta atual.
 - **Memória, aba Modelos**: erro de cada um, o que falta para aprovar, erro por dia e por
   distância, o que mais pesa e a curva de treino da rede.
-
-## 0.525.1
-
 - **Mapa mais limpo**: só os pontos onde dá para pegar um ônibus que está na lista têm
   etiqueta, com o número das linhas. Os demais são pontinhos discretos, só bem de perto.
 - **Lista por ônibus**: cada linha e destino aparece uma vez, no ponto mais perto a pé, com
   o próximo horário e o seguinte. Os pontos ficam em "Ver os pontos perto".
 - A lista procura também o ponto mais perto de cada sentido das suas linhas, mesmo quando
   há outros pontos no caminho.
+
+## 0.526.0
+
+- **Hora de sair com antecedência**: "Saia às 17:34 (em 5 min) para pegar a 059", contando a
+  caminhada. Pode chegar um pouco antes de você ficar livre. O "Saia agora" continua. O
+  tempo muda em Ajustes, e 0 desliga.
+- **Qual linha chega antes**: em "Fico livre", o App escolhe o ônibus que deve chegar primeiro
+  ao destino, mesmo que passe depois, se o ganho for de 3 min ou mais. O cartão e o mapa dizem
+  a hora de chegar e comparam com a outra linha. Antes valia o primeiro a passar.
+- **Último ônibus da noite**: um aviso quando só resta mais um provável, pelo que o App viu.
+  Só em trajetos com "Saio de", se você esteve lá e não chegou. Pode sair depois do horário
+  do trajeto, uma vez por noite, nunca entre 1h e 5h.
+- **Avisar alguém**: cada trajeto pode ter um celular que recebe a linha em que você embarcou
+  e a hora prevista de chegada, em toda viagem ou só quando você tocar em Avisar.
+- **Linha sem ônibus na rua**: um aviso no horário do trajeto quando a linha está há 20 min
+  sem nenhum ônibus e costuma ter. Se a cidade não responde, não avisa.
+- **Últimos 7 dias**: espera média, viagem mais rápida e quanto a previsão errou, em Ajustes
+  e num resumo sem som no sábado de manhã.
+- O último ônibus e a linha sem ônibus precisam de 3 dias parecidos gravados.
 
 ## 0.525.0
 

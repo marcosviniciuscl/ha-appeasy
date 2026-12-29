@@ -22,6 +22,7 @@ from urllib.parse import parse_qs, urlparse
 import requests
 
 import aprendizado
+import avisos
 import diario
 import geo
 import lugares
@@ -308,7 +309,8 @@ class Handler(BaseHTTPRequestHandler):
         if caminho == "/api/log":
             return self._json({"log": list(motor.log), "diag": list(motor.log_diag)})
         if caminho == "/api/diario":
-            return self._json({"viagens": diario.listar()})
+            return self._json({"viagens": diario.listar(),
+                               "resumo": avisos.resumir(diario.listar(), time.time())})
         if caminho == "/api/modelos":
             return self._json(modelos.tela(previsoes.notas, previsoes.resumo(), time.time(),
                                            self.motor.fuso()))
@@ -430,6 +432,9 @@ class Handler(BaseHTTPRequestHandler):
             trajeto = self._limpa_trajeto(corpo.get("trajeto") or corpo)
             if not trajeto.get("pessoa"):
                 return self._erro("informe a pessoa")
+            if trajeto["avisar"] and motor.celular_existe(trajeto["avisar"]["notify"]) is False:
+                return self._erro("o celular escolhido em \"Avisar quando eu embarcar\" não existe "
+                                  "no Home Assistant")
             lista = cfg.setdefault("trajetos", [])
             for i, x in enumerate(lista):
                 if x.get("id") == trajeto["id"]:
@@ -483,7 +488,7 @@ class Handler(BaseHTTPRequestHandler):
 
         if caminho.startswith("/api/responder/"):
             acao = str(corpo.get("acao") or "")
-            if acao not in ("PEGUEI", "NAOPEGUEI", "DESCI"):
+            if acao not in ("PEGUEI", "NAOPEGUEI", "DESCI", "AVISAR"):
                 return self._erro("resposta desconhecida")
             motor.tratar_acao(f"{acao}|{caminho.rsplit('/', 1)[-1]}")
             return self._json({"ok": True})
@@ -569,7 +574,17 @@ class Handler(BaseHTTPRequestHandler):
             "dias": sorted(set(dias)) if dias else list(range(7)),
             "horarios": sorted(set(horarios)),
             "limite": self._hora(t.get("limite"), ""),
+            "avisar": self._contato(t.get("avisar")),
         }
+
+    @staticmethod
+    def _contato(c):
+        """Quem recebe "embarcou, chega às X", ou {} para ninguém."""
+        notify = str((c or {}).get("notify") or "").strip() if isinstance(c, dict) else ""
+        if not re.fullmatch(r"(notify\.)?mobile_app_\w+", notify):
+            return {}
+        return {"notify": notify, "nome": str(c.get("nome") or "").strip() or notify,
+                "modo": "sempre" if c.get("modo") == "sempre" else "perguntar"}
 
     def _ponto_embarque(self, p):
         """Ponto de embarque escolhido à mão (ou vazio = automático)."""
