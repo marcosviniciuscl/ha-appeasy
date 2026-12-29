@@ -309,10 +309,14 @@ Se o celular não mandar posição depois que o ônibus passou por você, o App 
 no máximo 3 vezes por hora. Nada aparece no celular, e o pedido não conta na cota do Home Assistant.
 Responder ajuda: um cálculo novo, ainda em teste, compara a chance de embarque com a sua resposta.
 
-No mapa, você e o ônibus viram **um marcador só**: o da linha, com a sua inicial na borda (duas
+No mapa, você e o ônibus viram **um marcador só**: o da linha, com a sua inicial junto (duas
 pessoas no mesmo ônibus, duas iniciais). Ele usa a posição mais avançada entre os dois. O trecho já
 percorrido fica apagado. Se o ônibus ficar sem sinal, o marcador segue **pelo celular** e avisa.
 Ao descer, a bolinha azul volta.
+
+O desenho do ônibus se escolhe em **Mais > Ônibus no mapa**: seta de navegação, disco com seta,
+placa com seta ou ônibus visto de cima. Quando a rota dele está desenhada, ele fica preso ao traço;
+a mais de 60 m, aparece onde o GPS diz.
 
 A bordo há dois avisos:
 

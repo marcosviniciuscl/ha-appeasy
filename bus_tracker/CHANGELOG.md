@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.539.0
+
+- **Quatro desenhos para o ônibus no mapa**, à escolha em **Mais > Ônibus no mapa**: seta de navegação (o padrão),
+  disco com seta, placa com seta e ônibus visto de cima. A escolha vale para todos os aparelhos.
+- O número da linha fica sempre na horizontal. Quem está a bordo aparece com a inicial junto do número.
+- **Ônibus em cima da rota**: ele era desenhado no GPS cru, alguns metros para o lado, e apontava para onde a rota ia
+  300 m à frente. Agora fica preso ao traço e aponta pela rua em que está. A mais de 60 m, continua fora dele.
+- Nenhuma consulta a mais à cidade.
+
 ## 0.538.0
 
 - **Embarque por probabilidade, em teste**: um filtro novo calcula a chance de você ter pegado cada ônibus e grava o

@@ -37,6 +37,7 @@ def _padroes():
             "resumo_semana": True,          # sábado de manhã, sem som
             "aviso_descer_min": 3,          # "prepare-se" quando faltar isso; 0 = não avisa
             "raio_chegada_destino_m": 200,  # finaliza a viagem ao chegar perto do destino
+            "marcador_onibus": "seta",      # desenho do ônibus no mapa: um de MARCADORES
             "aprender_percurso": True,      # aprende o percurso real dos ônibus
         },
         "cidade": {},
@@ -45,6 +46,9 @@ def _padroes():
         "trajetos": [],
         "mapa": {"onibus": [], "pessoas": []},
     }
+
+
+MARCADORES = ("seta", "disco", "placa", "onibus")
 
 
 def carregar():

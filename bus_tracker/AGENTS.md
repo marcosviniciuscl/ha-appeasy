@@ -84,6 +84,8 @@ segundo detecta embarque, passagem no ponto e chegada.
     em laço para isso, porque essa rota consulta a cidade.
     Quem está a bordo não tem marcador próprio: `onibusComGente()` junta pessoa e ônibus em `bordo_pos`, que
     `_tick_a_bordo` calcula. Não escolha a posição de novo na tela.
+    O desenho do ônibus é um dos 4 de `MARCAS` (`marcador_onibus`, lista também em `store.MARCADORES`). Marcador
+    novo sai de `htmlMarca()`. `noTraco()` só ajusta o desenho à rota visível; as contas usam a posição original.
     No cadastro, `tj` é o trajeto aberto e `mudouTrajeto()` redesenha tudo a partir dele. Em Avisos cada toque
     salva só a chave mexida (`ajMudar`). O mapa ao lado de Trajetos usa `/api/aprendizado`, que lê o que está guardado.
 13. O dono prefere tirar função a acumular ajuste. Ajuste novo só vai para o painel se a

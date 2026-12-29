@@ -37,6 +37,7 @@ import pontos
 import previsoes
 import saidas
 import siumobile as api
+import store
 
 log = logging.getLogger("bus_tracker.web")
 
@@ -446,6 +447,8 @@ class Handler(BaseHTTPRequestHandler):
                             valor = int(valor) if isinstance(padrao, int) else float(valor)
                         except (TypeError, ValueError):
                             continue
+                    elif chave == "marcador_onibus" and valor not in store.MARCADORES:
+                        continue
                     cfg["ajustes"][chave] = valor
             motor.salvar(cfg)
             motor.registrar("Ajustes atualizados")
