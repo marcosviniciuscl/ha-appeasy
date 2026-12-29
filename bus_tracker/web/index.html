@@ -2256,17 +2256,17 @@ async function abrirBusca(){
   } catch(e){}
 }
 /* volta a ser a lupa; com um lugar escolhido, a barra fica aberta com o nome dele */
-function fecharBusca(escolheu){
-  const cx = document.getElementById("busca"), q = document.getElementById("busca-q"), tinha = cx.contains(document.activeElement);
+function fecharBusca(escolheu, teclado){
+  const cx = document.getElementById("busca"), q = document.getElementById("busca-q");
   buscaSeq++; clearTimeout(buscaTimer); q.blur();
   if (!cx.classList.contains("aberta")) return;
   cx.classList.toggle("escolheu", !!escolheu);
   cx.classList.remove("aberta", "digitando");
   clearTimeout(buscaFim);
   buscaFim = setTimeout(()=>{ cx.classList.remove("on", "escolheu"); document.body.classList.remove("buscando");
-    if (tinha && !escolheu) document.getElementById("busca-pill").focus({preventScroll:true}); }, 330);
+    if (teclado) document.getElementById("busca-pill").focus({preventScroll:true}); }, 330);
 }
-document.getElementById("busca").addEventListener("keydown", e=>{ if (e.key === "Escape"){ e.preventDefault(); fecharBusca(); } });
+document.getElementById("busca").addEventListener("keydown", e=>{ if (e.key === "Escape"){ e.preventDefault(); fecharBusca(false, true); } });
 document.addEventListener("pointerdown", e=>{       // no computador o mapa continua à vista: tocar nele fecha
   if (!EH_CELULAR() && !document.getElementById("busca").contains(e.target)) fecharBusca(); });
 function digitouBusca(){
