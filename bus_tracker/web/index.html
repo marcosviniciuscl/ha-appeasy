@@ -32,7 +32,6 @@
     :root{ --bg:#f1f2f5; --card:#fff; --card2:#f0f1f4; --card3:#e2e5ea; --linha:rgba(15,20,30,.1);
            --txt:#14171c; --txt2:#59616e; --dock:#fff; --acento-t:#8f5a00; --acento-f:#fff1d6;
            --azul:#1f66e0; --azul-f:#e4edfd; --ok:#117a47; --ok-f:#ddf3e7; --erro:#c62a2f; --erro-f:#fde5e6;
-           --certo:#dcf5e6; --certo-2:#cbebd8; --certo-3:#b9e0c9; --certo-l:rgba(17,100,60,.18);
            color-scheme:light; }
   }
   *{box-sizing:border-box}
@@ -128,6 +127,13 @@
   .nop>i{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--card3);color:var(--txt2)} .nop>i svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
   .nop .c{flex:1;min-width:0} .nop b{display:block;font-size:17.5px;font-weight:700;letter-spacing:-.01em;line-height:1.2} .nop .meta{display:block;margin-top:2px}
   .certo .nop>i{background:var(--ok);color:var(--certo)} .certo .nop b{color:var(--ok)}
+  @media (prefers-color-scheme: light){
+    /* no claro, verde cheio com texto branco: o verde-água lavado não passava confiança */
+    #pontos-sheet.certo{--certo:#11694a;--certo-2:#1d7a59;--certo-3:#2f8a69;--certo-l:rgba(255,255,255,.2);--txt:#fff;--txt2:#cfe9dc;
+      --ok:#a5f0c8;--ok-f:rgba(165,240,200,.18);--acento-t:#ffd27a;--acento-f:rgba(255,190,70,.2);--erro:#ffc2c3;--erro-f:rgba(255,120,120,.2);
+      --azul:#bcd7ff;--azul-f:rgba(160,200,255,.2);color:var(--txt);border-top-color:transparent;color-scheme:dark}
+    .certo .nop>i{background:#fff;color:#11694a} .certo .nop b{color:#fff}
+  }
   .detail.grande{max-height:calc(100vh - var(--nav) - var(--sab) - var(--hdr) - var(--sat) - 16px)}
   .detail.oculto .corpo{display:none}
   @keyframes sobe{from{transform:translateY(16px);opacity:.3}to{transform:none;opacity:1}}
