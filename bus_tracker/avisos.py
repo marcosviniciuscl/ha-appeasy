@@ -184,7 +184,7 @@ def restantes(motor, t, pos, dia, agora):
         previstos = []
         for d in (0, 1):
             for h in chance.horarios(sigla, [(li["cod_it"], p["s"]) for li, p, _ in its],
-                                     dia + timedelta(days=d), agora.tzinfo):
+                                     dia + timedelta(days=d), agora.tzinfo, minhas=True):
                 if d and h["min"] >= NOITE_ACABA_H * 60:
                     continue
                 em = (meia_noite + timedelta(days=d, minutes=h["min"]) - agora).total_seconds() / 60
@@ -252,7 +252,7 @@ def na_rua(sigla, agora, tz):
     if ini.date() != agora.date():
         return 0, 0
     viagens = [(v["i"], v["f"]) for k in voltas.chaves() if k.split("|")[0] == norm_sigla(sigla)
-               for v in voltas.listar(k)]
+               for v in voltas.listar(k, minhas=True)]
     com = 0
     for d in dias:
         fim = datetime.combine(date.fromisoformat(d), agora.time(), tzinfo=tz).timestamp()

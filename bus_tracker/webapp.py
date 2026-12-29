@@ -24,6 +24,7 @@ import requests
 import aprendizado
 import avisos
 import cidade
+import compartilhar
 import consultas
 import diario
 import geo
@@ -315,6 +316,16 @@ class Handler(BaseHTTPRequestHandler):
                 "pedido") or [""])[0])})
         if caminho == "/api/consultas":
             return self._json(consultas.tela())
+        if caminho == "/api/compartilhar":
+            return self._compartilhar()
+        if caminho == "/api/exportar":
+            pedidas = (parse_qs(urlparse(self.path).query).get("linhas") or [""])[0]
+            try:
+                nome, dados = compartilhar.exportar({api.norm_sigla(s) for s in pedidas.split(",") if s})
+            except compartilhar.Recusado as e:
+                return self._erro(str(e))
+            motor.registrar(f"aprendizado exportado ({len(dados) // 1024 + 1} KB)")
+            return self._baixar_como(nome, dados)
         if caminho == "/api/log":
             return self._json({"log": list(motor.log), "diag": list(motor.log_diag)})
         if caminho == "/api/diario":
@@ -333,6 +344,48 @@ class Handler(BaseHTTPRequestHandler):
         if caminho == "/api/aprendizado":
             return self._aprendizado(parse_qs(urlparse(self.path).query))
         return self._erro("rota desconhecida", 404)
+
+    def _compartilhar(self, **mais):
+        d = compartilhar.tela()
+        nome = self.motor.sigla_exib
+        d["linhas"] = [{**x, "id": x["linha"], "linha": nome(x["linha"])} for x in d["linhas"]]
+        d["importados"] = [self._importado(x) for x in d["importados"]]
+        return self._json({**d, **mais})
+
+    def _importado(self, x):
+        nome = self.motor.sigla_exib
+        x = {**x, "linhas": [{**li, "linha": nome(li["linha"])} for li in x["linhas"]]}
+        if x.get("usadas"):
+            x["usadas"] = {**x["usadas"], "mudou": [nome(s) for s in x["usadas"]["mudou"]]}
+        return x
+
+    def _baixar_como(self, nome, dados):
+        self.send_response(200)
+        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Content-Disposition", f'attachment; filename="{nome}"')
+        self.send_header("Content-Length", str(len(dados)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        self.wfile.write(dados)
+
+    def _importar(self):
+        """O corpo é o próprio arquivo. Com `conferir=1` só diz o que há nele."""
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            n = 0
+        if not 0 < n <= compartilhar.MAX_ENVIO:
+            self.close_connection = True
+            return self._erro("O arquivo está vazio ou é grande demais.")
+        dados = self.rfile.read(n)
+        try:
+            if "conferir=1" in self.path:
+                return self._json({"ok": True, "arquivo": self._importado(compartilhar.conferir(dados)[1])})
+            r = compartilhar.importar(dados)
+        except compartilhar.Recusado as e:
+            return self._erro(str(e))
+        self.motor.registrar(f"aprendizado importado: {r['viagens']} viagens e {r['comparacoes']} comparações")
+        return self._compartilhar()
 
     def _pontos(self, caminho, q):
         def um(k):
@@ -373,6 +426,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         caminho = self.path.split("?")[0]
         motor = self.motor
+        if caminho == "/api/importar":
+            return self._importar()
         corpo = self._corpo()
         cfg = motor.cfg
 
@@ -398,6 +453,12 @@ class Handler(BaseHTTPRequestHandler):
             motor.registrar("Linhas, traçados e pontos serão conferidos de novo na cidade")
             return self._json({"ok": True})
 
+        if caminho == "/api/importados":
+            if not compartilhar.remover(str(corpo.get("remover") or "")):
+                return self._erro("Esse arquivo já não está aqui.")
+            motor.registrar("aprendizado importado removido")
+            return self._compartilhar()
+
         if caminho == "/api/cidade":
             escolhida = str(corpo.get("cidade") or "").strip()
             base = str(corpo.get("api_base") or "").strip()
@@ -411,6 +472,7 @@ class Handler(BaseHTTPRequestHandler):
             cfg["cidade"] = atual
             motor.salvar(cfg)
             motor.reiniciar()
+            compartilhar.aplicar()
             motor.registrar(f"Cidade alterada para {atual['nome']}")
             return self._json({"ok": True, "cidade": atual})
 

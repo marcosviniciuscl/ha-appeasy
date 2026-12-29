@@ -234,6 +234,25 @@ que ela costuma sair e no horário dos seus trajetos. Linhas, rotas e pontos fic
 são conferidos uma vez por dia. Em **Ajustes → Consultas à cidade** você vê quantas foram por
 dia e pode mandar conferir tudo na hora.
 
+## Compartilhar aprendizado
+
+Em **Ajustes → Compartilhar aprendizado** você exporta um arquivo com o que o App viu dos
+ônibus e manda para outra pessoa que use o Bus Tracker na mesma cidade. Nada é enviado pela
+internet pelo App.
+
+- **Vai no arquivo**: viagens dos ônibus, saídas do terminal, tempo por trecho, caminho
+  percorrido e previsto x real, das linhas que você deixar marcadas, e um código sorteado que
+  identifica a instalação.
+- **Não vai**: sua posição, pessoas, trajetos, zonas, diário, avisos e endereços.
+- **Dá para deduzir**: quais linhas você acompanha e em que horas o App estava ligado.
+
+Ao importar, o App mostra o que há no arquivo antes de usar. Arquivo de outra cidade é recusado.
+Um arquivo novo da mesma pessoa entra no lugar do anterior. O que é importado fica separado do
+seu, não é exportado de novo e sai no botão **Remover**; um modelo já treinado com ele só muda no
+próximo treino. O tempo importado só completa trechos que o seu App ainda não mediu.
+
+Se o download não começar no app do celular, abra o Home Assistant no navegador do computador.
+
 ## Diário de viagem
 
 Em **Ajustes → Diário de viagem** ficam as últimas 60 viagens: a hora prevista e a hora

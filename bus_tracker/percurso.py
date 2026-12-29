@@ -35,6 +35,7 @@ SALVAR_A_CADA = 300              # segundos
 
 _lock = threading.RLock()
 _dados = {}                      # "SIGLA|cod_it" -> {"i,j": [n, ts]}
+_fora = {}                       # o mesmo formato, dos importados
 _ultimo_salvo = 0.0
 _sujo = False
 _real_cache = {}                 # "SIGLA|cod_it" -> (ts, info|None)
@@ -139,7 +140,23 @@ def _limpar():
 
 def _celulas(chave):
     with _lock:
-        return dict(_dados.get(chave) or {})
+        juntas = dict(_dados.get(chave) or {})
+        for k, (n, ts) in _fora.get(chave, {}).items():
+            meu = juntas.get(k, (0, 0))
+            juntas[k] = [meu[0] + n, max(meu[1], ts)]
+        return juntas
+
+
+def minhas():
+    with _lock:
+        return {k: {c: list(x) for c, x in v.items()} for k, v in _dados.items()}
+
+
+def por_de_fora(celulas):
+    global _fora
+    with _lock:
+        _fora = celulas
+        _real_cache.clear()
 
 
 def limpar_cache():

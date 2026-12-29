@@ -578,6 +578,10 @@
             bottom:auto;width:370px;max-height:calc(100vh - 110px)}
     .leaflet-bottom{bottom:10px}
   }
+  .cp-item{border-top:1px solid var(--linha);padding:12px 0;margin-top:12px}
+  .cp-item b{display:block;font-size:14px}
+  .cp-item button{margin-top:9px}
+  .cp-item .meta{line-height:1.45;margin-top:3px}
   .cq{display:flex;align-items:center;gap:10px;padding:5px 0;font-size:14px}
   .cq span{width:112px;flex:none}
   .cq span.lg{width:auto;flex:1}
@@ -917,6 +921,19 @@
       <div class="aviso" id="consultas-msg"></div>
     </div>
     <div class="card">
+      <h2><svg class="ic ci" viewBox="0 0 24 24"><use href="#ic-learn"/></svg>Compartilhar aprendizado</h2>
+      <p class="hint" style="margin-top:0">Um arquivo com o que o app viu dos ônibus, para outra pessoa da mesma cidade. Não leva posição, nome, trajeto nem endereço seu. Nada sai pela internet: quem manda o arquivo é você.</p>
+      <div id="cp-linhas"></div>
+      <div class="row">
+        <button class="bt" id="cp-exportar" onclick="exportarAprendizado()">Exportar</button>
+        <button class="bt sec" onclick="document.getElementById('cp-arq').click()">Importar arquivo</button>
+        <input type="file" id="cp-arq" style="display:none" onchange="conferirArquivo(this)">
+      </div>
+      <div class="aviso" id="cp-msg"></div>
+      <div id="cp-previa"></div>
+      <div id="cp-importados"></div>
+    </div>
+    <div class="card">
       <h2><svg class="ic ci" viewBox="0 0 24 24"><use href="#ic-clock"/></svg>Atividade
         <button class="bt sec sm" style="margin-left:auto" onclick="copiarLogs()">Copiar logs</button>
       </h2>
@@ -980,7 +997,7 @@ function trocarAba(t){
     if (marcandoDestino || marcandoRota) cancelarModoMapa();
   }
   if (t==="onibus") carregarOnibus();
-  if (t==="ajustes"){ carregarDiario(); carregarConsultas(); }
+  if (t==="ajustes"){ carregarDiario(); carregarConsultas(); carregarCompartilhar(); }
   if (t==="aprendizado") mdVendo ? carregarModelos() : carregarAprendizado();
 }
 document.querySelectorAll(".tab-btn").forEach(b=>{ b.onclick = ()=>trocarAba(b.dataset.t); });
@@ -2707,6 +2724,83 @@ async function renovarCidade(){
   msg("consultas-msg", r.ok ? "Vou conferir tudo de novo com a cidade." : "Não deu certo. Tente de novo.", !!r.ok);
 }
 
+/* ------------------------------------------------ compartilhar aprendizado */
+let cpD = null, cpFora = new Set(), cpArq = null;
+const cpN = (n, um, varios) => `${n.toLocaleString("pt-BR")} ${n===1?um:varios}`;
+const cpDia = d => d.split("-").reverse().join("/");
+const cpQuando = ts => new Date(ts*1000).toLocaleDateString("pt-BR");
+const cpPeriodo = x => !x.de ? "" : x.de===x.ate ? `, de ${cpDia(x.de)}` : `, de ${cpDia(x.de)} a ${cpDia(x.ate)}`;
+const cpNomes = x => (x.linhas.length===1 ? "Linha " : "Linhas ") + x.linhas.map(l=>esc(l.linha)).join(", ");
+async function carregarCompartilhar(){
+  let d; try { d = await api("/api/compartilhar"); } catch(e){ return; }
+  if (d.ok) renderCompartilhar(d);
+}
+function renderCompartilhar(d){
+  cpD = d;
+  document.getElementById("cp-linhas").innerHTML = !d.linhas.length
+    ? '<div class="vazio">O app ainda não gravou nada para exportar.</div>'
+    : `<p class="hint">Quem recebe vê quais linhas você acompanha e em que horas o app estava ligado. Toque numa linha para deixá-la de fora.</p>
+       <div class="chips">${d.linhas.map(l=>`<button class="chip ${cpFora.has(l.id)?"":"on"}" data-l="${esc(l.id)}" aria-pressed="${!cpFora.has(l.id)}">${esc(l.linha)} · ${cpN(l.viagens,"viagem","viagens")}</button>`).join("")}</div>
+       <p class="hint" style="margin-top:8px">Gravado${cpPeriodo(d).slice(1)}.</p>`;
+  document.querySelectorAll("#cp-linhas .chip").forEach(c=>c.onclick = ()=>{
+    cpFora.has(c.dataset.l) ? cpFora.delete(c.dataset.l) : cpFora.add(c.dataset.l);
+    renderCompartilhar(cpD);
+  });
+  document.getElementById("cp-exportar").disabled = !d.linhas.some(l=>!cpFora.has(l.id));
+  document.getElementById("cp-importados").innerHTML = d.importados.map(x=>{
+    const u = x.usadas, repetidas = u ? x.viagens - u.viagens : 0;
+    return `<div class="cp-item"><b>${cpNomes(x)}</b><div class="meta">Arquivo de ${cpQuando(x.criado)}, com ${cpN(x.viagens,"viagem","viagens")} e ${cpN(x.comparacoes,"comparação","comparações")}${cpPeriodo(x)}.${
+      repetidas > 0 ? ` ${cpN(repetidas,"viagem não conta: o app já tinha visto, ou a rota mudou","viagens não contam: o app já tinha visto, ou a rota mudou")}.` : ""}${
+      u && u.mudou.length ? ` Mudou a rota em: ${u.mudou.map(esc).join(", ")}.` : ""}</div>
+      <button class="bt del" data-o="${esc(x.origem)}">Remover</button></div>`; }).join("");
+  document.querySelectorAll("#cp-importados .bt").forEach(b=>b.onclick = ()=>removerImportado(b));
+}
+function exportarAprendizado(){
+  // link comum: o app do celular só sabe baixar assim, não de um blob
+  const a = document.createElement("a");
+  a.href = BASE + "api/exportar?linhas=" + encodeURIComponent(cpD.linhas.map(l=>l.id).filter(l=>!cpFora.has(l)).join(",")) + "&_=" + Date.now();
+  a.download = "";
+  document.body.appendChild(a); a.click(); a.remove();
+  msg("cp-msg", "Preparando o arquivo. Se o download não começar, abra o Home Assistant no navegador do computador.");
+}
+async function enviarArquivo(conferir){
+  reqInicio();
+  try {
+    const r = await fetch(BASE + "api/importar" + (conferir ? "?conferir=1" : ""),
+      {method:"POST", headers:{"Content-Type":"application/octet-stream"}, body:cpArq});
+    return await r.json();
+  } catch(e){ return {ok:false, erro:"Não consegui enviar o arquivo. Tente de novo."}; }
+  finally { reqFim(); }
+}
+function cancelarImportar(){ cpArq = null; document.getElementById("cp-previa").innerHTML = ""; }
+async function conferirArquivo(campo){
+  const arq = campo.files[0]; campo.value = "";
+  cancelarImportar();
+  if (!arq) return;
+  if (cpD && arq.size > cpD.max) return msg("cp-msg", "O arquivo é grande demais.", false);
+  cpArq = arq;
+  const r = await enviarArquivo(true);
+  if (!r.ok){ cancelarImportar(); return msg("cp-msg", r.erro || "Não deu certo. Tente de novo.", false); }
+  const x = r.arquivo;
+  document.getElementById("cp-previa").innerHTML = `<div class="cp-item"><b>${cpNomes(x)}</b>
+    <div class="meta">${cpN(x.viagens,"viagem","viagens")} e ${cpN(x.comparacoes,"comparação","comparações")}${cpPeriodo(x)}. Exportado em ${cpQuando(x.criado)}.${
+      x.troca ? ` Entra no lugar do arquivo de ${cpQuando(x.troca)}, da mesma pessoa.` : ""} Fica separado do seu e dá para remover depois.</div>
+    <div class="row"><button class="bt sm" onclick="importarArquivo(this)">Usar este arquivo</button><button class="bt sec sm" onclick="cancelarImportar()">Cancelar</button></div></div>`;
+}
+async function importarArquivo(b){
+  b.disabled = true;
+  const r = await enviarArquivo(false);
+  cancelarImportar();
+  if (r.ok) renderCompartilhar(r);
+  msg("cp-msg", r.ok ? "Importado. O app já está usando." : r.erro || "Não deu certo. Tente de novo.", !!r.ok);
+}
+async function removerImportado(b){
+  if (!confirm("Remover o que veio deste arquivo?")) return;
+  let r; try { r = await api("/api/importados", {remover:b.dataset.o}); } catch(e){ r = {}; }
+  if (r.ok) renderCompartilhar(r);
+  msg("cp-msg", r.ok ? "Removido." : r.erro || "Não deu certo. Tente de novo.", !!r.ok);
+}
+
 /* ------------------------------------------------ diário de viagem */
 function quandoPassou(p){
   if (!p) return "";
@@ -2885,7 +2979,7 @@ function renderModelos(){
   }
   if (d.historico.length) h += mdCard("Trocas", d.historico.map(x=>`<div class="md-c" style="grid-template-columns:1fr auto"><span><b>${esc(x.linha)}</b> ${x.para ? `passou a usar ${nome[x.para].toLowerCase()}` : "voltou para a conta atual"}<span class="meta" style="display:block;white-space:normal">${esc(x.motivo)}</span></span>
     <span class="meta">${new Date(x.ts*1000).toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"})}</span></div>`).join(""));
-  h += mdCard("Dados gravados", `<div class="meta">${d.dados.comparacoes} comparações de ${d.dados.viagens} viagens em ${d.dados.dias} ${d.dados.dias===1?"dia":"dias"}. O app treina de novo toda madrugada. Isso muda só a hora de chegada; a chance de passar usa a contagem de dias.${d.numpy.versao ? `<br>numpy ${esc(d.numpy.versao)} instalado, pronto para treinar.` : ""}</div>`);
+  h += mdCard("Dados gravados", `<div class="meta">${d.dados.comparacoes} comparações de ${d.dados.viagens} viagens em ${d.dados.dias} ${d.dados.dias===1?"dia":"dias"}${d.dados.de_fora ? `, sendo ${d.dados.de_fora} de arquivos importados, que só ajudam no treino` : ""}. O app treina de novo toda madrugada. Isso muda só a hora de chegada; a chance de passar usa a contagem de dias.${d.numpy.versao ? `<br>numpy ${esc(d.numpy.versao)} instalado, pronto para treinar.` : ""}</div>`);
   document.getElementById("md-corpo").innerHTML = h;
   if (rnD) rnMontar();
   const dia = s => s.slice(8)+"/"+s.slice(5,7);

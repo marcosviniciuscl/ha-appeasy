@@ -26,6 +26,7 @@ log = logging.getLogger("bus_tracker")
 import store
 from engine import Motor
 import cidade as linhas_cidade
+import compartilhar
 import consultas
 import diario
 import ha
@@ -64,6 +65,7 @@ def laco_poll(motor, intervalo_fn):
             motor.guardar_viagens()
             motor.treinar_modelos()
             consultas.salvar()
+            compartilhar.manter()
         except Exception as e:
             log.exception(f"erro no ciclo: {e}")
             motor.registrar(f"erro no ciclo: {e}", "error")

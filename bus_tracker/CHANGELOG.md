@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.532.0
+
+- **Compartilhar aprendizado**, em Ajustes: exporta num arquivo o que o App viu dos ônibus (viagens,
+  saídas, tempos, caminho e previsto x real), com escolha das linhas. Não leva posição de pessoa, nome,
+  trajeto, zona, diário nem endereço.
+- **Importar o arquivo de outra pessoa da mesma cidade**: mostra o que há nele antes de usar, conta uma
+  vez só o ônibus que os dois viram e fica separado do seu, com botão para remover.
+- O que é importado ajuda na chance de passar, nas saídas, no caminho, no tempo dos trechos ainda não
+  medidos e no treino dos modelos. Modelo continua sendo aprovado só com o que o seu App mediu, e os avisos de
+  último ônibus e de linha sem ônibus continuam só com o que ele viu.
+
 ## 0.531.0
 
 - **Menos consultas à cidade**, sem mudar a posição a cada 30 s dos ônibus que estão no mapa. Linha sem

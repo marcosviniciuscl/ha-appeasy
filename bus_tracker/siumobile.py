@@ -170,6 +170,13 @@ def _get(caminho):
     return r.text
 
 
+def metros_guardados(cod_it):
+    """Comprimento do traçado, só se já estiver em disco. Nunca consulta a cidade."""
+    if not guardado.pegar("cidade", f"{_estado['base']}|{_estado['praca']}|tracado|{int(cod_it)}")[0]:
+        return None
+    return round(rota_do_itinerario(int(cod_it)).comprimento)
+
+
 # ---------------------------------------------------------------------------
 # Linhas
 # ---------------------------------------------------------------------------

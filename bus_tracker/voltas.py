@@ -44,6 +44,7 @@ MAX_DESVIO = 80         # posições fora da rota guardadas por viagem
 
 _lock = threading.RLock()
 _viagens = []           # terminadas: {"k","v","i","f","c","t","d"}
+_fora = {}              # chave -> viagens importadas (`compartilhar`); nunca vão para o disco daqui
 _abertas = {}           # veículo -> viagem em andamento
 _pendentes = {}         # veículo -> viagem que parou antes do fim, à espera de prova
 
@@ -93,6 +94,7 @@ def _gravar(v):
 def limpar():
     with _lock:
         _viagens.clear()
+        _fora.clear()
         _abertas.clear()
         _pendentes.clear()
 
@@ -106,14 +108,28 @@ def fechar_todas():
         _pendentes.clear()
 
 
-def listar(k, janela_s=JANELA_S):
+def listar(k, janela_s=JANELA_S, minhas=False):
+    """As viagens de um itinerário; `minhas` deixa de fora as importadas."""
     limite = time.time() - janela_s
     with _lock:
-        return [v for v in _viagens if v["k"] == k and v["i"] > limite]
+        return [v for v in _viagens if v["k"] == k and v["i"] > limite] + (
+            [] if minhas else [v for v in _fora.get(k, ()) if v["i"] > limite])
+
+
+def minhas():
+    with _lock:
+        return list(_viagens)
+
+
+def por_de_fora(viagens):
+    with _lock:
+        _fora.clear()
+        for v in viagens:
+            _fora.setdefault(v["k"], []).append(v)
 
 
 def desde():
-    """Início (ts) da viagem mais antiga guardada, ou None."""
+    """Início (ts) da viagem mais antiga guardada por este app, ou None."""
     with _lock:
         return min((v["i"] for v in _viagens), default=None)
 

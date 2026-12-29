@@ -35,9 +35,11 @@ FREQ_MIN = 0.5
 JANELA_DIAS = 35       # o que ainda vale para o horário de dia útil
 GUARDAR_DIAS = 120     # sábados e domingos são poucos: precisam de mais semanas
 SALVAR_A_CADA = 300
+MESMA_MIN = 4          # vista por dois apps, a mesma saída difere em poucos minutos
 
 _lock = threading.RLock()
 _dados = {}       # "SIGLA|cod_it" -> {"AAAA-MM-DD": {"s": [minutos], "h": [horas olhadas]}}
+_fora = []        # importados: [{"linhas": como _dados, "olhadas": {dia: [horas]}, "voltas": ts}]
 _partida = {}     # veículo -> (chave, ts da partida provável, já contou)
 _ultimo_salvo = 0.0
 _sujo = False
@@ -86,7 +88,29 @@ def salvar(force=False):
 def limpar():
     with _lock:
         _dados.clear()
+        _fora.clear()
         _partida.clear()
+
+
+def minhas():
+    with _lock:
+        return {k: {d: {"s": list(x["s"]), "h": list(x["h"])} for d, x in v.items()} for k, v in _dados.items()}
+
+
+def por_de_fora(fontes):
+    with _lock:
+        _fora[:] = fontes
+
+
+def _juntos(chave, so_minhas=False):
+    """{dia: {"s", "h"}} daqui e dos importados; a saída vista pelos dois entra uma vez."""
+    dias = dict(_dados.get(chave, {}))
+    for f in () if so_minhas else _fora:
+        for d, x in f["linhas"].get(chave, {}).items():
+            meu = dias.get(d, {"s": [], "h": []})
+            dias[d] = {"s": meu["s"] + [m for m in x["s"] if all(abs(m - n) > MESMA_MIN for n in meu["s"])],
+                       "h": sorted({*meu["h"], *x["h"]})}
+    return dias
 
 
 def _dia(chave, dt):
@@ -141,7 +165,7 @@ def registrar(veiculo, sigla, cod_it, s, dt):
 def _parecidos(chave, dia):
     limite = (dia - timedelta(days=JANELA_DIAS)).isoformat()
     hoje = dia.isoformat()
-    for nome, d in _dados.get(chave, {}).items():
+    for nome, d in _juntos(chave).items():
         if limite <= nome < hoje and tipo_do_dia(dia.fromisoformat(nome)) == tipo_do_dia(dia):
             yield d
 
@@ -175,10 +199,10 @@ def habituais(sigla, cod_it, dia):
     return [m for m, _, _ in _grupos(dias, so_habituais=True)]
 
 
-def vistas(sigla, cod_it, tipo):
-    """Todas as saídas gravadas num tipo de dia, para a tela de aprendizado."""
+def vistas(sigla, cod_it, tipo, minhas=False):
+    """Todas as saídas gravadas num tipo de dia; `minhas` deixa de fora as importadas."""
     with _lock:
-        todos = _dados.get(_chave(sigla, cod_it), {})
+        todos = _juntos(_chave(sigla, cod_it), minhas)
         limite = (date.fromisoformat(max(todos)) - timedelta(days=JANELA_DIAS)).isoformat() if todos else ""
         dias = [(list(d["s"]), set(d["h"])) for nome, d in todos.items()
                 if nome >= limite and tipo_do_dia(date.fromisoformat(nome)) == tipo]
@@ -204,10 +228,25 @@ def horas_olhadas(sigla):
     return horas
 
 
-def do_itinerario(sigla, cod_it):
+def olhadas_de_fora(sigla):
+    """[(início das viagens gravadas, {dia: {horas}})] de cada importado que acompanha a linha.
+
+    Cada um tem a própria conta: o que um app olhou não prova nada sobre o que o outro viu.
+    """
+    prefixo = _chave(sigla, 0).split("|")[0] + "|"
+    saida = []
+    with _lock:
+        for f in _fora:
+            desde = min((d for k, dias in f["linhas"].items() if k.startswith(prefixo) for d in dias), default=None)
+            if desde:
+                saida.append((f["voltas"], {d: set(h) for d, h in f["olhadas"].items() if d >= desde}))
+    return saida
+
+
+def do_itinerario(sigla, cod_it, minhas=False):
     """{"AAAA-MM-DD": [minutos]} das saídas do terminal vistas."""
     with _lock:
-        return {d: list(x["s"]) for d, x in _dados.get(_chave(sigla, cod_it), {}).items()}
+        return {d: list(x["s"]) for d, x in _juntos(_chave(sigla, cod_it), minhas).items()}
 
 
 def chaves():

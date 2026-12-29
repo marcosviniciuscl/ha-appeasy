@@ -66,15 +66,15 @@ def _na_viagem(t, i):
         depois - antes <= BURACO
 
 
-def passagens(sigla, itinerarios, tz):
+def passagens(sigla, itinerarios, tz, minhas=False):
     """{"AAAA-MM-DD": ([minutos certos], [minutos incertos])}; itinerarios = [(cod_it, s)]."""
     dias = {}
     for cod_it, s in itinerarios:
         if s <= TERMINAL_M:
-            for d, minutos in saidas.do_itinerario(sigla, cod_it).items():
+            for d, minutos in saidas.do_itinerario(sigla, cod_it, minhas).items():
                 dias.setdefault(d, ([], []))[0].extend(minutos)
             continue
-        for v in voltas.listar(voltas.chave(sigla, cod_it), voltas.GUARDAR_S):
+        for v in voltas.listar(voltas.chave(sigla, cod_it), voltas.GUARDAR_S, minhas):
             r = _na_viagem(v["t"], int(s // voltas.PASSO_M))
             if r:
                 dt = datetime.fromtimestamp(v["i"] + 60 * r[0], tz)
@@ -83,17 +83,37 @@ def passagens(sigla, itinerarios, tz):
     return dias
 
 
-def horarios(sigla, itinerarios, dia, tz):
-    """[{min, de, ate, vezes, dias, situacao}] de um dia como `dia`, em ordem de hora."""
+def _olhadas(sigla, no_caminho, tz, minhas):
+    """{dia: {horas}} em que algum app olhava a linha: este ou um dos importados.
+
+    Antes da primeira viagem gravada por ele, não ver ônibus no caminho não prova nada.
+    """
+    juntas = {}
+    fontes = [(voltas.desde(), saidas.horas_olhadas(sigla))]
+    if not minhas:
+        fontes += saidas.olhadas_de_fora(sigla)
+    for desde, dias in fontes:
+        if no_caminho and not desde and len(fontes) > 1:
+            continue
+        ini = None
+        if no_caminho and desde:
+            t = datetime.fromtimestamp(desde, tz)
+            ini = (t.date().isoformat(), t.hour)
+        for d, horas in dias.items():
+            juntas.setdefault(d, set()).update(h for h in horas if not ini or (d, h) >= ini)
+    return juntas
+
+
+def horarios(sigla, itinerarios, dia, tz, minhas=False):
+    """[{min, de, ate, vezes, dias, situacao}] de um dia como `dia`, em ordem de hora.
+
+    `minhas` deixa de fora o que foi importado de outra pessoa.
+    """
     tipo, hoje = saidas.tipo_do_dia(dia), dia.isoformat()
     limite = (dia - timedelta(days=saidas.JANELA_DIAS if tipo == 0 else saidas.GUARDAR_DIAS)).isoformat()
-    vistas = passagens(sigla, itinerarios, tz)
-    ini = None              # antes da primeira viagem gravada, não ver ônibus não prova nada
-    if any(s > TERMINAL_M for _, s in itinerarios) and voltas.desde():
-        t = datetime.fromtimestamp(voltas.desde(), tz)
-        ini = (t.date().isoformat(), t.hour)
-    dias = [(*vistas.get(d, ([], [])),
-             {h for h in horas if not ini or (d, h) >= ini}) for d, horas in saidas.horas_olhadas(sigla).items()
+    vistas = passagens(sigla, itinerarios, tz, minhas)
+    olhadas = _olhadas(sigla, any(s > TERMINAL_M for _, s in itinerarios), tz, minhas)
+    dias = [(*vistas.get(d, ([], [])), horas) for d, horas in olhadas.items()
             if limite <= d < hoje and saidas.tipo_do_dia(date.fromisoformat(d)) == tipo]
 
     grupos = []

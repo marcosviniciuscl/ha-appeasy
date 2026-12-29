@@ -533,7 +533,7 @@ class Motor:
         for k in saidas.chaves():
             s, cod_it = k.split("|")
             if s == sigla and any(-SAIDA_ANTES_MIN <= minuto - v["min"] <= SAIDA_DEPOIS_MIN for v in
-                                  saidas.vistas(sigla, int(cod_it), saidas.tipo_do_dia(local.date()))):
+                                  saidas.vistas(sigla, int(cod_it), saidas.tipo_do_dia(local.date()), minhas=True)):
                 return True
         return False
 

@@ -24,6 +24,8 @@ log = logging.getLogger("bus_tracker.previsoes")
 DIR_DADOS = os.environ.get("DIR_DADOS", "/data")
 ARQ = os.path.join(DIR_DADOS, "previsoes.jsonl")
 
+ARQ_FORA = os.path.join(DIR_DADOS, "previsoes_fora.jsonl")     # importadas: só para o treino
+
 ALVOS_M = (1000, 2500, 5000, 8000)
 A_CADA_S = 180          # anota de novo no mesmo ônibus
 INICIO_M = 300          # antes disso está no terminal
@@ -46,6 +48,7 @@ _bus = {}               # veículo -> estado da viagem em andamento
 _notas = []             # [(ts, viagem, chave, real_s, base_s, arvore_s, rede_s, dist_m)]
 _recentes = {}          # chave -> [(ts, veículo, log(real/base))]
 _ultima = None          # última previsão anotada, para a tela da rede
+_fora = {"n": 0, "viagens": set(), "dias": set()}
 _total = {"n": 0, "desde": None, "viagens": set(), "dias": set()}
 
 
@@ -57,6 +60,7 @@ def limpar():
         _recentes.clear()
         _notas.clear()
         _total.update(n=0, desde=None, viagens=set(), dias=set())
+        _fora.update(n=0, viagens=set(), dias=set())
 
 
 def _contar(a):
@@ -129,9 +133,42 @@ def chaves():
 
 
 def resumo():
+    """O que há para treinar, com as importadas; `de_fora` é a parte delas."""
     with _lock:
-        return {"comparacoes": _total["n"], "desde": _total["desde"],
-                "viagens": len(_total["viagens"]), "dias": len(_total["dias"])}
+        return {"comparacoes": _total["n"] + _fora["n"], "desde": _total["desde"],
+                "viagens": len(_total["viagens"]) + len(_fora["viagens"]),
+                "dias": len(_total["dias"] | _fora["dias"]), "de_fora": _fora["n"]}
+
+
+def do_disco():
+    """Todas as comparações deste app, uma a uma."""
+    try:
+        with open(ARQ, encoding="utf-8") as f:
+            for linha in f:
+                try:
+                    a = json.loads(linha)
+                    if a["ts"] and a["v"] and a["k"]:
+                        yield a
+                except (ValueError, KeyError, TypeError):
+                    continue
+    except OSError:
+        return
+
+
+def por_de_fora(amostras):
+    """Entrega ao treino. Nunca entram em `notas`: aprovar modelo é só com o que se mediu aqui."""
+    try:
+        if amostras:
+            with open(ARQ_FORA + ".novo", "w", encoding="utf-8") as f:
+                f.writelines(json.dumps(a, separators=(",", ":")) + "\n" for a in amostras)
+            os.replace(ARQ_FORA + ".novo", ARQ_FORA)
+        elif os.path.exists(ARQ_FORA):
+            os.remove(ARQ_FORA)
+    except OSError as e:
+        log.warning("não gravei as previsões importadas: %s", e)
+        return
+    with _lock:
+        _fora.update(n=len(amostras), viagens={a["v"] for a in amostras}, dias={a["d"] for a in amostras})
 
 
 # ------------------------------------------------------------ o que o modelo vê

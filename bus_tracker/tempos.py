@@ -33,6 +33,7 @@ SALVAR_A_CADA = 300
 
 _lock = threading.RLock()
 _dados = {}       # "SIGLA|cod_it" -> {"ts": ts, "t": {"trecho|faixa": [metros, segundos]}}
+_fora = {}        # "SIGLA|cod_it" -> {"trecho|faixa": [metros, segundos]} dos importados
 _ancoras = {}     # veículo -> (chave, s, ts)
 _ultimo_salvo = 0.0
 _sujo = False
@@ -80,7 +81,31 @@ def limpar():
     """Esquece tudo o que está na memória (usado nos testes)."""
     with _lock:
         _dados.clear()
+        _fora.clear()
         _ancoras.clear()
+
+
+def minhas():
+    with _lock:
+        return {k: {"ts": d["ts"], "t": {c: list(x) for c, x in d["t"].items()}} for k, d in _dados.items()}
+
+
+def por_de_fora(trechos):
+    with _lock:
+        _fora.clear()
+        _fora.update(trechos)
+
+
+def _somar(t, faixa=None):
+    """{trecho: [metros, segundos]} de uma faixa, ou de todas juntas."""
+    soma = {}
+    for k, (m, seg) in t.items():
+        i, f = (int(x) for x in k.split("|"))
+        if faixa is None or f == faixa:
+            c = soma.setdefault(i, [0.0, 0.0])
+            c[0] += m
+            c[1] += seg
+    return soma
 
 
 def esquecer(veiculo):
@@ -132,23 +157,26 @@ def registrar(veiculo, sigla, cod_it, s, ts, hora):
 
 
 def segundos(sigla, cod_it, s0, s1, hora):
-    """Tempo esperado (s) de s0 a s1, ou None se ainda há pouca medição."""
+    """Tempo esperado (s) de s0 a s1, ou None se ainda há pouca medição.
+
+    O tempo importado só completa o trecho que este app ainda não mediu.
+    """
     if s1 <= s0:
         return 0.0
     faixa = int(hora) // FAIXA_H
     with _lock:
-        d = _dados.get(_chave(sigla, cod_it))
-        if not d:
+        chave = _chave(sigla, cod_it)
+        fontes = [(t, _somar(t)) for t in (_dados.get(chave, {}).get("t"), _fora.get(chave)) if t]
+        if not fontes:
             return None
-        geral = {}                      # trecho -> [m, s] somando todas as faixas
-        for k, (m, seg) in d["t"].items():
-            c = geral.setdefault(int(k.split("|")[0]), [0.0, 0.0])
-            c[0] += m
-            c[1] += seg
         total = medido = falta = 0.0
         for i, m in _fatias(s0, s1):
-            na_faixa = d["t"].get(f"{i}|{faixa}")
-            c = na_faixa if na_faixa and na_faixa[0] >= MIN_FAIXA_M else geral.get(i)
+            c = None
+            for t, geral in fontes:
+                na_faixa = t.get(f"{i}|{faixa}")
+                c = na_faixa if na_faixa and na_faixa[0] >= MIN_FAIXA_M else geral.get(i)
+                if c and c[0] >= TRECHO_M / 2:
+                    break
             if c and c[0] >= TRECHO_M / 2:
                 total += m * c[1] / c[0]
                 medido += m
@@ -165,16 +193,15 @@ def medido(sigla, cod_it, s0, s1, faixa=None):
     Sem `faixa`, soma todas. Diferente de `segundos`, não completa com outro horário.
     """
     with _lock:
-        d = _dados.get(_chave(sigla, cod_it))
-        if not d or s1 <= s0:
-            return None
-        soma = {}
-        for k, (m, seg) in d["t"].items():
-            i, f = (int(x) for x in k.split("|"))
-            if faixa is None or f == faixa:
-                c = soma.setdefault(i, [0.0, 0.0])
-                c[0] += m
-                c[1] += seg
+        chave = _chave(sigla, cod_it)
+        somas = [_somar(t, faixa) for t in (_dados.get(chave, {}).get("t"), _fora.get(chave)) if t]
+    if s1 <= s0:
+        return None
+    # o daqui; o importado, só se este app ainda não mediu o bastante
+    return next((r for r in (_medido(soma, s0, s1) for soma in somas) if r), None)
+
+
+def _medido(soma, s0, s1):
     total = coberto = passagens = 0.0
     for i, m in _fatias(s0, s1):
         c = soma.get(i)

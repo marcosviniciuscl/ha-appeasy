@@ -1,6 +1,6 @@
 """Treina as árvores e a rede neural. Roda sozinho, num processo à parte (`modelos._treinar`).
 
-Lê `previsoes.jsonl`, aprende log(tempo real / conta atual) e escreve `modelos.json.treinado`.
+Lê `previsoes.jsonl` e as importadas, aprende log(tempo real / conta atual) e escreve `modelos.json.treinado`.
 Os últimos dias ficam de fora do treino para medir o erro (o "ensaio"); depois os modelos são
 refeitos com tudo. Quem decide se um modelo entra em uso não é o ensaio, é `modelos.avaliar`.
 """
@@ -33,6 +33,15 @@ def ler(arq):
             except (ValueError, KeyError, TypeError):
                 continue
     return linhas[-previsoes.MAX_ARQ:]
+
+
+def ler_tudo():
+    """As daqui e, no espaço que sobrar, as importadas mais novas."""
+    minhas = ler(previsoes.ARQ)
+    vagas = previsoes.MAX_ARQ - len(minhas)
+    if not vagas or not os.path.exists(previsoes.ARQ_FORA):
+        return minhas
+    return sorted(ler(previsoes.ARQ_FORA), key=lambda a: a["ts"])[-vagas:] + minhas
 
 
 def _avisar(etapa, detalhe="", feito=0.0, curva=None):
@@ -246,7 +255,7 @@ def main():
         os.nice(15)                     # o app e o Home Assistant vêm primeiro
     except OSError:
         pass
-    m = treinar(ler(previsoes.ARQ))
+    m = treinar(ler_tudo())
     with open(modelos.ARQ + ".treinado", "w", encoding="utf-8") as f:
         json.dump(m, f, separators=(",", ":"))
 

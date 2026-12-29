@@ -28,6 +28,7 @@ guia a pessoa até descer. O comportamento para o usuário está em `DOCS.md`.
 | `siumobile.py` | Cliente da API da cidade |
 | `guardado.py` | Cache em disco do que quase não muda (`/data/guardado/`) |
 | `consultas.py` | Conta as consultas por tipo e hora (`/data/consultas.json`) |
+| `compartilhar.py` | Exporta e importa o que foi visto dos ônibus (`/data/importados/`) |
 | `rotas.py`, `geo.py` | Caminhada por ruas (OSRM) e geometria |
 | `ha.py` | REST e eventos do Home Assistant |
 | `store.py` | Configuração e padrões (`/data/bus_tracker.json`) |
@@ -111,6 +112,10 @@ segundo detecta embarque, passagem no ponto e chegada.
 29. O dono quer o mínimo de consultas à cidade. O que não muda passa por `guardado.lembrar`. Posição a
     cada ciclo só de itinerário com ônibus; os outros esperam (`SEM_ONIBUS_S`, `DESCOBRIR_S`). Consulta
     nova entra em `consultas.TIPOS`. Ciclo sem consulta não prova nada: não mexe em `vazias` nem em `erro_ciclo`.
+30. O repositório é público e o arquivo exportado circula: só sai o que `compartilhar._limpo` conhece. Campo
+    novo nunca pode levar dado de pessoa (`test_nada_de_pessoa_sai`). O importado fica em `_fora` de cada módulo:
+    não vai para o disco dele, não é reexportado, não aprova modelo (`notas`), não aumenta consultas nem
+    entra em `avisos.py` (`minhas=True`). `chaves()` é só o que este app viu.
 
 ## Testar
 
