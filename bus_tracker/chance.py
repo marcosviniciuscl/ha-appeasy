@@ -1,0 +1,99 @@
+"""Chance e hora provável de um ônibus passar num ponto, só pelo que o app já viu.
+
+Junta as viagens gravadas (`voltas`) e as saídas do terminal (`saidas`) de todos os
+itinerários da linha com o mesmo destino. Conta em quantos dias parecidos houve ônibus
+perto daquela hora, entre os dias em que o app estava olhando. Só lê.
+"""
+
+import statistics
+from datetime import date, datetime, timedelta
+
+import saidas
+import voltas
+
+FOLGA_MIN = 10          # passagens a até isso uma da outra são o mesmo horário
+DIAS_MIN = 3
+ALTA = 0.8
+RARA = 0.2
+TERMINAL_M = 300        # daqui para trás vale a saída do terminal, não a passagem
+BURACO = 15             # trechos sem leitura entre dois vistos: passou por eles
+
+
+def situacao(vezes, dias):
+    """'alta', 'as_vezes', 'rara' ou 'aprendendo' (poucos dias)."""
+    if dias < DIAS_MIN:
+        return "aprendendo"
+    return "alta" if vezes >= ALTA * dias else "rara" if vezes <= RARA * dias else "as_vezes"
+
+
+def _na_viagem(t, i):
+    """(minuto da viagem, certo?) em que ela passou no trecho i; None se não passou ali.
+
+    Sem leitura no trecho: entre dois trechos vistos, passou. Se o sinal acabou antes
+    dele, a passagem é incerta e o dia não prova nem que veio nem que não veio.
+    """
+    if i >= len(t):
+        return None
+    if t[i] is not None:
+        return (t[i], True) if t[i] >= 0 else None
+    antes = next((j for j in range(i - 1, -1, -1) if t[j] is not None), None)
+    depois = next((j for j in range(i + 1, len(t)) if t[j] is not None), None)
+    if antes is None or t[antes] < 0:
+        return None                 # começou depois do ponto, ou já vinha pulando
+    if depois is None:
+        return t[antes] + (i - antes) * 0.35, False       # uns 17 km/h
+    if t[depois] < 0:
+        return None
+    return t[antes] + (t[depois] - t[antes]) * (i - antes) / (depois - antes), \
+        depois - antes <= BURACO
+
+
+def passagens(sigla, itinerarios, tz):
+    """{"AAAA-MM-DD": ([minutos certos], [minutos incertos])}; itinerarios = [(cod_it, s)]."""
+    dias = {}
+    for cod_it, s in itinerarios:
+        if s <= TERMINAL_M:
+            for d, minutos in saidas.do_itinerario(sigla, cod_it).items():
+                dias.setdefault(d, ([], []))[0].extend(minutos)
+            continue
+        for v in voltas.listar(voltas.chave(sigla, cod_it)):
+            r = _na_viagem(v["t"], int(s // voltas.PASSO_M))
+            if r:
+                dt = datetime.fromtimestamp(v["i"] + 60 * r[0], tz)
+                dias.setdefault(dt.date().isoformat(), ([], []))[0 if r[1] else 1].append(
+                    dt.hour * 60 + dt.minute)
+    return dias
+
+
+def horarios(sigla, itinerarios, dia, tz):
+    """[{min, de, ate, vezes, dias, situacao}] de um dia como `dia`, em ordem de hora."""
+    tipo, hoje = saidas.tipo_do_dia(dia), dia.isoformat()
+    limite = (dia - timedelta(days=saidas.GUARDAR_DIAS)).isoformat()
+    vistas = passagens(sigla, itinerarios, tz)
+    ini = None              # antes da primeira viagem gravada, não ver ônibus não prova nada
+    if any(s > TERMINAL_M for _, s in itinerarios) and voltas.desde():
+        t = datetime.fromtimestamp(voltas.desde(), tz)
+        ini = (t.date().isoformat(), t.hour)
+    dias = [(*vistas.get(d, ([], [])),
+             {h for h in horas if not ini or (d, h) >= ini}) for d, horas in saidas.horas_olhadas(sigla).items()
+            if limite <= d < hoje and saidas.tipo_do_dia(date.fromisoformat(d)) == tipo]
+
+    grupos = []
+    for m in {x for certas, _, _ in dias for x in certas}:
+        perto, olhados = [], 0
+        for certas, incertas, horas in dias:
+            p = min(certas, key=lambda x: abs(x - m), default=None)
+            if p is not None and abs(p - m) <= FOLGA_MIN:
+                perto.append(p)
+                olhados += 1
+            elif m // 60 in horas and not any(abs(x - m) <= 2 * FOLGA_MIN for x in incertas):
+                olhados += 1
+        grupos.append((-len(perto), sum(abs(x - m) for x in perto), m, perto, olhados))
+    saida, usados = [], []
+    for _, _, m, perto, olhados in sorted(grupos):
+        if all(abs(m - u) > FOLGA_MIN for u in usados):
+            usados.append(m)
+            saida.append({"min": round(statistics.median(perto)), "de": min(perto),
+                          "ate": max(perto), "vezes": len(perto), "dias": olhados, "tipo": tipo,
+                          "situacao": situacao(len(perto), olhados)})
+    return sorted(saida, key=lambda x: x["min"])

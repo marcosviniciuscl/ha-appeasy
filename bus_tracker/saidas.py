@@ -17,6 +17,8 @@ import threading
 import time
 from datetime import date, timedelta
 
+import feriados
+
 log = logging.getLogger("bus_tracker.saidas")
 
 DIR_DADOS = os.environ.get("DIR_DADOS", "/data")
@@ -45,7 +47,8 @@ def _chave(sigla, cod_it):
 
 
 def tipo_do_dia(dia):
-    return min(max(dia.weekday() - 4, 0), 2)      # 0 útil, 1 sábado, 2 domingo
+    """0 útil, 1 sábado, 2 domingo ou feriado."""
+    return 2 if feriados.eh_feriado(dia) else min(max(dia.weekday() - 4, 0), 2)
 
 
 def carregar():
@@ -179,6 +182,30 @@ def vistas(sigla, cod_it, tipo):
                 if tipo_do_dia(date.fromisoformat(nome)) == tipo]
     return [{"min": m, "dias": n, "olhados": o, "habitual": _habitual(n, o)}
             for m, n, o in _grupos(dias)]
+
+
+def horas_olhadas(sigla):
+    """{"AAAA-MM-DD": {horas}} em que o app lia a cidade, desde que acompanha a linha.
+
+    Vale a leitura de qualquer linha: um itinerário sem ônibus some da resposta da
+    cidade, e essa ausência também conta como dia em que ele não passou.
+    """
+    prefixo = _chave(sigla, 0).split("|")[0] + "|"
+    with _lock:
+        desde = min((d for k, dias in _dados.items() if k.startswith(prefixo) for d in dias),
+                    default=None)
+        horas = {}
+        for dias in _dados.values():
+            for d, x in dias.items():
+                if desde and d >= desde:
+                    horas.setdefault(d, set()).update(x["h"])
+    return horas
+
+
+def do_itinerario(sigla, cod_it):
+    """{"AAAA-MM-DD": [minutos]} das saídas do terminal vistas."""
+    with _lock:
+        return {d: list(x["s"]) for d, x in _dados.get(_chave(sigla, cod_it), {}).items()}
 
 
 def chaves():

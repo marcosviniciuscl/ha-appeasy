@@ -17,6 +17,24 @@ qualquer outra cidade que use o mesmo sistema por configuração manual.
 4. Em **Trajetos**, cadastre os ônibus que cada pessoa pega e os horários.
 5. Em **Ajustes**, diga sua velocidade a pé, a folga no ponto e o limite de avisos.
 
+## Pontos perto de você
+
+A gaveta de baixo do **Mapa** lista os pontos mais próximos da sua posição no Home
+Assistant. Arraste para baixo para recolher; o botão do alfinete fecha e reabre. **Buscar
+nesta área do mapa** procura em outro lugar, e tocar num ponto do mapa também o abre.
+
+No ponto escolhido:
+
+- **Em destaque**: o primeiro ônibus que dá para pegar, com até quando você pode sair a pé.
+- **Também vindo**: os outros. As linhas marcadas em **Ônibus** vêm da posição ao vivo; as
+  demais, da previsão da cidade.
+- **Costuma passar mais tarde**: só linhas marcadas, nas próximas 4 h. A chance é a conta de
+  dias parecidos em que um ônibus passou perto daquela hora: **chance alta** a partir de
+  80%, **às vezes** entre 20% e 80%; abaixo disso não aparece. Com menos de 3 dias, **ainda
+  aprendendo**. Dias em que o App não estava olhando ficam fora da conta.
+
+Feriados nacionais, e os locais de Feira de Santana, contam como domingo.
+
 ## Trajetos e caminhada
 
 Na aba **Trajetos** você cadastra **quais ônibus cada pessoa pega**, em **quais
@@ -129,7 +147,7 @@ A aba **Memória** mostra isso por linha, sentido, tipo de dia e horário:
 - **viagens gravadas**, com as paradas em que cada ônibus não passou.
 
 O App lê os ônibus a cada 30 segundos, mesmo sem você viajar, mas só das linhas
-monitoradas. Ele conclui depois de 3 dias parecidos (úteis, sábados ou domingos): *vai* se
+monitoradas. Ele conclui depois de 3 dias parecidos (úteis, sábados ou domingos e feriados): *vai* se
 passou em 80% das viagens ou mais, *não costuma ir* em 20% ou menos. Se a posição congelou
 ou o ônibus sumiu do mapa, a parada fica *sem leitura* e não conta. As viagens ficam
 guardadas por 45 dias. Nada disso muda os avisos por enquanto.

@@ -305,7 +305,8 @@ def paradas_do_itinerario(cod_it, ttl=6 * 3600):
             })
         except (KeyError, TypeError, ValueError):
             continue
-    _paradas_iti_cache[cod_it] = (agora, saida)
+    if saida:           # vazio costuma ser falha da cidade
+        _paradas_iti_cache[cod_it] = (agora, saida)
     return saida
 
 
@@ -358,6 +359,9 @@ def previsoes_recentes(cod_parada, ttl=60):
     except Exception as e:
         log.debug(f"previsões da parada {cod_parada}: {e}")
         lista = []
+        previsoes_falhas.add(cod_parada)
+    else:
+        previsoes_falhas.discard(cod_parada)
     if len(_previsoes_cache) > 500:
         _previsoes_cache.clear()
     _previsoes_cache[cod_parada] = (agora, lista)
@@ -365,6 +369,7 @@ def previsoes_recentes(cod_parada, ttl=60):
 
 
 _previsoes_cache = {}
+previsoes_falhas = set()     # paradas cuja última consulta falhou
 _paradas_iti_cache = {}
 _paradas_linha_cache = {}
 _proximas_cache = {}

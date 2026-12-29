@@ -15,6 +15,9 @@ guia a pessoa até descer. O comportamento para o usuário está em `DOCS.md`.
 | `tempos.py` | Tempo real por trecho (`/data/tempos.json`) |
 | `voltas.py` | Cada viagem dos ônibus: passou, pulou ou sem leitura (`/data/voltas.jsonl`) |
 | `aprendizado.py` | Junta tudo para a aba Memória; só lê |
+| `pontos.py` | Pontos perto da pessoa e o que vem em cada um; não avisa nada |
+| `chance.py` | Chance e hora provável num ponto, de `voltas` e `saidas`; só lê |
+| `feriados.py` | Feriado conta como domingo em `saidas.tipo_do_dia` |
 | `siumobile.py` | Cliente da API da cidade |
 | `rotas.py`, `geo.py` | Caminhada por ruas (OSRM) e geometria |
 | `ha.py` | REST e eventos do Home Assistant |
@@ -69,6 +72,10 @@ segundo detecta embarque, passagem no ponto e chegada.
     fica sem leitura. Os avisos ainda não usam `voltas`; ligar isso depende do dono.
 16. A `direcao` da cidade é um índice de 8 direções, não graus. A seta do mapa usa `rumo` de
     `/api/mapa`, que sai do traçado (`_rumo_mapa`).
+17. A busca de paradas próximas da cidade volta vazia em alguns lugares. `pontos` junta as
+    paradas dos itinerários das linhas marcadas.
+18. Em `chance.py`, um dia só conta se o app olhava naquela hora, e sinal perdido antes do
+    ponto não prova nada. A tela mostra a contagem de dias, nunca só um rótulo.
 
 ## Testar
 

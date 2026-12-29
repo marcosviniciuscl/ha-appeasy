@@ -111,6 +111,12 @@ def listar(k):
         return [v for v in _viagens if v["k"] == k and v["i"] > limite]
 
 
+def desde():
+    """Início (ts) da viagem mais antiga guardada, ou None."""
+    with _lock:
+        return min((v["i"] for v in _viagens), default=None)
+
+
 def chaves():
     with _lock:
         return {v["k"] for v in _viagens}

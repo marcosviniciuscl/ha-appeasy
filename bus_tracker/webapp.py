@@ -24,6 +24,7 @@ import requests
 import aprendizado
 import diario
 import geo
+import pontos
 import saidas
 import siumobile as api
 
@@ -289,6 +290,8 @@ class Handler(BaseHTTPRequestHandler):
                     continue
             paradas.sort(key=lambda x: x["dist"])
             return self._json({"ok": True, "raio": raio, "paradas": paradas})
+        if caminho in ("/api/pontos", "/api/ponto"):
+            return self._pontos(caminho, parse_qs(urlparse(self.path).query))
         if caminho == "/api/log":
             return self._json({"log": list(motor.log), "diag": list(motor.log_diag)})
         if caminho == "/api/diario":
@@ -296,6 +299,20 @@ class Handler(BaseHTTPRequestHandler):
         if caminho == "/api/aprendizado":
             return self._aprendizado(parse_qs(urlparse(self.path).query))
         return self._erro("rota desconhecida", 404)
+
+    def _pontos(self, caminho, q):
+        def um(k):
+            return (q.get(k) or [""])[0]
+        try:
+            lugar = (float(um("lat")), float(um("lon"))) if um("lat") else None
+        except ValueError:
+            return self._erro("informe lat/lon")
+        if caminho == "/api/pontos":
+            return self._json(pontos.proximos(self.motor, um("pessoa"), lugar))
+        cods = [c for c in um("cods").split(",") if c.isdigit()][:4]
+        if not cods or not lugar:
+            return self._erro("informe o ponto")
+        return self._json(pontos.ponto(self.motor, cods, *lugar, um("nome"), um("pessoa")))
 
     def _aprendizado(self, q):
         motor = self.motor

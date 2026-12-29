@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.524.0
+
+- **Pontos perto de você**: a aba Mapa abre com os pontos mais próximos, os minutos a pé e
+  os ônibus que estão vindo em cada um. Tocar num ponto mostra tudo o que vem nele, com
+  destaque para o primeiro ônibus que dá para pegar e a hora de sair a pé.
+- **Costuma passar mais tarde**: hora provável e chance de cada linha marcada passar no
+  ponto, contando só os dias em que o app viu ("5 de 6 dias úteis"). O quadro oficial não
+  entra. Com menos de 3 dias parecidos, aparece "Ainda aprendendo".
+- **Outras linhas**: aparecem com a previsão da cidade para aquele ponto.
+- **Busca de pontos**: usa também as paradas de cada linha marcada. Antes, em alguns
+  lugares, a cidade não devolvia nenhum ponto.
+- **Feriados** passam a contar como domingo no que o app aprende, não como dia útil.
+
 ## 0.523.0
 
 - **Responder pelo mapa**: "Peguei", "Não peguei" e "Já desci" também aparecem no mapa

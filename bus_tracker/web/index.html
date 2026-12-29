@@ -328,6 +328,52 @@
           color:#20160a;background:var(--acento);border-radius:999px;padding:1px 7px;vertical-align:middle}
   .leaflet-container .pontoFoco{animation:piscaPonto 1s ease-in-out infinite}
 
+  /* ---------- pontos perto e o que vem em cada um ---------- */
+  #pontos-sheet h2{font-size:18px;letter-spacing:-.2px;margin:0;min-width:0}
+  #pontos-sheet h2 .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #pontos-sheet .topo{display:flex;align-items:center;gap:10px}
+  #pontos-sheet .topo>div{flex:1;min-width:0}
+  #pontos-sheet .topo .meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pt-card,.pt-row{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;color:inherit;
+                   font:inherit;text-align:left;padding:0}
+  .pt-card{background:var(--card2);border-radius:16px;padding:12px;margin-top:9px;cursor:pointer}
+  .pt-card.um{background:rgba(245,165,36,.13);box-shadow:inset 0 0 0 1.5px var(--acento)}
+  .pt-card:active,button.pt-row:active{opacity:.7}
+  .pt-pe{flex:0 0 48px;text-align:center;font-weight:700;font-size:19px;line-height:1.05}
+  .pt-pe small{display:block;font-size:11px;font-weight:500;color:var(--txt2);margin-top:2px}
+  .pt-m{flex:1;min-width:0}
+  .pt-n{font-weight:650;font-size:15px;line-height:1.25;overflow:hidden;display:-webkit-box;
+        -webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+  .pt-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .pt-tag{font-size:12.5px;background:var(--card);border:1px solid var(--linha);border-radius:8px;padding:2px 7px}
+  .pt-l{background:#12151a;color:#fff;font-weight:700;font-size:15px;border-radius:9px;padding:5px 9px;flex:0 0 auto;
+        border:1px solid rgba(255,255,255,.16)}
+  .pt-row{padding:11px 0;border-top:1px solid var(--linha)}
+  button.pt-row{cursor:pointer}
+  .pt-sec + .pt-row{border-top:0}
+  .pt-sec{font-size:12.5px;font-weight:700;color:var(--txt2);margin:14px 0 0}
+  .pt-t{flex:0 0 auto;text-align:right;font-size:23px;font-weight:700;letter-spacing:-.5px;line-height:1.05;
+        font-variant-numeric:tabular-nums}
+  .pt-t small{font-size:13px;font-weight:600;letter-spacing:0}
+  .pt-t .meta{display:block;font-size:12px;font-weight:500;letter-spacing:0;margin-top:3px}
+  .pt-hero{display:flex;align-items:center;gap:12px;width:100%;border:0;font:inherit;text-align:left;cursor:pointer;
+           background:var(--acento);color:#12151a;border-radius:18px;padding:13px 15px;margin-top:12px}
+  .pt-hero .meta{color:#3d2b06;font-size:13px}
+  .pt-hero .pt-t{font-size:35px}
+  .pt-dias{display:inline-flex;gap:4px;margin-right:7px}
+  .pt-dias i{width:9px;height:9px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--txt2);opacity:.6}
+  .pt-dias i.on{background:var(--txt2);box-shadow:none;opacity:1}
+  .pt-dias.alta i.on{background:var(--ok)}
+  .pt-dias.as_vezes i.on{background:var(--acento)}
+  .pt-aviso{font-size:12.5px;border-radius:11px;padding:9px 11px;margin-top:10px;background:rgba(245,165,36,.14)}
+  .pt-pes{display:flex;gap:6px;overflow:auto;margin-top:10px}
+  .pt-pes .chip{padding:6px 11px;font-size:12.5px;flex:0 0 auto}
+  .pontomark{position:relative;width:0;height:0}
+  .pontomark i{position:absolute;left:-8px;top:-8px;width:16px;height:16px;border-radius:50%;background:#fff;
+               border:3px solid #12151a;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+  .pontomark.sel i{left:-13px;top:-13px;width:26px;height:26px;background:#12151a;border:7px solid var(--acento);
+                   outline:2px solid #fff}
+
   /* ---------- aprendizado ---------- */
   #ap-mapa{height:230px;border-radius:12px;overflow:hidden;isolation:isolate;margin-top:10px}
   #ap-mapa.leaflet-container{touch-action:pan-y}      /* a página continua rolando no toque */
@@ -384,8 +430,8 @@
 
     .map-controls{grid-template-columns:40px;top:calc(var(--hdr) + var(--sat) + 16px);
                   right:18px;left:auto}
-    .detail{border-width:1px;border-radius:20px;left:auto;right:18px;top:calc(var(--hdr) + var(--sat) + 200px);
-            bottom:auto;width:370px;max-height:calc(100vh - 300px)}
+    .detail{border-width:1px;border-radius:20px;left:auto;right:70px;top:calc(var(--hdr) + var(--sat) + 16px);
+            bottom:auto;width:370px;max-height:calc(100vh - 110px)}
     .leaflet-bottom{bottom:10px}
   }
 </style>
@@ -408,6 +454,7 @@
   <symbol id="ic-minus" viewBox="0 0 24 24"><path d="M19,13H5V11H19V13Z"/></symbol>
   <symbol id="ic-home" viewBox="0 0 24 24"><path d="M10,20V14H14V20H19V12H22L12,3L2,12H5V20H10Z"/></symbol>
   <symbol id="ic-wheel" viewBox="0 0 24 24"><path d="M18.4,10.2L13.7,9.4L13.9,8.4C14.7,8.5 15.5,8.1 16,7.4L17.4,5.6C17.8,5.1 18.4,5 18.9,5.4C19.4,5.8 19.5,6.4 19.1,6.9L17.7,8.7C17.3,9.2 16.7,9.5 16.1,9.5L15.9,9.5L15.3,12.6L16.7,14L19.4,17.6L18,18.6L14.8,14.4L12.3,16.5V21H10.3V15.3L12.9,13.1L12.6,11.1L11.1,13.4C10.4,14.4 9.1,15 7.8,15C7.1,15 6.4,14.8 5.8,14.5L7,13L7.9,13.5C8.5,13.8 9.2,13.7 9.7,13.2L12.3,9.9C12.6,9.5 13.1,9.2 13.6,9.2L18.4,10.2M7.5,15.5A2.5,2.5 0 0,0 5,18A2.5,2.5 0 0,0 7.5,20.5A2.5,2.5 0 0,0 10,18A2.5,2.5 0 0,0 7.5,15.5Z"/></symbol>
+  <symbol id="ic-back" viewBox="0 0 24 24"><path d="M20,11V13H8L13.5,18.5L12.08,19.92L4.16,12L12.08,4.08L13.5,5.5L8,11H20Z"/></symbol>
   <symbol id="ic-learn" viewBox="0 0 24 24"><path d="M12,3L1,9L12,15L21,10.09V17H23V9M5,13.18V17.18L12,21L19,17.18V13.18L12,17L5,13.18Z"/></symbol>
   <symbol id="ic-flag" viewBox="0 0 24 24"><path d="M14.4,6L14,4H5V21H7V14H12.6L13,16H20V6H14.4Z"/></symbol>
 </svg>
@@ -442,6 +489,7 @@
   <div class="map-controls">
     <button class="fab glass" onclick="carregarMapa(true)" title="Atualizar"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-refresh"/></svg></button>
     <button class="fab glass" onclick="mostrarTudo()" title="Enquadrar todos os ônibus"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-eye"/></svg></button>
+    <button class="fab glass" onclick="togglePontos()" title="Pontos perto de você"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-marker"/></svg></button>
     <button class="fab glass" onclick="toggleTrajetos()" title="Trajetos e caminhada"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-walk"/></svg></button>
     <button class="fab glass" onclick="zoomIn()" title="Aproximar"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-plus"/></svg></button>
     <button class="fab glass" onclick="zoomOut()" title="Afastar"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-minus"/></svg></button>
@@ -451,11 +499,15 @@
     <button class="bt sec sm" type="button" onclick="cancelarModoMapa()">Cancelar</button>
   </div>
   <div id="mapa-resposta" class="modo-banner resposta glass" style="display:none"></div>
+  <aside class="detail" id="pontos-sheet" style="display:none">
+    <div class="grab" aria-hidden="true"></div>
+    <div id="pt-conteudo"></div>
+  </aside>
   <aside class="detail" id="rota-info" style="display:none"></aside>
   <aside class="detail" id="trajetos-sheet" style="display:none">
     <div class="grab" aria-hidden="true"></div>
     <h2>Trajetos
-      <button class="btn-x" style="margin-left:auto" onclick="fecharPainel(this.closest('.detail'))"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-close"/></svg></button>
+      <button class="btn-x" style="margin-left:auto" onclick="fecharTrajetos()"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-close"/></svg></button>
     </h2>
     <div class="corpo" id="lista-trajetos-mapa"></div>
   </aside>
@@ -704,6 +756,9 @@ let mapaSujo = false;   // chips do mapa mexidos e ainda não salvos
 let selLinhasTrajeto = new Set();
 let paradasSelList = [], paradasSelLinha = "";
 let rotaSelMarkers = [], focoParadaMk = null;
+let pontosLayer, pontosD = null, pontoSel = null, pontoD = null;   // lista, ponto aberto e o que vem nele
+let pontosCentro = null, pontosFechado = false, pontosMin = false, pontosSeq = 0, pontosVez = 0;
+let pontosPessoa = "", pontosErro = false;
 
 /* ------------------------------------------------ navegação */
 function trocarAba(t){
@@ -1086,9 +1141,16 @@ async function testarTrajeto(){
 }
 function toggleTrajetos(){
   const el = document.getElementById("trajetos-sheet");
-  if (el.style.display !== "block") return abrirPainel(el);
+  if (el.style.display !== "block"){
+    if (onibusSel) limparSelecao();      // senão a rota se redesenha e toma o lugar
+    return abrirPainel(el);
+  }
   if (painelMinimizado(el)) return restaurarPainel(el);
-  fecharPainel(el);
+  fecharTrajetos();
+}
+function fecharTrajetos(){
+  fecharPainel(document.getElementById("trajetos-sheet"));
+  voltarPontos();
 }
 
 /* ------------------------------------------------ mapa */
@@ -1149,9 +1211,12 @@ function cancelarModoMapa(){
   marcandoDestino = false;
   if (destinoPickLayer) destinoPickLayer.clearLayers();
   esconderModoMapa();
+  voltarPontos();
 }
 function marcarDestino(){
   marcandoDestino = true;
+  fecharPainel(document.getElementById("pontos-sheet"));
+  desenharPontos();
   destinoEscolhido = null;
   // se já existem linhas escolhidas, mostra as paradas delas para tocar
   destinosPick = destinosLinha.filter(p=>p.lat != null);
@@ -1183,6 +1248,7 @@ function escolherDestinoPonto(p){
   marcandoDestino = false;
   if (destinoPickLayer) destinoPickLayer.clearLayers();
   esconderModoMapa();
+  voltarPontos();
   trocarAba("trajetos");
   msg("tr-msg", "Destino: " + p.nome + " — agora salve o trajeto.");
 }
@@ -1210,7 +1276,7 @@ function fecharModais(){
 function recolherOuFecharPaineis(){
   if (EH_CELULAR()){
     let recolheu = false;
-    ["rota-info", "trajetos-sheet"].forEach(id=>{
+    PAINEIS.forEach(id=>{
       const el = document.getElementById(id);
       if (el && el.style.display !== "none" && !painelMinimizado(el)){
         minimizarPainel(el); recolheu = true;
@@ -1252,8 +1318,9 @@ function iniciarMapa(){
   camadaOnibus = L.layerGroup().addTo(mapa);
   rotaSelLayer = L.layerGroup().addTo(mapa);
   casaLayer = L.layerGroup().addTo(mapa);
+  pontosLayer = L.layerGroup().addTo(mapa);
   mapa.on("click", aoClicarMapa);
-  ["rota-info", "trajetos-sheet"].forEach(id=>
+  PAINEIS.forEach(id=>
     ligarArrastoPainel(document.getElementById(id)));
 }
 
@@ -1343,7 +1410,7 @@ async function carregarMapa(primeiro){
       const corAtivo = corRisco(b0 ? b0.risco : "");
       const caminho = (t.caminho && t.caminho.length>1) ? t.caminho
         : ((t.pos && p) ? [[t.pos.lat,t.pos.lon],[p.lat,p.lon]] : []);
-      if (caminho.length>1 && !noPonto){
+      if (caminho.length>1 && !noPonto && !vendoPonto()){
         camadaOutros.addLayer(L.polyline(caminho, {color:"#37b169", weight:5,
           opacity:.95, className:"caminhando caminhoAtivo", interactive:false}));
       }
@@ -1370,7 +1437,8 @@ async function carregarMapa(primeiro){
 
   // trecho do ônibus destacado: só de onde ele está até o ponto de embarque
   destaqueLayer.clearLayers();
-  (d.trajetos||[]).forEach(t=>{
+  // com um ponto aberto, o mapa mostra só o ônibus dele
+  (vendoPonto() ? [] : d.trajetos||[]).forEach(t=>{
     // caminho real do ônibus da viagem até o destino (some ao tocar em outro)
     if ((t.rota||[]).length > 1 && !onibusSel)
       L.polyline(t.rota, {color:"#8b5cf6", weight:4, opacity:.55, interactive:false}).addTo(destaqueLayer);
@@ -1554,18 +1622,237 @@ function limparSelecao(){
   const info = document.getElementById("rota-info");
   if (info) fecharPainel(info);
   pintarSelecao();
+  voltarPontos();
 }
+/* ------------------------------------------------ pontos perto */
+const painelPontos = () => document.getElementById("pontos-sheet");
+const pontosVisiveis = () => painelPontos().style.display === "block";
+const vendoPonto = () => !!pontoSel && !onibusSel && pontosVisiveis();
+const PT_DIAS = ["dias úteis","sábados","domingos e feriados"];
+/* o cadastro da cidade vem todo em maiúsculas */
+function nomeBonito(s){
+  s = String(s||"").trim();
+  if (s !== s.toUpperCase()) return s;
+  return s.toLowerCase().replace(/[^\s\/(.-]+/g, (p, i)=>
+    i && /^(d[aeo]s?|e|via)$/.test(p) ? p : p[0].toUpperCase()+p.slice(1));
+}
+const ptMin = m => m < 1 ? "<small>agora</small>" : m < 60 ? `${Math.round(m)} <small>min</small>`
+  : `${Math.floor(Math.round(m)/60)}h${String(Math.round(m)%60).padStart(2,"0")}`;
+const ptTexto = m => m < 1 ? "agora" : m < 60 ? Math.round(m)+" min" : ptMin(m);
+const ptHora = m => String(Math.floor(m/60)%24).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
+
+function togglePontos(){
+  const el = painelPontos();
+  if (pontosVisiveis() && !painelMinimizado(el)){
+    pontosFechado = true;
+    fecharPainel(el);
+    desenharPontos();
+    return carregarMapa();
+  }
+  pontosFechado = pontosMin = false;
+  if (onibusSel) limparSelecao();
+  if (painelMinimizado(el)) restaurarPainel(el); else abrirPainel(el);
+  carregarPontos();
+}
+/* a lista de pontos é a gaveta de fundo: volta quando as outras fecham */
+function voltarPontos(){
+  const el = painelPontos();
+  if (pontosFechado || marcandoDestino || pontosVisiveis() || !(pontosD || pontosErro)) return;
+  if (PAINEIS.some(id=>document.getElementById(id).style.display === "block")) return;
+  const min = pontosMin && EH_CELULAR();
+  abrirPainel(el);
+  if (min) el.classList.add("min", "oculto");
+  desenharPontos();
+  if (pontoSel && !min) enquadrarPonto();
+}
+async function carregarPontos(){
+  const seq = ++pontosSeq, sel = pontoSel;
+  const q = "pessoa="+encodeURIComponent(pontosPessoa);
+  try {
+    const d = await api(sel
+      ? `/api/ponto?${q}&cods=${sel.cods.join(",")}&lat=${sel.lat}&lon=${sel.lon}&nome=${encodeURIComponent(sel.nome)}`
+      : `/api/pontos?${q}` + (pontosCentro ? `&lat=${pontosCentro[0]}&lon=${pontosCentro[1]}` : ""));
+    if (seq !== pontosSeq) return;            // chegou depois de uma escolha mais nova
+    if (sel) pontoD = d; else pontosD = d;
+    pontosErro = false;
+  } catch(e){
+    if (seq !== pontosSeq) return;
+    pontosErro = true;
+  }
+  renderPontos();
+  desenharPontos();
+}
+function atualizarPontos(){
+  if (document.hidden || document.body.dataset.tab !== "mapa" || !pontosVisiveis()) return;
+  if (painelMinimizado(painelPontos()) && ++pontosVez % 3) return;
+  carregarPontos();
+}
+function abrirPonto(p){
+  if (onibusSel) limparSelecao();
+  pontoSel = {cods:p.cods, nome:p.nome, lat:p.lat, lon:p.lon};
+  pontoD = null;
+  pontosFechado = pontosMin = false;
+  const el = painelPontos();
+  if (painelMinimizado(el)) restaurarPainel(el); else abrirPainel(el);
+  el.scrollTop = 0;
+  renderPontos();
+  carregarPontos().then(enquadrarPonto);
+  carregarMapa();
+}
+function fecharPonto(){
+  pontoSel = pontoD = null;
+  painelPontos().scrollTop = 0;
+  renderPontos();
+  desenharPontos();
+  carregarPontos();
+  carregarMapa();
+}
+function pontosNaArea(){
+  const c = mapa.getCenter();
+  // o centro que se vê fica acima da gaveta
+  const h = EH_CELULAR() ? (innerHeight - painelPontos().getBoundingClientRect().top)/2 : 0;
+  const v = h ? mapa.containerPointToLatLng(mapa.latLngToContainerPoint(c).subtract([0, h])) : c;
+  pontosCentro = [+v.lat.toFixed(5), +v.lng.toFixed(5)];
+  painelPontos().scrollTop = 0;
+  carregarPontos();
+}
+function pontosPertoDeMim(){ pontosCentro = null; painelPontos().scrollTop = 0; carregarPontos(); }
+function trocarPessoaPontos(id){ pontosPessoa = id; pontosCentro = null; carregarPontos(); }
+
+function enquadrarPonto(){
+  if (!vendoPonto() || !pontoD || !pontoD.ok) return;
+  const pts = [[pontoSel.lat, pontoSel.lon], ...(pontoD.trecho||[])];
+  if (pontoD.pe) pts.push(pontoD.pos);
+  const embaixo = EH_CELULAR() ? innerHeight - painelPontos().getBoundingClientRect().top : 0;
+  mapa.fitBounds(L.latLngBounds(pts), {paddingTopLeft:[EH_CELULAR() ? 30 : 130, 74], paddingBottomRight:[EH_CELULAR() ? 64 : 470, embaixo+24], maxZoom:16});
+}
+function desenharPontos(){
+  if (!pontosLayer) return;
+  pontosLayer.clearLayers();
+  if (!pontosVisiveis() || onibusSel) return;
+  if (pontoSel && pontoD && pontoD.ok){
+    if ((pontoD.trecho||[]).length > 1){
+      L.polyline(pontoD.trecho, {color:"#f5a524", weight:6, opacity:.95, interactive:false}).addTo(pontosLayer);
+      L.polyline(pontoD.trecho, {color:"#fff", weight:3, opacity:.9, className:"rotaAnim", interactive:false}).addTo(pontosLayer);
+    }
+    const pe = pontoD.pe && pontoD.pe.caminho || [];
+    if (pe.length > 1) L.polyline(pe, {color:"#3d7dff", weight:4, opacity:.95, className:"caminhando", interactive:false}).addTo(pontosLayer);
+  }
+  const lista = ((pontosD||{}).mapa||[]).slice();
+  const cod = pontoSel && pontoSel.cods[0];
+  if (pontoSel && !lista.some(p=>p.cods[0]===cod)) lista.push(pontoSel);
+  lista.forEach(p=>{
+    const sel = p.cods[0]===cod;
+    L.marker([p.lat,p.lon], {bubblingMouseEvents:false, title:nomeBonito(p.nome), zIndexOffset: sel ? 500 : -500,
+      icon:L.divIcon({className:"", iconSize:[0,0], html:`<div class="pontomark${sel?" sel":""}"><i></i></div>`})})
+      .on("click", ()=>{ if (!sel) abrirPonto(p); }).addTo(pontosLayer);
+  });
+}
+function ptPe(pe, longe){
+  if (!pe) return `${fmtDist(longe).replace(" ", "<small>")}</small>`;
+  return pe.no_ponto ? "0<small>você está aqui</small>" : `${Math.max(1, Math.round(pe.min))}<small>min a pé</small>`;
+}
+function ptIdade(d){
+  if (d.pos == null) return "Sem a sua posição";
+  return d.idade_s != null && d.idade_s >= 90 ? "Sua posição é de "+fmtIdade(d.idade_s)+" atrás" : "Sua posição é de agora";
+}
+function renderPontos(){
+  const cx = document.getElementById("pt-conteudo");
+  cx.innerHTML = pontoSel ? htmlPonto() : htmlPontos();
+}
+function htmlPontos(){
+  const d = pontosD;
+  const topo = (t, sub, bt="") => `<div class="topo"><div><h2><span class="t">${t}</span></h2><div class="meta">${sub}</div></div>${bt}</div>`;
+  if (!d) return topo("Pontos perto de você", pontosErro ? "Não deu para carregar. Tento de novo em instantes." : "Procurando…");
+  const area = '<button class="bt sec sm" type="button" onclick="pontosNaArea()">Buscar nesta área do mapa</button>';
+  if (!d.ok) return topo("Pontos perto", d.sem_posicao ? "Sem a sua posição no Home Assistant" : "Não deu para carregar agora") +
+    `<div class="corpo"><div class="row">${area}</div></div>`;
+  const p0 = d.pontos[0], b0 = p0 && p0.vindo[0];
+  // é o que se lê com a gaveta recolhida
+  const resumo = b0 ? `${esc(b0.linha)} em ${ptTexto(b0.eta_min)} no ponto mais perto` : "Nada vindo no ponto mais perto";
+  const cards = d.pontos.map((p, i)=>{
+    const tags = p.vindo.map(o=>`<span class="pt-tag"><b>${esc(o.linha)}</b> ${ptTexto(o.eta_min)}</span>`).join("")
+      || (p.depois[0] ? `<span class="pt-tag">Nada vindo. <b>${esc(p.depois[0].linha)}</b> costuma passar ~${ptHora(p.depois[0].min)}</span>`
+                      : '<span class="meta">Nada vindo agora</span>');
+    return `<button type="button" class="pt-card${i?"":" um"}" onclick="abrirPonto(pontosD.pontos[${i}])">
+      <span class="pt-pe">${ptPe(p.pe, d.pos ? distM(d.pos,[p.lat,p.lon]) : p.alvo_m)}</span>
+      <span class="pt-m"><span class="pt-n">${esc(nomeBonito(p.nome))}</span><span class="pt-tags">${tags}</span></span></button>`;
+  }).join("") || '<div class="vazio">Nenhum ponto a menos de 3 km daqui.</div>';
+  const pes = (est.pessoas||[]).filter(p=>p.ativo!==false);
+  const quem = pes.length > 1 && !d.centro ? `<div class="pt-pes">${pes.map((p,i)=>
+    `<span class="chip${p.nome===d.pessoa?" on":""}" onclick="trocarPessoaPontos(est.pessoas.filter(p=>p.ativo!==false)[${i}].id)">${esc(p.nome)}</span>`).join("")}</div>` : "";
+  return topo(d.centro ? "Pontos nesta área" : "Pontos perto de você", resumo) + `<div class="corpo">
+    ${quem}${d.aviso ? `<div class="pt-aviso">${esc(d.aviso)}</div>` : ""}${cards}
+    <div class="row">${area}${d.centro ? '<button class="bt sm" type="button" onclick="pontosPertoDeMim()">Perto de mim</button>' : ""}</div>
+    <p class="hint" style="margin-top:10px">${ptIdade(d)}.</p></div>`;
+}
+function ptSub(o){
+  const t = o.tempo||{};
+  const partes = [];
+  if (o.termina) partes.push("Termina aqui");
+  if (o.no_terminal) partes.push("Parado no terminal, sem hora de sair");
+  else if (t.como === "da") partes.push(`Dá tempo: saia em até ${t.sair_min} min`);
+  else if (t.como === "saia") partes.push("Saia agora");
+  else if (t.como === "nao_da") partes.push("Não dá tempo a pé");
+  if (o.hora_saida) partes.push(`Sai do terminal às ${o.hora_saida}, segundo a cidade`);
+  else if (o.saida) partes.push("Hora de saída anunciada pela cidade");
+  else if (o.fonte === "cidade") partes.push("Previsão da cidade");
+  if (o.sem_sinal_s) partes.push(`Sem sinal há ${fmtIdade(o.sem_sinal_s)}, estimado`);
+  else if (!partes.length && o.ao_vivo && !o.saida) partes.push("A "+fmtDist(o.dist_m));
+  return esc(partes.slice(0,2).join(" · "));
+}
+function ptOnibus(o, hero, i){
+  const tempo = o.no_terminal || o.eta_min == null ? '<span class="meta">sem hora</span>' : ptMin(o.eta_min);
+  const dentro = `<span class="pt-l">${esc(o.linha)}</span><span class="pt-m"><span class="pt-n">${esc(nomeBonito(o.destino)||"Linha "+o.linha)}</span>
+    <span class="meta">${ptSub(o)}</span></span><span class="pt-t">${tempo}</span>`;
+  const alvo = hero ? "pontoD.destaque.id" : `pontoD.vindo[${i}].id`;
+  // só os ônibus acompanhados têm posição e rota para mostrar
+  return o.ao_vivo ? `<button type="button" class="${hero?"pt-hero":"pt-row"}" onclick="selecionarOnibus(${alvo})">${dentro}</button>`
+                   : `<div class="${hero?"pt-hero":"pt-row"}" style="cursor:default">${dentro}</div>`;
+}
+function ptDepois(h){
+  const txt = {alta:"Chance alta", as_vezes:"Às vezes passa", aprendendo:"Ainda aprendendo"}[h.situacao];
+  const bolas = h.dias <= 8 ? `<span class="pt-dias ${h.situacao}" aria-hidden="true">${Array.from({length:h.dias},(_, i)=>`<i class="${i<h.vezes?"on":""}"></i>`).join("")}</span>` : "";
+  const faixa = h.ate - h.de >= 4 ? `<span class="meta">${ptHora(h.de)} a ${ptHora(h.ate)}</span>` : "";
+  return `<div class="pt-row"><span class="pt-l">${esc(h.linha)}</span><span class="pt-m"><span class="pt-n">${txt}</span>
+    <span class="meta">${bolas}${h.vezes} de ${h.dias} ${h.dias===1 ? ["dia útil","sábado","domingo ou feriado"][h.tipo] : PT_DIAS[h.tipo]}</span>
+    <span class="meta" style="display:block">${esc(nomeBonito(h.destino))}</span></span>
+    <span class="pt-t">~${ptHora(h.min)}${faixa}</span></div>`;
+}
+function htmlPonto(){
+  const d = pontoD, pe = d && d.ok && d.pe;
+  const sub = pontosErro ? "Não deu para carregar. Tento de novo em instantes." : !d ? "Vendo o que vem…" : !d.ok ? "Não deu para carregar agora"
+    : pe ? (pe.no_ponto ? "Você está neste ponto" : `${Math.max(1,Math.round(pe.min))} min a pé, ${fmtDist(pe.dist_m)}`)
+    : d.pos ? "Longe de você" : "Sem a sua posição";
+  const topo = `<div class="topo"><button class="btn-x" type="button" title="Voltar aos pontos" onclick="fecharPonto()"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-back"/></svg></button>
+    <div><h2><span class="t">${esc(nomeBonito(pontoSel.nome))}</span></h2><div class="meta">${sub}</div></div></div>`;
+  if (!d || !d.ok) return topo;
+  const linhas = d.acompanhadas.join(", ");
+  const depois = d.depois.length ? d.depois.map(ptDepois).join("")
+    : `<p class="hint" style="margin-top:6px">${linhas ? `O app ainda não viu a ${esc(linhas)} passar aqui nas próximas 4 horas, em dias como hoje.`
+        : "O app só aprende os horários das linhas marcadas na aba Ônibus, e nenhuma passa aqui."}</p>`;
+  const nada = !d.destaque && !d.vindo.length;
+  return topo + `<div class="corpo">
+    ${d.aviso ? `<div class="pt-aviso">${esc(d.aviso)}</div>` : ""}
+    ${d.destaque ? ptOnibus(d.destaque, true) : ""}
+    ${nada ? '<p class="hint" style="margin-top:14px">Nenhum ônibus vindo agora.</p>' : ""}
+    ${d.vindo.length ? `<div class="pt-sec">${d.destaque ? "Também vindo" : "Vindo"}</div>${d.vindo.map((o,i)=>ptOnibus(o,false,i)).join("")}` : ""}
+    <div class="pt-sec">Costuma passar mais tarde</div>${depois}
+    ${pe && d.idade_s >= 90 ? `<p class="hint" style="margin-top:10px">${ptIdade(d)}.</p>` : ""}</div>`;
+}
+
 /* ------------------------------------------------ painel inferior (mobile) */
 /* No celular os painéis do mapa são "gavetas": arraste para baixo para
    recolher (fica só o título) e para cima para abrir. Tocar no mapa também
    recolhe, para o mapa ocupar a tela sem fechar a seleção. */
+const PAINEIS = ["rota-info", "trajetos-sheet", "pontos-sheet"];
 const EH_CELULAR = () => window.matchMedia("(max-width: 899px)").matches;
 function painelMinimizado(el){ return !!el && el.classList.contains("min"); }
 
 function abrirPainel(el){
   if (!el) return;
-  // no celular os dois ocupam o mesmo lugar: abre um, fecha o outro
-  if (EH_CELULAR()) ["rota-info", "trajetos-sheet"].filter(id=>id!==el.id)
+  // ocupam o mesmo lugar: abre um, fecha os outros
+  PAINEIS.filter(id=>id!==el.id)
     .forEach(id=>fecharPainel(document.getElementById(id)));
   const jaAberto = el.style.display === "block";
   el.style.display = "block";
@@ -1574,8 +1861,10 @@ function abrirPainel(el){
 }
 function fecharPainel(el){
   if (!el) return;
+  if (el.id === "pontos-sheet" && el.style.display === "block") pontosMin = painelMinimizado(el);
   el.style.display = "none";
   el.classList.remove("min", "oculto", "grande");
+  if (el.id === "pontos-sheet") desenharPontos();
 }
 function minimizarPainel(el){
   if (!el || !EH_CELULAR() || painelMinimizado(el)) return;
@@ -1823,7 +2112,7 @@ async function carregarDiario(){
   }).join("") : '<div class="vazio">Nenhuma viagem registrada ainda. A primeira aparece quando uma viagem terminar.</div>';
 }
 /* ------------------------------------------------ aprendizado */
-const AP_TIPOS = ["Dias úteis","Sábado","Domingo"], AP_TIPO_TXT = ["dia útil","sábado","domingo"];
+const AP_TIPOS = ["Dias úteis","Sábado","Domingo e feriado"], AP_TIPO_TXT = ["dia útil","sábado","domingo ou feriado"];
 const AP_COR = {vai:"#37b169", as_vezes:"#f5a524", nao_vai:"#e5484d", aprendendo:"#3d7dff", "":"#8a94a6"};
 const AP_TXT = {vai:"vai", as_vezes:"depende", nao_vai:"não costuma ir", aprendendo:"ainda aprendendo", "":"sem leitura"};
 const AP_SINAL = {vai:"✓", as_vezes:"~", nao_vai:"✕", aprendendo:"·"};
@@ -1899,7 +2188,7 @@ function renderAprendizado(){
     `<label class="chip ${String(f)===String(ap.faixa)?"on":""}" onclick="apMudou({faixa:'${f}'})">${f===""?"Dia todo":apFaixa(f)}</label>`).join("");
   const desde = d.desde ? new Date(d.desde*1000).toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"}) : "";
   document.getElementById("ap-resumo").textContent = d.viagens_tipo
-    ? `${apNum(d.viagens_tipo,"viagem gravada","viagens gravadas")} em ${apNum(d.dias, AP_TIPO_TXT[ap.tipo], ["dias úteis","sábados","domingos"][ap.tipo])}. Gravando desde ${desde}.`
+    ? `${apNum(d.viagens_tipo,"viagem gravada","viagens gravadas")} em ${apNum(d.dias, AP_TIPO_TXT[ap.tipo], ["dias úteis","sábados","domingos e feriados"][ap.tipo])}. Gravando desde ${desde}.`
       + (d.dias < d.dias_min ? ` Com ${d.dias_min} dias ele começa a concluir.` : "")
     : `Nenhuma viagem gravada em ${AP_TIPO_TXT[ap.tipo]} ainda. A primeira aparece quando um ônibus terminar o percurso com o app ligado.`;
   const frases = apFrases(faixas);
@@ -2210,11 +2499,12 @@ function aprimorarDatalist(inp){
 
 setInterval(()=>carregarMapa(), 12000);
 setInterval(()=>{ if (document.getElementById("s-onibus").classList.contains("on")) carregarOnibus(); }, 12000);
+setInterval(atualizarPontos, 20000);
 setInterval(laçoMapa, 15000);
 setInterval(carregarEstado, 60000);
 // o celular congela a página em segundo plano: ao voltar, atualiza na hora
 document.addEventListener("visibilitychange", ()=>{
-  if (!document.hidden && est){ carregarMapa(); carregarEstado(); }
+  if (!document.hidden && est){ carregarMapa(); carregarEstado(); atualizarPontos(); }
 });
 
 (async function init(){
@@ -2226,6 +2516,11 @@ document.addEventListener("visibilitychange", ()=>{
   await carregarMapa(true);
   carregarOnibus();
   laçoMapa();
+  // com uma viagem em andamento o mapa é dela: a lista começa recolhida
+  pontosMin = rastreiosLive.length > 0;
+  pontosErro = true; voltarPontos(); pontosErro = false;
+  renderPontos();
+  carregarPontos();
 })();
 </script>
 </body>
