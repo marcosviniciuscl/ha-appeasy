@@ -183,6 +183,7 @@ def test_costuma_passar_nao_repete_quem_ja_vem(m):
     m.motor.ciclo()
     assert [x["min"] for x in no_ponto(m)["depois"]] == [12 * 60 + 12, 13 * 60 + 12]
     m.bus = {"b1": 1000}                    # chega às ~12:10
+    m.agora += timedelta(minutes=1)
     m.motor.ciclo()
     assert [x["min"] for x in no_ponto(m)["depois"]] == [13 * 60 + 12]
 

@@ -61,7 +61,7 @@ def test_teresina_linhas_e_paradas(teresina):
 
 def test_trocar_de_cidade_limpa_os_caches():
     # os códigos se repetem entre cidades
-    api._paradas_linha_cache[1] = api._paradas_iti_cache[1] = (0, [])
+    api._guardar("iti", 1, 1000, lambda: ["feira"])
     api.configurar(cidade="teresina")
-    assert not api._paradas_linha_cache and not api._paradas_iti_cache
+    assert api._guardar("iti", 1, 1000, lambda: ["teresina"]) == ["teresina"]
     api.configurar(cidade=api.CIDADE_PADRAO)

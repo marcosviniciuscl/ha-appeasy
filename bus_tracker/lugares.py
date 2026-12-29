@@ -13,7 +13,9 @@ import unicodedata
 import requests
 
 import cidade
+import consultas
 import geo
+import guardado
 import ha
 import pontos
 import siumobile as api
@@ -26,8 +28,7 @@ TIMEOUT = 10
 AREA_GRAUS = 0.35           # em volta do centro da cidade
 CIDADE_M = 13000
 _NUMERO = re.compile(r"\d+\s*$")
-TTL = 24 * 3600
-_cache = {}
+TTL = 30 * guardado.DIA_S
 _lock = threading.Lock()
 _ultima = 0.0
 
@@ -90,11 +91,11 @@ def buscar(q, centro):
     q = " ".join(str(q or "").split())[:200]
     if len(q) < 3 or not centro:
         return [], False
-    chave = (_simples(q), round(centro[0], 1), round(centro[1], 1))
+    chave = f"{_simples(q)}|{centro[0]:.1f}|{centro[1]:.1f}"
     with _lock:
-        c = _cache.get(chave)
-        if c and time.time() - c[0] < TTL:
-            return c[1], False
+        salvo, ts = guardado.pegar("endereco", chave)
+        if salvo and time.time() - ts < TTL:
+            return salvo, False
         lat, lon = centro
         params = {
             "q": q, "format": "jsonv2", "limit": 15, "countrycodes": "br", "bounded": 1,
@@ -104,6 +105,7 @@ def buscar(q, centro):
             for tentativa in (0, 1):
                 time.sleep(max(0.0, min(1.0, _ultima + 1.0 - time.time())) + 2 * tentativa)
                 _ultima = time.time()
+                consultas.contar("endereco")
                 r = requests.get(URL, timeout=TIMEOUT, headers={"User-Agent": UA}, params=params)
                 # às vezes responde 629 sem motivo; recusa de verdade (4xx) não se repete
                 if r.status_code == 200 or r.status_code < 500:
@@ -131,9 +133,8 @@ def buscar(q, centro):
                 saida.append(novo)
         # primeiro a cidade, depois as vizinhas
         saida = sorted(saida, key=lambda y: geo.haversine(centro, (y["lat"], y["lon"])) > CIDADE_M)[:6]
-        if len(_cache) > 300:
-            _cache.clear()
-        _cache[chave] = (time.time(), saida)
+        if saida:
+            guardado.por("endereco", chave, saida)
         return saida, False
 
 

@@ -26,6 +26,7 @@ log = logging.getLogger("bus_tracker")
 import store
 from engine import Motor
 import cidade as linhas_cidade
+import consultas
 import diario
 import ha
 import modelos
@@ -62,6 +63,7 @@ def laco_poll(motor, intervalo_fn):
             motor.avaliar_trajetos()
             motor.guardar_viagens()
             motor.treinar_modelos()
+            consultas.salvar()
         except Exception as e:
             log.exception(f"erro no ciclo: {e}")
             motor.registrar(f"erro no ciclo: {e}", "error")
@@ -82,6 +84,7 @@ def laco_rastreio(motor):
 
 def main():
     cfg = store.carregar()
+    consultas.carregar()
     percurso.carregar()
     tempos.carregar()
     saidas.carregar()
@@ -116,6 +119,7 @@ def main():
         linhas_brutas = re.split(r"[,;\s]+", str(linhas_brutas))
     linhas_extras = [str(s).strip() for s in linhas_brutas if str(s).strip()]
     motor = Motor(cfg, store.salvar, linhas_extras=linhas_extras)
+    consultas.fuso = motor.fuso
 
     if not ha.token():
         log.error("Sem token do Supervisor: confira 'homeassistant_api: true' no config.yaml")
@@ -148,6 +152,7 @@ def main():
             tempos.salvar(force=True)
             saidas.salvar(force=True)
             linhas_cidade.salvar(force=True)
+            consultas.salvar(force=True)
             voltas.fechar_todas()
         except Exception:
             pass

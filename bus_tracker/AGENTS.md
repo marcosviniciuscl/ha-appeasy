@@ -26,6 +26,8 @@ guia a pessoa até descer. O comportamento para o usuário está em `DOCS.md`.
 | `chance.py` | Chance e hora provável num ponto, de `voltas` e `saidas`; só lê |
 | `feriados.py` | Feriado conta como domingo em `saidas.tipo_do_dia` |
 | `siumobile.py` | Cliente da API da cidade |
+| `guardado.py` | Cache em disco do que quase não muda (`/data/guardado/`) |
+| `consultas.py` | Conta as consultas por tipo e hora (`/data/consultas.json`) |
 | `rotas.py`, `geo.py` | Caminhada por ruas (OSRM) e geometria |
 | `ha.py` | REST e eventos do Home Assistant |
 | `store.py` | Configuração e padrões (`/data/bus_tracker.json`) |
@@ -106,6 +108,9 @@ segundo detecta embarque, passagem no ponto e chegada.
     Linha sem hora prevista vai em `sem_hora`, sem hora inventada.
 28. `treino.py` conta o andamento pela saída padrão, uma linha JSON por passo (`_avisar`); etapa nova
     muda também `modelos.ETAPAS`. Não use `print` para outra coisa ali.
+29. O dono quer o mínimo de consultas à cidade. O que não muda passa por `guardado.lembrar`. Posição a
+    cada ciclo só de itinerário com ônibus; os outros esperam (`SEM_ONIBUS_S`, `DESCOBRIR_S`). Consulta
+    nova entra em `consultas.TIPOS`. Ciclo sem consulta não prova nada: não mexe em `vazias` nem em `erro_ciclo`.
 
 ## Testar
 

@@ -144,7 +144,11 @@ def passo():
         sigla = _frente.pop(0) if _frente else min(linhas, key=lambda s: _olhou.get(s, [0])[0], default=None)
         if sigla is None or (_olhou.get(sigla, [0])[0] > agora):
             return PAUSA_DEPOIS_S
-    cods = api.itinerarios_da_linha(linhas[sigla], sigla)
+    try:
+        cods = api.itinerarios_da_linha(linhas[sigla], sigla)
+    except Exception as e:          # uma linha com erro não pode travar a fila
+        log.debug("linha %s: %s", sigla, e)
+        cods = []
     for c in cods:
         ver(sigla, c)
     with _lock:
@@ -201,6 +205,21 @@ def andamento():
         return {"vistas": 0, "total": 0}
     with _lock:
         return {"vistas": len(siglas & set(_olhou)), "total": len(siglas)}
+
+
+def perto(lat, lon, raio):
+    """Paradas em volta de um lugar. Pergunta à cidade só se ainda falta conhecer linhas
+    ou se nada guardado fica ali."""
+    aqui = [p for p in paradas() if geo.haversine((lat, lon), (p["lat"], p["lon"])) <= raio]
+    n = andamento()
+    if aqui and n["total"] and n["vistas"] >= n["total"]:
+        return aqui
+    try:
+        return aqui + api.paradas_proximas(lat, lon, raio)
+    except Exception:
+        if not aqui:
+            raise
+        return aqui
 
 
 def paradas():

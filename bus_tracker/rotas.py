@@ -6,30 +6,28 @@ de rota.
 """
 
 import logging
-import threading
-import time
 
 import requests
 
+import consultas
 import geo
+import guardado
 
 log = logging.getLogger("bus_tracker.rotas")
 
 OSRM_BASE = "https://routing.openstreetmap.de/routed-foot"
 TIMEOUT = 8
 FATOR_FALLBACK = 1.3
-TTL = 6 * 3600
+TTL = 30 * guardado.DIA_S
+PERTO_M = 150           # daqui em diante, cada passo conta
 
 _base = OSRM_BASE
-_cache = {}
-_lock = threading.Lock()
 
 
 def configurar(base=None):
     global _base
     if base:
         _base = base.strip().rstrip("/")
-        _cache.clear()
 
 
 def _perfil():
@@ -38,9 +36,10 @@ def _perfil():
     return "foot" if "routed-foot" in _base else "driving"
 
 
-def _chave(a, b):
-    # ~11 m de precisão: aumenta muito o acerto do cache enquanto a pessoa anda
-    return (round(a[0], 4), round(a[1], 4), round(b[0], 5), round(b[1], 5))
+def _origem(a, b):
+    """Origem arredondada para ~25 m (~10 m perto do ponto), para a rota guardada servir de novo."""
+    grade = 10000 if geo.haversine(a, b) < PERTO_M else 4000
+    return tuple(round(x * grade) / grade for x in a)
 
 
 def _osrm(origem, destino):
@@ -48,6 +47,7 @@ def _osrm(origem, destino):
     # muito melhor que "driving" para caminhada).
     coords = f"{origem[1]},{origem[0]};{destino[1]},{destino[0]}"
     url = f"{_base}/route/v1/{_perfil()}/{coords}?overview=full&geometries=geojson"
+    consultas.contar("caminhada")
     r = requests.get(url, timeout=TIMEOUT)
     r.raise_for_status()
     d = r.json()
@@ -61,23 +61,20 @@ def _osrm(origem, destino):
     return {"dist_m": dist, "pontos": pts, "fonte": "ruas"}
 
 
-def caminhada(origem, destino, forcar=False):
-    """{dist_m, pontos:[[lat,lon]], fonte}. Cacheado por 6 h."""
+def caminhada(origem, destino):
+    """{dist_m, pontos:[[lat,lon]], fonte}. Guardado em disco; a linha reta de uma falha, não."""
     if not origem or not destino:
         return None
-    chave = _chave(origem, destino)
-    with _lock:
-        c = _cache.get(chave)
-    if c and not forcar and (time.time() - c[0]) < TTL:
-        return c[1]
-    info = None
-    try:
-        info = _osrm(origem, destino)
-    except Exception as e:
-        log.debug(f"OSRM falhou ({origem}->{destino}): {e}")
-    if not info:
-        dist = geo.haversine(origem, destino) * FATOR_FALLBACK
-        info = {"dist_m": dist, "pontos": [list(origem), list(destino)], "fonte": "reta"}
-    with _lock:
-        _cache[chave] = (time.time(), info)
-    return info
+    a, b = _origem(origem, destino), (round(destino[0], 5), round(destino[1], 5))
+
+    def buscar():
+        try:
+            return _osrm(a, b)
+        except Exception as e:
+            log.debug(f"OSRM falhou ({a}->{b}): {e}")
+            return None
+    info = guardado.lembrar("caminhada", f"{_base}|{a}|{b}", TTL, buscar)
+    if info:
+        return info
+    return {"dist_m": geo.haversine(origem, destino) * FATOR_FALLBACK,
+            "pontos": [list(origem), list(destino)], "fonte": "reta"}

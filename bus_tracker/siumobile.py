@@ -24,6 +24,9 @@ import time
 
 import requests
 
+import consultas
+import guardado
+
 log = logging.getLogger("bus_tracker.api")
 
 TIMEOUT = 12
@@ -74,9 +77,9 @@ _estado = {
 }
 _lock = threading.Lock()
 
-_linhas_cache = {"ts": 0.0, "dados": []}
-LINHAS_TTL = 1800  # 30 min
-_rota_cache = {}
+FIXO_S = guardado.DIA_S         # linhas, traçados e paradas: confere uma vez por dia
+PERTO_S = 7 * guardado.DIA_S    # paradas em volta de um lugar
+_rota_cache = {}                # cod_it -> (pontos guardados, Rota)
 
 
 def cidades():
@@ -107,12 +110,9 @@ def configurar(cidade=None, base=None, praca=None, pacote=None):
         if pacote:
             _estado["pacote"] = pacote.strip()
         # troca de cidade invalida os caches
-        _linhas_cache.update(ts=0.0, dados=[])
+        guardado.limpar()
         _rota_cache.clear()
-        _proximas_cache.clear()
         _previsoes_cache.clear()
-        _paradas_iti_cache.clear()
-        _paradas_linha_cache.clear()
     log.info("SIUMobile: cidade=%s base=%s praca=%s pacote=%s",
              _estado["cidade"], _estado["base"], _estado["praca"], _estado["pacote"])
 
@@ -151,7 +151,14 @@ def _jsonp(texto, nome):
     return json.loads(m.group(1))
 
 
+def _guardar(o_que, cod, ttl, buscar):
+    """`guardado.lembrar` separado por cidade: os códigos se repetem entre elas."""
+    return guardado.lembrar("cidade" if o_que != "perto" else "perto",
+                            f"{_estado['base']}|{_estado['praca']}|{o_que}|{cod}", ttl, buscar)
+
+
 def _get(caminho):
+    consultas.da_cidade(caminho)
     cabecalhos = {
         "User-Agent": _UA,
         "X-Requested-With": _estado["pacote"],
@@ -167,10 +174,12 @@ def _get(caminho):
 # Linhas
 # ---------------------------------------------------------------------------
 
-def buscar_linhas(forcar=False):
+def buscar_linhas():
     """Lista de {'cod', 'sgl', 'nom'} de todas as linhas."""
-    if not forcar and _linhas_cache["dados"] and (time.time() - _linhas_cache["ts"]) < LINHAS_TTL:
-        return _linhas_cache["dados"]
+    return _guardar("linhas", "", FIXO_S, _buscar_linhas)
+
+
+def _buscar_linhas():
     dados = _jsonp(_get("/buscarLinhas/retornoJSONListaLinhas"), "retornoJSONListaLinhas")
     linhas = []
     for token in re.findall(r"\{[^{}]+\}", ",".join(dados.get("linhas", []))):
@@ -184,7 +193,6 @@ def buscar_linhas(forcar=False):
             l["cod"] = int(l["cod"])
         except Exception:
             pass
-    _linhas_cache.update(ts=time.time(), dados=linhas)
     return linhas
 
 
@@ -200,61 +208,56 @@ def linha_por_sigla(sigla):
 # Paradas
 # ---------------------------------------------------------------------------
 
-def paradas_da_linha(cod_linha):
-    """Paradas ordenadas da linha (cod, end, sent) — sem coordenadas."""
-    d = _jsonp(_get(f"/V3/buscarParadasPorLinha/{cod_linha}/0/{_praca()}/retornoJSON"),
-               "retornoJSON")
-    return d.get("paradas", [])
-
-
-def paradas_proximas(lat, lon, raio_m=1000, ttl=600):
-    """Paradas próximas a um ponto, COM coordenadas (x=lon, y=lat).
-
-    Cacheado por `ttl` (10 min) porque é chamado muitas vezes ao varrer o
-    traçado da linha para achar a parada de embarque.
-    """
-    try:
-        raio_m = max(100, int(raio_m))
-    except (TypeError, ValueError):
-        raio_m = 1000
-    chave = (round(float(lat), 4), round(float(lon), 4), raio_m)
-    agora = time.time()
-    cache = _proximas_cache.get(chave)
-    if cache and (agora - cache[0]) < ttl:
-        return cache[1]
-    d = _jsonp(_get(f"/buscarParadasProximas/{lon}/{lat}/{raio_m}/retornoJSON"), "retornoJSON")
+def _com_lugar(paradas, cor=False):
     saida = []
-    for p in d.get("paradas", []):
+    for p in paradas:
         try:
             saida.append({
                 "cod": p.get("cod"),
                 "nome": (p.get("desc") or "").strip(),
                 "lat": float(p["y"]),
                 "lon": float(p["x"]),
+                **({"cor": p.get("cor")} if cor else {}),
             })
         except (KeyError, TypeError, ValueError):
             continue
-    _proximas_cache[chave] = (agora, saida)
-    if len(_proximas_cache) > 4000:
-        for k in sorted(_proximas_cache, key=lambda k: _proximas_cache[k][0])[:1000]:
-            _proximas_cache.pop(k, None)
     return saida
 
 
-def itinerarios_da_linha(cod_linha, sigla, amostras=5):
-    """codItinerários ativos: consulta previsões em paradas espalhadas pela linha."""
+def paradas_da_linha(cod_linha):
+    """Paradas ordenadas da linha (cod, end, sent) — sem coordenadas."""
+    return _guardar("ordem", cod_linha, FIXO_S, lambda: _jsonp(
+        _get(f"/V3/buscarParadasPorLinha/{cod_linha}/0/{_praca()}/retornoJSON"),
+        "retornoJSON").get("paradas", []))
+
+
+def paradas_proximas(lat, lon, raio_m=1000):
+    """Paradas próximas a um ponto, COM coordenadas (x=lon, y=lat).
+
+    O lugar é arredondado para ~100 m, para a resposta guardada servir de novo.
+    """
     try:
-        paradas = paradas_da_linha(cod_linha)
-    except Exception as e:
-        log.warning(f"linha {sigla}: paradas falharam — {e}")
-        return []
+        raio_m = max(100, int(raio_m))
+    except (TypeError, ValueError):
+        raio_m = 1000
+    lat, lon = round(float(lat), 3), round(float(lon), 3)
+    return _guardar("perto", f"{lat},{lon},{raio_m}", PERTO_S, lambda: _com_lugar(_jsonp(
+        _get(f"/buscarParadasProximas/{lon}/{lat}/{raio_m}/retornoJSON"), "retornoJSON").get("paradas", []))) or []
+
+
+def itinerarios_da_linha(cod_linha, sigla, amostras=5):
+    """codItinerários ativos: consulta previsões em paradas espalhadas pela linha.
+
+    Levanta erro se a cidade não respondeu a nenhuma: isso não é linha sem ônibus.
+    """
+    paradas = paradas_da_linha(cod_linha)
     if not paradas:
         return []
     n = len(paradas)
     idx = sorted({0, n // 4, n // 2, 3 * n // 4, n - 1})
     if amostras < len(idx):
         idx = idx[:amostras]
-    codigos = set()
+    codigos, erro, respostas = set(), None, 0
     for i in idx:
         cod = paradas[i].get("cod")
         if cod is None:
@@ -262,12 +265,16 @@ def itinerarios_da_linha(cod_linha, sigla, amostras=5):
         try:
             d = _jsonp(_get(f"/V3/buscarPrevisoes/{cod}/false/0/{_praca()}/retornoJSON"),
                        "retornoJSON")
-        except Exception:
+        except Exception as e:
+            erro = e
             continue
+        respostas += 1
         for p in d.get("previsoes", []):
             if norm_sigla(p.get("sgLin")) == norm_sigla(sigla) and p.get("codItinerario"):
                 codigos.add(int(p["codItinerario"]))
         time.sleep(0.1)
+    if erro and not respostas:
+        raise erro
     return sorted(codigos)
 
 
@@ -282,51 +289,21 @@ def veiculos_do_itinerario(cod_it):
     return d.get("veiculos", [])
 
 
-def paradas_do_itinerario(cod_it, ttl=6 * 3600):
+def paradas_do_itinerario(cod_it):
     """Paradas de um itinerário, COM coordenadas e na ordem da rota.
 
     Endpoint: buscarParadasPorItiComCoordenadas (sem prefixo V3 e sem praça).
     """
-    agora = time.time()
-    cache = _paradas_iti_cache.get(cod_it)
-    if cache and (agora - cache[0]) < ttl:
-        return cache[1]
-    d = _jsonp(_get(f"/buscarParadasPorItiComCoordenadas/{cod_it}/0/retornoJSONPontosItinerario"),
-               "retornoJSONPontosItinerario")
-    saida = []
-    for p in d.get("paradas", []):
-        try:
-            saida.append({
-                "cod": p.get("cod"),
-                "nome": (p.get("desc") or "").strip(),
-                "lat": float(p["y"]),
-                "lon": float(p["x"]),
-                "cor": p.get("cor"),
-            })
-        except (KeyError, TypeError, ValueError):
-            continue
-    if saida:           # vazio costuma ser falha da cidade
-        _paradas_iti_cache[cod_it] = (agora, saida)
-    return saida
+    return _guardar("iti", cod_it, FIXO_S, lambda: _com_lugar(_jsonp(
+        _get(f"/buscarParadasPorItiComCoordenadas/{cod_it}/0/retornoJSONPontosItinerario"),
+        "retornoJSONPontosItinerario").get("paradas", []), cor=True)) or []
 
 
-def paradas_com_coordenadas(cod_linha, ttl=6 * 3600):
-    """Todas as paradas de uma linha, COM coordenadas (cacheado)."""
-    agora = time.time()
-    cache = _paradas_linha_cache.get(cod_linha)
-    if cache and (agora - cache[0]) < ttl:
-        return cache[1]
-    d = _jsonp(_get(f"/V3/buscarParadasPorLinhaComCoordenadas/{cod_linha}/0/{_praca()}/retornoJSONH"),
-               "retornoJSONH")
-    saida = []
-    for p in d.get("paradas", []):
-        try:
-            saida.append({"cod": p.get("cod"), "nome": (p.get("desc") or "").strip(),
-                          "lat": float(p["y"]), "lon": float(p["x"]), "cor": p.get("cor")})
-        except (KeyError, TypeError, ValueError):
-            continue
-    _paradas_linha_cache[cod_linha] = (agora, saida)
-    return saida
+def paradas_com_coordenadas(cod_linha):
+    """Todas as paradas de uma linha, COM coordenadas."""
+    return _guardar("linha", cod_linha, FIXO_S, lambda: _com_lugar(_jsonp(
+        _get(f"/V3/buscarParadasPorLinhaComCoordenadas/{cod_linha}/0/{_praca()}/retornoJSONH"),
+        "retornoJSONH").get("paradas", []), cor=True)) or []
 
 
 def previsoes_da_parada(cod_parada, acessiveis=False):
@@ -370,28 +347,29 @@ def previsoes_recentes(cod_parada, ttl=60):
 
 _previsoes_cache = {}
 previsoes_falhas = set()     # paradas cuja última consulta falhou
-_paradas_iti_cache = {}
-_paradas_linha_cache = {}
-_proximas_cache = {}
 
 
-def rota_do_itinerario(cod_it, ttl=6 * 3600):
-    """Traçado (Rota) de um itinerário — cacheado por 6 h."""
-    agora = time.time()
-    cache = _rota_cache.get(cod_it)
-    if cache and (agora - cache[0]) < ttl:
-        return cache[1]
+def _buscar_tracado(cod_it):
     d = _jsonp(_get(f"/V3/buscarItinerario/{cod_it}/0/{_praca()}/retornoJSON"), "retornoJSON")
     pts = []
     for p in d.get("itinerarios", []):
         try:
-            pts.append((float(p["coordY"]), float(p["coordX"])))
+            pts.append([float(p["coordY"]), float(p["coordX"])])
         except (KeyError, TypeError, ValueError):
             continue
-    if len(pts) < 2:
+    return pts if len(pts) >= 2 else []
+
+
+def rota_do_itinerario(cod_it):
+    """Traçado (Rota) de um itinerário, ou None."""
+    pts = _guardar("tracado", cod_it, FIXO_S, lambda: _buscar_tracado(cod_it))
+    if not pts:
         return None
+    cache = _rota_cache.get(cod_it)
+    if cache and cache[0] == pts:
+        return cache[1]
     # import tardio para não criar ciclo
     from geo import Rota
     rota = Rota(pts)
-    _rota_cache[cod_it] = (agora, rota)
+    _rota_cache[cod_it] = (pts, rota)
     return rota

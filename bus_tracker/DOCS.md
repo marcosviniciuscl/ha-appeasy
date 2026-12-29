@@ -226,6 +226,14 @@ usam as viagens gravadas.
 O mapa mostra só a rota do ônibus da sua viagem, até o destino. Toque em outro
 ônibus para ver a dele; o traçado oficial aparece pontilhado quando é diferente.
 
+## Consultas à cidade
+
+O App pergunta o mínimo ao sistema da cidade. A posição dos ônibus que estão no mapa é lida
+a cada 30 s. Linha sem ônibus é procurada a cada 5 min, ou a cada 1 min perto dos horários em
+que ela costuma sair e no horário dos seus trajetos. Linhas, rotas e pontos ficam guardados e
+são conferidos uma vez por dia. Em **Ajustes → Consultas à cidade** você vê quantas foram por
+dia e pode mandar conferir tudo na hora.
+
 ## Diário de viagem
 
 Em **Ajustes → Diário de viagem** ficam as últimas 60 viagens: a hora prevista e a hora

@@ -578,6 +578,12 @@
             bottom:auto;width:370px;max-height:calc(100vh - 110px)}
     .leaflet-bottom{bottom:10px}
   }
+  .cq{display:flex;align-items:center;gap:10px;padding:5px 0;font-size:14px}
+  .cq span{width:112px;flex:none}
+  .cq span.lg{width:auto;flex:1}
+  .cq i{flex:1;height:8px;border-radius:4px;background:rgba(128,140,160,.2);overflow:hidden}
+  .cq u{display:block;height:100%;border-radius:4px;background:#3d7dff}
+  .cq b{min-width:52px;text-align:right;font-variant-numeric:tabular-nums}
   .rs-cx{display:grid;grid-template-columns:1fr 1fr;gap:14px 16px}
   .rs b{display:block;font-size:22px;line-height:1.2;font-variant-numeric:tabular-nums}
   .rs span{font-size:12.5px;color:var(--txt2)}
@@ -904,6 +910,13 @@
       <div id="lista-diario"></div>
     </div>
     <div class="card">
+      <h2><svg class="ic ci" viewBox="0 0 24 24"><use href="#ic-clock"/></svg>Consultas à cidade</h2>
+      <div id="consultas"></div>
+      <div class="row"><button class="bt sec sm" onclick="renovarCidade()">Conferir linhas e pontos agora</button></div>
+      <p class="hint" style="margin-top:6px">Linhas, rotas e pontos ficam guardados e são conferidos uma vez por dia. Use o botão se algo mudou hoje.</p>
+      <div class="aviso" id="consultas-msg"></div>
+    </div>
+    <div class="card">
       <h2><svg class="ic ci" viewBox="0 0 24 24"><use href="#ic-clock"/></svg>Atividade
         <button class="bt sec sm" style="margin-left:auto" onclick="copiarLogs()">Copiar logs</button>
       </h2>
@@ -967,7 +980,7 @@ function trocarAba(t){
     if (marcandoDestino || marcandoRota) cancelarModoMapa();
   }
   if (t==="onibus") carregarOnibus();
-  if (t==="ajustes") carregarDiario();
+  if (t==="ajustes"){ carregarDiario(); carregarConsultas(); }
   if (t==="aprendizado") mdVendo ? carregarModelos() : carregarAprendizado();
 }
 document.querySelectorAll(".tab-btn").forEach(b=>{ b.onclick = ()=>trocarAba(b.dataset.t); });
@@ -2672,6 +2685,26 @@ async function salvarAjustes(){
   const r = await api("/api/ajustes", corpo);
   est.ajustes = r.ajustes || est.ajustes; renderAjustes();
   msg("aj-msg", r.ok?"Ajustes salvos.":"erro", r.ok);
+}
+
+/* ------------------------------------------------ consultas à cidade */
+const CONSULTA = {posicao:"Posição dos ônibus", previsao:"Previsões nos pontos", linhas:"Lista de linhas",
+  tracado:"Rotas", paradas:"Pontos", outras:"Outras", caminhada:"Caminho a pé (outro serviço)",
+  endereco:"Endereços (outro serviço)"};
+async function carregarConsultas(){
+  const el = document.getElementById("consultas");
+  let d; try { d = await api("/api/consultas"); } catch(e){ return; }
+  const n = x => x.toLocaleString("pt-BR");
+  if (!d.dias.length){ el.innerHTML = '<div class="vazio">A contagem começa agora.</div>'; return; }
+  const maior = Math.max(1, ...d.dias.map(x=>x.total)), h = d.dias[0];
+  const nome = x => x.dia === d.hoje ? "Hoje, até agora" : new Date(x.dia+"T12:00").toLocaleDateString("pt-BR",{weekday:"short", day:"2-digit", month:"2-digit"});
+  el.innerHTML = d.dias.map(x=>`<div class="cq"><span>${nome(x)}</span><i><u style="width:${100*x.total/maior}%"></u></i><b>${n(x.total)}</b></div>`).join("")
+    + `<p class="hint" style="margin:12px 0 4px"><b>${nome(h)}</b></p>`
+    + Object.entries(h.tipos).sort((a,b)=>b[1]-a[1]).map(([t,q])=>`<div class="cq"><span class="lg">${CONSULTA[t]||esc(t)}</span><b>${n(q)}</b></div>`).join("");
+}
+async function renovarCidade(){
+  let r; try { r = await api("/api/renovar", {}); } catch(e){ r = {}; }
+  msg("consultas-msg", r.ok ? "Vou conferir tudo de novo com a cidade." : "Não deu certo. Tente de novo.", !!r.ok);
 }
 
 /* ------------------------------------------------ diário de viagem */

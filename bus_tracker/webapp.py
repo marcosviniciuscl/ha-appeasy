@@ -24,8 +24,10 @@ import requests
 import aprendizado
 import avisos
 import cidade
+import consultas
 import diario
 import geo
+import guardado
 import lugares
 import modelos
 import planejador
@@ -275,7 +277,7 @@ class Handler(BaseHTTPRequestHandler):
             # 1) paradas próximas do ponto tocado (a API ignora o raio pedido,
             #    então serve só como ponto de partida)
             try:
-                for p in api.paradas_proximas(lat, lon, raio):
+                for p in cidade.perto(lat, lon, raio):
                     _add(p)
             except Exception as e:
                 log.debug(f"paradas próximas: {e}")
@@ -311,6 +313,8 @@ class Handler(BaseHTTPRequestHandler):
         if caminho == "/api/rota_andamento":
             return self._json({"passos": planejador.andamento((parse_qs(urlparse(self.path).query).get(
                 "pedido") or [""])[0])})
+        if caminho == "/api/consultas":
+            return self._json(consultas.tela())
         if caminho == "/api/log":
             return self._json({"log": list(motor.log), "diag": list(motor.log_diag)})
         if caminho == "/api/diario":
@@ -387,6 +391,12 @@ class Handler(BaseHTTPRequestHandler):
             motor.salvar(cfg)
             motor.registrar("Ajustes atualizados")
             return self._json({"ok": True, "ajustes": cfg["ajustes"]})
+
+        if caminho == "/api/renovar":
+            guardado.renovar()
+            motor._cand_cache.clear()
+            motor.registrar("Linhas, traçados e pontos serão conferidos de novo na cidade")
+            return self._json({"ok": True})
 
         if caminho == "/api/cidade":
             escolhida = str(corpo.get("cidade") or "").strip()

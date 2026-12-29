@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.531.0
+
+- **Menos consultas à cidade**, sem mudar a posição a cada 30 s dos ônibus que estão no mapa. Linha sem
+  ônibus é procurada a cada 5 min, ou a cada 1 min perto de uma saída conhecida e no horário do trajeto.
+  Itinerário sem ônibus é consultado a cada 1 min.
+- **Ônibus que some no fim da linha** é procurado na hora nos outros sentidos.
+- **Linhas, rotas e pontos guardados em disco**: conferidos uma vez por dia. Reiniciar o App não baixa
+  tudo de novo, e uma falha da cidade não apaga o que já se sabia.
+- **Caminho a pé e endereços** ficam guardados por 30 dias. Uma falha do serviço não deixa mais a linha
+  reta guardada por 6 horas.
+- **Ônibus aberto no mapa**: a previsão da cidade vale por 30 s, em vez de ser pedida a cada 12 s.
+- **Ajustes > Consultas à cidade** mostra quantas foram por dia e por tipo, com um botão para conferir
+  linhas e pontos agora.
+
 ## 0.530.0
 
 - **Aprovação linha por linha**: o treino continua um só, mas cada linha tem o próprio placar e só usa

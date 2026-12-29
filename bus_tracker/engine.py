@@ -12,6 +12,7 @@ from zoneinfo import ZoneInfo
 import avisos
 import diario
 import geo
+import guardado
 import ha
 import modelos
 import percurso
@@ -47,6 +48,11 @@ PASSOU_M = 60
 SEM_SINAL_S = 180           # fora do terminal, posição repetida por isso não é parada
 SEM_SINAL_FOLGA_MIN = 5     # sem sinal: até quanto depois da hora prevista ainda espera
 ITINERARIO_S = 3600         # sentido da linha que não apareceu na última consulta
+DESCOBRIR_S = 300           # procura itinerários novos de uma linha
+DESCOBRIR_PERTO_S = 60      # linha sem ônibus, perto de uma saída conhecida ou do trajeto
+SEM_ONIBUS_S = 60           # posição num itinerário sem ônibus; com ônibus, todo ciclo
+PREVISAO_TELA_S = 30        # previsão da cidade com um ônibus aberto no mapa
+SAIDA_ANTES_MIN, SAIDA_DEPOIS_MIN = 10, 15     # "perto" de uma saída conhecida
 
 
 def _tz(nome):
@@ -134,7 +140,9 @@ class Motor:
         self.avisos = {}          # (regra_id, pessoa_id, bus_id) -> ts
         self.log = deque(maxlen=300)
         self.log_diag = deque(maxlen=400)   # separado para não empurrar o resto para fora
-        self.itinerarios = {}     # sigla -> {'its': [(cod_it, ts)], 'pessoas': {...}}
+        self.itinerarios = {}     # sigla -> {'its': [(cod_it, ts)], 'ts': quando procurou}
+        self._lidos = {}          # cod_it -> ts da última consulta de posição
+        self._leitura_ts = 0.0    # hora da última leitura das posições
         self.ultimo_ciclo = 0.0
         self.erro_ciclo = ""
         self.pausado = False
@@ -231,8 +239,12 @@ class Motor:
             self.registrar(self.erro_ciclo, "warning")
             return
 
-        vistos, lidos, falhou = {}, [], set()
+        vistos, lidos, falhou, olhadas = {}, [], set(), set()
         novos = 0
+        with self.lock:
+            # só quem estava na última leitura: o sumiço de um ônibus é tratado uma vez
+            onde = {vid: b["cod_it"] for vid, b in self.onibus.items() if b["ts"] >= self._leitura_ts}
+            com_bus = {b["cod_it"] for b in self.onibus.values()}
         for sigla in siglas:
             linha = catalogo.get(sigla)
             if not linha:
@@ -246,40 +258,33 @@ class Motor:
                 falhou.add(sigla)
                 continue
             if not itinerarios:
+                olhadas.add(sigla)
                 continue
-            for cod_it in itinerarios:
-                rota = None
-                try:
-                    rota = api.rota_do_itinerario(cod_it)
-                except Exception as e:
-                    log.debug(f"rota {cod_it}: {e}")
-                try:
-                    veiculos = api.veiculos_do_itinerario(cod_it)
-                except Exception as e:
-                    self.registrar(f"itinerário {cod_it}: veículos falharam ({e})", "warning")
-                    falhou.add(sigla)
-                    continue
-                if rota:
-                    lidos.append((sigla_exib, cod_it))
-                for v in veiculos:
-                    vid = v.get("numVeicGestor")
-                    if not vid:
-                        continue
-                    try:
-                        lat = float(v["lat"])
-                        lon = float(v["long"])
-                    except (KeyError, TypeError, ValueError):
-                        continue
-                    vistos[str(vid)] = (sigla_exib, cod_it, rota, lat, lon, v)
-                time.sleep(0.2)
+            # sem ônibus, a consulta espera; a folga é para o ciclo não cair um pouco antes
+            agora = time.time()
+            vez = [c for c in itinerarios if c in com_bus
+                   or not 0 <= agora - self._lidos.get(c, 0) < SEM_ONIBUS_S - 5]
+            lido = {c for c in vez if self._ler_itinerario(sigla_exib, c, vistos, lidos)}
+            sumiu = {v for v, c in onde.items() if c in lido} - set(vistos)
+            if sumiu:       # no fim da linha ele reaparece em outro sentido: olha todos já
+                resto = [c for c in itinerarios if c not in vez]
+                vez += resto
+                lido |= {c for c in resto if self._ler_itinerario(sigla_exib, c, vistos, lidos)}
+                if sumiu - set(vistos) and sigla in self.itinerarios:
+                    self.itinerarios[sigla]["ts"] = 0       # pode ser um itinerário novo
+            if len(lido) < len(vez):
+                falhou.add(sigla)
+            elif lido:
+                olhadas.add(sigla)
 
         agora = time.time()
+        self._leitura_ts = agora
         local = datetime.fromtimestamp(agora, _tz(self.cfg["ajustes"]["fuso"]))
         com_onibus = {norm_sigla(v[0]) for v in vistos.values()}
         for sigla in siglas:
             if sigla in com_onibus or sigla in falhou:
                 self.vazias.pop(sigla, None)      # leitura com falha não prova nada
-            else:
+            elif sigla in olhadas:
                 self.vazias.setdefault(sigla, agora)
         aprender = self.cfg["ajustes"].get("aprender_percurso", True)
         if vistos and aprender:       # tudo vazio pode ser falha da cidade
@@ -374,9 +379,44 @@ class Motor:
         for vid in sumidos:
             ha.remover_estado(f"device_tracker.bustracker_{vid}")
         self.ultimo_ciclo = time.time()
-        self.erro_ciclo = ""
+        if falhou or olhadas:           # num ciclo sem consulta, vale o que já se sabia
+            erro = "a cidade não respondeu" if not vistos and not olhadas else ""
+            if erro and not self.erro_ciclo:
+                self.registrar(erro, "warning")
+            self.erro_ciclo = erro
         if novos or sumidos:
             self.registrar(f"{len(vistos)} ônibus no mapa ({novos} novo(s), {len(sumidos)} saiu/saíram)")
+
+    def _ler_itinerario(self, sigla_exib, cod_it, vistos, lidos):
+        """Põe em `vistos` os ônibus de um itinerário. False se a cidade não respondeu."""
+        self._lidos[cod_it] = time.time()
+        rota = None
+        try:
+            rota = api.rota_do_itinerario(cod_it)
+        except Exception as e:
+            log.debug(f"rota {cod_it}: {e}")
+        try:
+            veiculos = api.veiculos_do_itinerario(cod_it)
+        except Exception as e:
+            self.registrar(f"itinerário {cod_it}: veículos falharam ({e})", "warning")
+            return False
+        if rota:
+            lidos.append((sigla_exib, cod_it))
+        for v in veiculos:
+            vid = v.get("numVeicGestor")
+            if not vid:
+                continue
+            try:
+                lat = float(v["lat"])
+                lon = float(v["long"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            # o mesmo ônibus em dois itinerários: fica sempre com o mesmo, qualquer que seja a ordem
+            ja = vistos.get(str(vid))
+            if not ja or ja[0] != sigla_exib or cod_it > ja[1]:
+                vistos[str(vid)] = (sigla_exib, cod_it, rota, lat, lon, v)
+        time.sleep(0.2)
+        return True
 
     def _registrar_percurso(self, vid, sigla, cod_it, lat, lon):
         """Grava a trilha real do ônibus (com folga de tempo/distância)."""
@@ -449,25 +489,53 @@ class Motor:
 
         A descoberta usa previsões de poucas paradas e pode voltar sem um dos
         sentidos. O que já foi visto continua valendo por 1 h ou enquanto houver
-        ônibus nele. Só espera 10 min quando duas consultas seguidas concordam.
+        ônibus nele. Fica em disco, para um reinício não esquecer um sentido.
         """
         agora = time.time()
-        dados = self.itinerarios.get(sigla) or {"prox": 0, "its": []}
-        if agora < dados["prox"]:
-            return [c for c, _ in dados["its"]]
-        its = api.itinerarios_da_linha(linha["cod"], sigla)
-        vistos = dict(dados["its"])
-        igual = bool(its) and set(its) == set(vistos)
-        vistos.update({c: agora for c in its})
+        guarda = f"{api.cidade_atual()['base']}|{sigla}"
+        dados = self.itinerarios.get(sigla)
+        if not dados:
+            salvos, _ = guardado.pegar("itinerarios", guarda)
+            dados = {"ts": 0, "its": [tuple(x) for x in salvos or []]}
         with self.lock:
             com_onibus = {b.get("cod_it") for b in self.onibus.values()}
+        passou = agora - dados["ts"]
+        if 0 <= passou < DESCOBRIR_S - 5 and (
+                passou < DESCOBRIR_PERTO_S - 5 or com_onibus & {c for c, _ in dados["its"]}
+                or not self._perto_de_passar(sigla, agora)):
+            return [c for c, _ in dados["its"]]
+        vistos = dict(dados["its"])
+        try:
+            achados = api.itinerarios_da_linha(linha["cod"], sigla)
+        except Exception:
+            # a cidade não respondeu: segue com o que sabe e tenta de novo em 1 min
+            self.itinerarios[sigla] = {"ts": agora - DESCOBRIR_S + DESCOBRIR_PERTO_S, "its": dados["its"]}
+            if not dados["its"]:
+                raise
+            return [c for c, _ in dados["its"]]
+        vistos.update({c: agora for c in achados})
         vivos = [(c, ts) for c, ts in sorted(vistos.items())
                  if agora - ts < ITINERARIO_S or c in com_onibus]
-        if not vivos:
-            self.itinerarios.pop(sigla, None)
-            return []
-        self.itinerarios[sigla] = {"prox": agora + (600 if igual else 120), "its": vivos}
+        self.itinerarios[sigla] = {"ts": agora, "its": vivos}
+        if vivos:
+            guardado.por("itinerarios", guarda, vivos)
         return [c for c, _ in vivos]
+
+    def _perto_de_passar(self, sigla, agora):
+        """A linha costuma sair agora, ou está no horário de um trajeto?"""
+        for t in self.cfg.get("trajetos", []):
+            pessoa = self._pessoa(t.get("pessoa"))
+            if t.get("ativo", True) and pessoa and self.situacao(t, pessoa)["ativa"] \
+                    and sigla in map(norm_sigla, self.linhas_do_trajeto(t)):
+                return True
+        local = datetime.fromtimestamp(agora, self.fuso())
+        minuto = local.hour * 60 + local.minute
+        for k in saidas.chaves():
+            s, cod_it = k.split("|")
+            if s == sigla and any(-SAIDA_ANTES_MIN <= minuto - v["min"] <= SAIDA_DEPOIS_MIN for v in
+                                  saidas.vistas(sigla, int(cod_it), saidas.tipo_do_dia(local.date()))):
+                return True
+        return False
 
     def reiniciar(self):
         """Limpa o estado ao trocar de cidade/linhas e dispara uma nova leitura."""
@@ -476,6 +544,8 @@ class Motor:
             self.onibus.clear()
             self.avisos.clear()
             self.itinerarios.clear()
+            self._lidos.clear()
+            self._cand_cache.clear()
             self.trilhas.clear()
             self.vazias.clear()
             self.ultimo_ciclo = 0.0
@@ -537,7 +607,7 @@ class Motor:
             if not p.get("cod"):
                 continue
             try:
-                for pv in api.previsoes_da_parada(p["cod"]):
+                for pv in api.previsoes_recentes(p["cod"], ttl=PREVISAO_TELA_S):
                     if str(pv.get("numVeicGestor")) == str(bus_id):
                         p["prev"] = pv.get("prev")
                         p["acessivel"] = pv.get("tpAcess") == 1

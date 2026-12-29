@@ -300,7 +300,7 @@ def proximos(motor, pid=None, centro=None):
     linhas = _linhas(motor)
     paradas = [p for li in linhas for p in li["paradas"]]
     # a busca da cidade traz pontos de outras linhas, mas falha em alguns lugares
-    paradas += _seguro(api.paradas_proximas, alvo[0], alvo[1], RAIO_M, padrao=[])
+    paradas += _seguro(cidade.perto, alvo[0], alvo[1], RAIO_M, padrao=[])
     perto = [p for p in paradas if geo.haversine(alvo, (p["lat"], p["lon"])) <= RAIO_M]
     lugares = _juntar(perto)
     for x in lugares:
@@ -337,7 +337,7 @@ def na_area(motor, lat, lon, raio):
                      if geo.haversine(centro, (p["lat"], p["lon"])) <= raio)
     cods = {c for x in minhas for c in x["cods"]}
     outras = [] if raio > RAIO_M else _juntar(
-        p for p in _seguro(api.paradas_proximas, round(lat, 3), round(lon, 3), 1000, padrao=[])
+        p for p in _seguro(cidade.perto, lat, lon, 1000, padrao=[])
         if str(p.get("cod")) not in cods)
     saida = [{**x, "minha": True} for x in minhas] + [{**x, "minha": False} for x in outras]
     saida.sort(key=lambda x: geo.haversine(centro, (x["lat"], x["lon"])))

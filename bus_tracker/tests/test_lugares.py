@@ -17,7 +17,6 @@ class Resp:
 
 @pytest.fixture(autouse=True)
 def limpo(monkeypatch):
-    lugares._cache.clear()
     monkeypatch.setattr(lugares.time, "sleep", lambda s: None)
 
 
