@@ -21,7 +21,8 @@ detalhe ficam lado a lado.
 ## A tela Agora
 
 No horário de um trajeto, ela começa pela viagem: **Saia em X min**, a hora em que o ônibus passa, uma
-faixa com o tempo a pé, a espera e o ônibus, e o próximo se você perder este. No ônibus ela vira
+faixa com o tempo a pé, a espera e o ônibus, e o próximo se você perder este. No ponto, com o ônibus
+vindo e a tempo, o cartão fica verde. No ônibus ela vira
 **Desça em X min**, com as paradas que faltam e os botões **Avisar** e **Já desci**. Se o App não souber
 se você embarcou, ele pergunta ali mesmo. Com mais de um trajeto na mesma hora, os outros ficam numa
 linha embaixo: toque para trocar. Fora de hora, ela mostra os ônibus perto de você e o próximo trajeto.

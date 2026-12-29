@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.546.0
+
+- **Cartão verde quando você está no ponto**: com o ônibus vindo e dando tempo, o cartão da viagem fica verde e
+  diz "Você está no ponto certo", com o endereço. No tema claro, o verde fica só no topo.
+- Ele não fica verde se o ônibus está sem sinal, se não dá mais tempo ou se a cidade não responde.
+- Nenhuma consulta a mais à cidade.
+
 ## 0.545.0
 
 - **"Já desci" pede confirmação** no app, dentro do mesmo cartão. Um toque só não encerra mais a viagem.
