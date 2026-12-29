@@ -337,7 +337,7 @@ No iPhone, os botões da notificação só aparecem com o dedo pressionado nela.
 botões ficam em **Agora** durante a viagem: toque na notificação para abrir o App.
 
 **Já desci** encerra a viagem antes da hora ou, depois do último aviso, anota no diário
-quando você desceu de verdade. No App, ele pede confirmação. Se mesmo assim foi sem querer, toque em
+quando você desceu de verdade. No App, aperte e segure o botão por 2 segundos. Se mesmo assim foi sem querer, toque em
 **Voltar à viagem**, em **Agora**, em até 10 minutos: a viagem continua de onde estava. Pela notificação não há
 confirmação, mas o cartão dela passa a ter o mesmo botão de voltar.
 

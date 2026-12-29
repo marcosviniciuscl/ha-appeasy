@@ -196,6 +196,14 @@
   /* ---------- botões e campos ---------- */
   .bt{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;border-radius:14px;padding:0 18px;
       font-weight:650;font-size:15px;background:var(--acento);color:var(--sobre);border:1px solid transparent;cursor:pointer}
+  .seg{position:relative;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:transform .18s ease} .bt.seg{white-space:nowrap}
+  .li.seg>i{position:absolute;inset:0;background:var(--acento-f);clip-path:inset(0 100% 0 0)} .li.seg{touch-action:pan-y} .li.seg>:not(i){position:relative}
+  .bt.seg>i{position:absolute;inset:-1px;display:grid;place-items:center;background:var(--acento);color:var(--sobre);font-style:normal;clip-path:inset(0 100% 0 0)}
+  .bt.seg.del>i{background:var(--erro);color:var(--bg)} .bt.lk.seg>i{border-radius:14px} 
+  .seg-av{position:fixed;z-index:3000;margin:0;max-width:calc(100vw - 20px);padding:9px 14px;border-radius:12px;background:var(--txt);color:var(--bg);font-size:13.5px;font-weight:600;
+    box-shadow:0 6px 20px rgba(0,0,0,.35);pointer-events:none;animation:sobe .2s ease}
+  .bt.seg.on{transform:scale(.965)} .seg.dica{animation:treme .3s ease}
+  @keyframes treme{25%{transform:translateX(-4px)}50%{transform:translateX(4px)}75%{transform:translateX(-2px)}}
   .conf{margin:16px 0 4px;padding:16px;border-radius:16px;background:var(--card2);border:1px solid var(--linha);animation:sobe .2s cubic-bezier(.2,.7,.3,1)}
   .conf b{display:block;font-size:17px;font-weight:700;letter-spacing:-.01em} .conf .meta{display:block;margin-top:3px} .conf .bts{margin-top:14px}
   .conf .bt.sec{background:var(--card3)} .conf.volta{margin:0 0 18px}
@@ -673,7 +681,7 @@
           <button class="bt sec sm" type="button" onclick="tj.limite='';mudouTrajeto()">Sem limite</button></div>
           <p class="hint">Depois dela o app não diz mais "saia agora".</p></div></details>
     </div>
-    <div class="bts" id="tr-acoes"><button class="bt sec" type="button" onclick="testarTrajeto()">Testar aviso</button><button class="bt sec del" type="button" onclick="apagarTrajeto()">Excluir</button></div>
+    <div class="bts" id="tr-acoes"><button class="bt sec" type="button" onclick="testarTrajeto()">Testar aviso</button><button class="bt sec del seg" type="button" data-seg="apagarTrajeto" data-aviso="O trajeto some e os avisos dele param.">Excluir</button></div>
     <div class="fixo"><div class="aviso" id="tr-msg"></div><button class="bt sec" type="button" onclick="cancelarEdicaoTrajeto()">Cancelar</button><button class="bt" type="button" id="tr-salvar" onclick="salvarTrajeto()">Salvar</button></div>
   </section>
 
@@ -710,7 +718,7 @@
         <div class="dn"><input id="pe-atividade" placeholder="sensor.iphone_activity" aria-label="Sensor de movimento" autocapitalize="off">
           <p class="hint">Precisa indicar <b>automotive</b> quando a pessoa está em um veículo. Em branco, o app procura o sensor de atividade do mesmo celular.</p></div></details>
       <div class="bts"><button class="bt sec" type="button" onclick="novaPessoa()">Cancelar</button><button class="bt" type="button" id="pe-salvar" onclick="salvarPessoa()">Salvar</button></div>
-      <button class="bt lk del" type="button" id="pe-excluir" onclick="apagarPessoa()">Excluir esta pessoa</button>
+      <button class="bt lk del seg" type="button" id="pe-excluir" data-seg="apagarPessoa" data-aviso="Os avisos dela também são removidos.">Excluir esta pessoa</button>
     </div>
     <div class="duas" id="lista-pessoas"></div>
   </section>
@@ -843,7 +851,66 @@ function trocarAba(t){
 document.querySelectorAll(".tab-btn").forEach(b=>{ b.onclick = ()=>trocarAba(b.dataset.t); });
 const ic = (n, cls="ic") => `<svg class="${cls}" viewBox="0 0 24 24" aria-hidden="true"><use href="#ic-${n}"/></svg>`;
 /* só troca o que mudou: não perde a rolagem nem o toque no meio de uma atualização */
-function porHtml(el, h){ if (el && el._h !== h){ el._h = h; el.innerHTML = h; } }
+/* Apertar e segurar, no lugar do "tem certeza?", em tudo o que apaga ou encerra. No HTML:
+   class="bt seg" data-seg="ação" data-aviso="o que acontece". Enquanto o dedo está no botão a tela
+   não é refeita (porHtml); soltar antes ou sair do botão desiste */
+const SEGURAR_MS = 2000;
+const ACOES_SEG = {desci:b=>responder(b.dataset.k, "DESCI"), pararViagem:b=>pararViagem(b.dataset.k), apagarTrajeto:()=>apagarTrajeto(),
+  apagarPessoa:()=>apagarPessoa(), largarLinha:b=>largarLinha(b.dataset.k), removerImportado:b=>removerImportado(b)};
+let segurando = null, fimDica = null;
+const textoSeg = (b, txt) => b.querySelectorAll(b.matches(".li") ? "b" : "span").forEach(s=>{ s.textContent = txt; });
+function segurar(b, id){
+  if (segurando || b.disabled) return;
+  if (fimDica) fimDica();
+  if (!b.dataset.txt && b.matches(".li")){             // linha de lista: enche por trás do texto
+    b.dataset.txt = b.querySelector("b").textContent;
+    b.insertAdjacentHTML("afterbegin", '<i aria-hidden="true"></i>');
+  } else if (!b.dataset.txt){
+    b.dataset.txt = b.textContent;
+    b.innerHTML = `<span>${esc(b.dataset.txt)}</span><i aria-hidden="true"><span>${esc(b.dataset.txt)}</span></i>`;
+  }
+  if (id != null) try { b.setPointerCapture(id); } catch(_){}
+  const enche = b.querySelector("i").animate([{clipPath:"inset(0 100% 0 0)"}, {clipPath:"inset(0 0 0 0)"}], {duration:SEGURAR_MS, fill:"forwards"});
+  const aviso = b.dataset.aviso ? document.createElement("p") : null;
+  if (aviso){ aviso.className = "seg-av"; aviso.setAttribute("role", "status"); aviso.textContent = b.dataset.aviso; document.body.append(aviso);
+    // flutua acima do dedo, sem empurrar o botão que está sendo apertado
+    const r = b.getBoundingClientRect(), w = aviso.offsetWidth;
+    aviso.style.left = Math.max(10, Math.min(innerWidth-w-10, r.left+(r.width-w)/2))+"px";
+    aviso.style.top = Math.max(10, r.top-aviso.offsetHeight-10)+"px"; }
+  segurando = {b, enche, aviso};
+  b.classList.add("on"); textoSeg(b, "Segure…");
+  enche.onfinish = ()=>{
+    if (!segurando || segurando.enche !== enche) return;
+    segurando = null;
+    b.classList.remove("on"); textoSeg(b, b.dataset.txt);
+    if (aviso) aviso.remove();
+    enche.cancel();
+    if (navigator.vibrate) navigator.vibrate(30);
+    ACOES_SEG[b.dataset.seg](b);
+  };
+}
+function soltar(){
+  if (!segurando) return;
+  const {b, enche, aviso} = segurando;
+  segurando = null;
+  enche.onfinish = null;
+  enche.playbackRate = -5;                   // esvazia rápido, de onde parou
+  b.classList.remove("on"); b.classList.add("dica"); textoSeg(b, "Segure por 2 s");
+  const t = setTimeout(()=>fimDica && fimDica(), 1800);
+  fimDica = ()=>{ fimDica = null; clearTimeout(t); enche.cancel(); b.classList.remove("dica"); textoSeg(b, b.dataset.txt); if (aviso) aviso.remove(); };
+}
+const botaoSeg = e => e.target.closest && e.target.closest(".seg");
+document.addEventListener("pointerdown", e=>{ const b = botaoSeg(e); if (b && !e.button) segurar(b, e.pointerId); });
+document.addEventListener("pointermove", e=>{
+  if (!segurando) return;
+  const r = segurando.b.getBoundingClientRect(), f = 24;
+  if (e.clientX < r.left-f || e.clientX > r.right+f || e.clientY < r.top-f || e.clientY > r.bottom+f) soltar();
+});
+["pointerup","pointercancel","keyup","focusout"].forEach(n=>document.addEventListener(n, soltar));
+window.addEventListener("blur", soltar);
+document.addEventListener("keydown", e=>{ const b = botaoSeg(e); if (b && (e.key===" " || e.key==="Enter")){ e.preventDefault(); if (!e.repeat) segurar(b); } });
+document.addEventListener("contextmenu", e=>{ if (botaoSeg(e)) e.preventDefault(); });
+function porHtml(el, h){ if (el && el._h !== h && !(segurando && el.contains(segurando.b))){ el._h = h; el.innerHTML = h; } }
 /* resumo de cada tela em "Mais". São leituras do próprio app, nada vai à cidade; valem 5 min */
 let maisD = {}, maisEm = 0;
 async function carregarMais(){
@@ -1187,7 +1254,7 @@ async function salvarTrajeto(){
   carregarMapa();
 }
 async function apagarTrajeto(){
-  if (!tj.id || !confirm("Excluir este trajeto?")) return;
+  if (!tj.id) return;
   try { await api("/api/trajetos/"+tj.id, {}); } catch(e){ return msg("tr-msg", "Não consegui excluir. Tente de novo.", false); }
   novoTrajeto();
   await carregarEstado();
@@ -1828,19 +1895,8 @@ function fita(partes, horas, cls=""){
     `<span class="${c}" style="flex:${Math.max(1,min)} 1 ${larg[c]}">${c==="pe" ? ic("walk")+Math.max(1,Math.round(min)) : c==="bu" ? ic("bus")+esc(l) : ""}</span>`).join("")}</div>
     <div class="h">${horas.map(h=>`<span>${h}</span>`).join("")}</div></div>`;
 }
-/* "Já desci" encerra a viagem e para os avisos: um toque só não basta, e dá para voltar atrás */
-let confirmaDesci = null, tConfirma = 0;
-function pedirDesci(k){
-  clearTimeout(tConfirma);
-  confirmaDesci = k;
-  if (k) tConfirma = setTimeout(()=>pedirDesci(null), 20000);
-  renderPontos();
-}
-function htmlDesci(v, contato){
-  if (confirmaDesci !== v.r.chave) return `<div class="bts">${contato}<button class="bt sec" type="button" onclick="pedirDesci('${esc(v.r.chave)}')">Já desci</button></div>`;
-  return `<div class="conf" role="alertdialog" aria-label="Confirmar que desceu"><b>Você já desceu da ${esc(v.r.linha)}?</b><span class="meta">A viagem termina e os avisos dela param.</span>
-    <div class="bts">${botaoResposta(v,"DESCI","Sim, já desci")}<button class="bt sec" type="button" onclick="pedirDesci(null)">Ainda não</button></div></div>`;
-}
+const botaoDesci = v => respondendo[v.r.chave]==="DESCI" ? '<button class="bt" type="button" disabled>Encerrando…</button>'
+  : `<button class="bt sec seg" type="button"${respondendo[v.r.chave] ? " disabled" : ""} data-seg="desci" data-k="${esc(v.r.chave)}" data-aviso="A viagem termina e os avisos dela param.">Já desci</button>`;
 const htmlVoltar = () => (mapaD.encerrou||[]).filter(e=>e.ate > agoraSrv()).map(e=>`<div class="conf volta" role="status"><b>Viagem da ${esc(e.linha)} encerrada</b>
     <span class="meta">${(est.pessoas||[]).length > 1 && (pontosD||{}).pessoa !== e.pessoa && e.pessoa ? esc(e.pessoa) : "Você"} avisou que desceu às ${fmtHora(e.ts)}. Dá para voltar até ${fmtHora(e.ate)}.</span>
     <div class="bts">${botaoResposta({r:e},"VOLTAR","Voltar à viagem")}${botaoResposta({r:e},"DESCIMESMO","Desci mesmo",true)}</div></div>`).join("");
@@ -1860,7 +1916,7 @@ function htmlViagem(v){
   const {t, r, b} = v, linha = v.estado==="bordo" ? r.linha : v.estado==="pergunta" ? r.passou.linha : b ? b.linha : t.linha;
   const quem = quemE(v), para = destinoDe(v);
   const cab = (sub, tag="") => `<div class="lh">${linha ? `<span class="pt-l a">${esc(linha)}</span>` : ""}<span class="c meta">${sub}</span>${tag}</div>`;
-  const parar = r ? `<button class="bt lk" type="button" onclick="pararViagem('${esc(r.chave)}')">Parar de acompanhar</button>` : "";
+  const parar = r ? `<button class="bt lk seg" type="button" data-seg="pararViagem" data-k="${esc(r.chave)}" data-aviso="Os avisos desta viagem param por hoje.">Parar de acompanhar</button>` : "";
   const erro = semDados() ? caixaErro() : "";
   const deQuem = quem ? esc(quem)+", " : "", paraTxt = para ? (quem ? "para " : "Para ")+esc(para) : t.tipo_horario ? "Sem destino" : "";
 
@@ -1885,7 +1941,7 @@ function htmlViagem(v){
       ${pct ? `<div class="prog"><i style="width:${pct.toFixed(1)}%"></i></div><div class="fita" style="margin:0"><div class="h"><span><b>${fmtHora(ini)}</b> subiu</span>${
         aviso > agoraSrv() && aviso < fim ? `<span>aviso às <b>${fmtHora(aviso)}</b></span>` : ""}<span><b>${fmtHora(fim)}</b> descer</span></div></div>` : ""}
       ${mudo && !semDados() ? caixa("ale", mudo, "am") : ""}${nota ? caixa("bell", nota) : ""}
-      ${htmlDesci(v, contato && !r.contato ? botaoResposta(v,"AVISAR","Avisar "+contato) : "")}${erro}
+      <div class="bts">${contato && !r.contato ? botaoResposta(v,"AVISAR","Avisar "+contato) : ""}${botaoDesci(v)}</div>${erro}
       ${(r.proximas||[]).length ? `<div class="sec">Próximas paradas</div>${r.proximas.map((p,i)=>`<div class="pr"><div class="lh"><span class="c">${esc(ruaComNumero(p.nome))}</span><span class="fim">${
         p.eta_min < 1 ? "agora" : Math.round(p.eta_min)+" min"}</span></div>${i===r.faltam-1 ? '<div class="meta">Desça aqui</div>' : ""}</div>`).join("")}` : ""}`;
   }
@@ -2741,7 +2797,6 @@ async function acompanharLinha(){
   catch(e){ msg("ln-msg", "Não consegui salvar. Tente de novo.", false); }
 }
 async function largarLinha(l){
-  if (!confirm(`Parar de acompanhar a ${l}? O que o app já aprendeu fica guardado.`)) return;
   try { await salvarLinhas(((est.mapa||{}).onibus||[]).filter(x=>!mesmaLinha(x, l))); trocarAba("onibus"); msg("ln-msg", `A ${l} saiu da lista.`); }
   catch(e){ msg("ln-msg", "Não consegui salvar. Tente de novo.", false); }
 }
@@ -2790,7 +2845,7 @@ async function salvarPessoa(){
   novaPessoa(); msg("pe-msg", "Pessoa salva."); await carregarEstado(); carregarMapa();
 }
 async function apagarPessoa(){
-  if (!editandoPessoa || !confirm("Excluir esta pessoa? Os avisos dela também são removidos.")) return;
+  if (!editandoPessoa) return;
   try { await api("/api/pessoas/"+editandoPessoa, {}); } catch(e){ return msg("pe-msg", "Não consegui excluir. Tente de novo.", false); }
   novaPessoa(); await carregarEstado(); carregarMapa();
 }
@@ -2921,8 +2976,7 @@ function renderCompartilhar(d){
     return `<div class="cp-item"><b>${cpNomes(x)}</b><div class="meta">Arquivo de ${cpQuando(x.criado)}, com ${cpN(x.viagens,"viagem","viagens")} e ${cpN(x.comparacoes,"comparação","comparações")}${cpPeriodo(x)}.${
       repetidas > 0 ? ` ${cpN(repetidas,"viagem não conta: o app já tinha visto, ou a rota mudou","viagens não contam: o app já tinha visto, ou a rota mudou")}.` : ""}${
       u && u.mudou.length ? ` Mudou a rota em: ${u.mudou.map(esc).join(", ")}.` : ""}</div>
-      <button class="bt sec sm del" data-o="${esc(x.origem)}">Remover</button></div>`; }).join("");
-  document.querySelectorAll("#cp-importados .bt").forEach(b=>b.onclick = ()=>removerImportado(b));
+      <button class="bt sec sm del seg" type="button" data-seg="removerImportado" data-o="${esc(x.origem)}" data-aviso="Sai tudo o que veio deste arquivo.">Remover</button></div>`; }).join("");
 }
 function exportarAprendizado(){
   // link comum: o app do celular só sabe baixar assim, não de um blob
@@ -2964,7 +3018,6 @@ async function importarArquivo(b){
   msg("cp-msg", r.ok ? "Importado. O app já está usando." : r.erro || "Não deu certo. Tente de novo.", !!r.ok);
 }
 async function removerImportado(b){
-  if (!confirm("Remover o que veio deste arquivo?")) return;
   let r; try { r = await api("/api/importados", {remover:b.dataset.o}); } catch(e){ r = {}; }
   if (r.ok) renderCompartilhar(r);
   msg("cp-msg", r.ok ? "Removido." : r.erro || "Não deu certo. Tente de novo.", !!r.ok);
@@ -3368,7 +3421,7 @@ function renderAprendizado(){
     <div class="gr">
       ${abre("apd-viagens", "clock", d.viagens_tipo ? apNum(d.viagens_tipo,"viagem gravada","viagens gravadas") : "Viagens gravadas", ult ? `A última ${quandoFoi(ult.ini)}, veículo ${esc(ult.veiculo)}` : "Nenhuma neste tipo de dia", '<div id="ap-viagens"></div>')}
       ${abre("apd-como", "learn", "Como o app conclui", apNum(d.dias_min,"dia parecido","dias parecidos")+" para começar", AP_COMO)}
-      ${(((est.mapa||{}).onibus)||[]).some(x=>mesmaLinha(x, l)) ? `<button type="button" class="li" onclick="largarLinha('${esc(l)}')">${ic("close")}<span class="c"><b>Parar de acompanhar</b><span class="meta">O que já foi aprendido fica guardado</span></span></button>` : ""}</div>
+      ${(((est.mapa||{}).onibus)||[]).some(x=>mesmaLinha(x, l)) ? `<button type="button" class="li seg" data-seg="largarLinha" data-k="${esc(l)}">${ic("close")}<span class="c"><b>Parar de acompanhar</b><span class="meta">O que já foi aprendido fica guardado</span></span></button>` : ""}</div>
     <div class="gr int">${abre("apd-mapa", "map", "Caminho real no mapa", desvios ? apNum(desvios,"desvio visto","desvios vistos")+", com o percentual das viagens" : "Por onde os ônibus passaram de verdade",
       `<div class="chips" id="ap-faixas"></div><div id="ap-mapa"></div><div class="ap-leg" id="ap-leg-mapa"></div><div id="ap-desvios"></div>`)}</div>`;
   renderApParadas(faixas); renderApSaidas(); renderApTempos(faixas); renderApViagens();
@@ -3376,7 +3429,7 @@ function renderAprendizado(){
   if (!EH_CELULAR() && !ap.mapaFechado) abertos.push("apd-mapa");
   abertos.forEach(id=>{ const x = document.getElementById(id); if (x) x.open = true; });
 }
-const apLargar = l => (((est.mapa||{}).onibus)||[]).some(x=>mesmaLinha(x, l)) ? `<div class="gr int"><button type="button" class="li" onclick="largarLinha('${esc(l)}')">${ic("close")}<span class="c"><b>Parar de acompanhar</b><span class="meta">O que já foi aprendido fica guardado</span></span></button></div>` : "";
+const apLargar = l => (((est.mapa||{}).onibus)||[]).some(x=>mesmaLinha(x, l)) ? `<div class="gr int"><button type="button" class="li seg" data-seg="largarLinha" data-k="${esc(l)}">${ic("close")}<span class="c"><b>Parar de acompanhar</b><span class="meta">O que já foi aprendido fica guardado</span></span></button></div>` : "";
 const apVerParadas = () => ap.paradasAbertas ? "Esconder as paradas" : `Ver as ${ap.d.paradas.length} paradas`;
 const AP_COMO = `<div class="meta"><p style="margin:0 0 8px">A cada 30 segundos o app lê a posição dos ônibus das linhas que você acompanha, mesmo sem você viajar, e encaixa cada posição na rota da linha.</p>
   <p style="margin:0 0 8px"><b>Passou:</b> o ônibus foi visto na parada, ou logo antes e logo depois dela.<br><b>Não passou:</b> ele andou por outra rua, voltou antes do fim ou apareceu adiante cedo demais para ter feito o caminho.<br><b>Sem leitura:</b> a posição congelou ou o ônibus sumiu do mapa. Isso não conta contra a linha.</p>
@@ -3515,10 +3568,9 @@ async function responder(chave, acao){
   respondendo[chave] = acao; renderPontos();
   try { await api("/api/responder/"+encodeURIComponent(chave), {acao}); await carregarMapa(); }
   catch(e){}
-  delete respondendo[chave]; if (acao==="DESCI") confirmaDesci = null; renderPontos();
+  delete respondendo[chave]; renderPontos();
 }
 async function pararViagem(chave){
-  if (!confirm("Parar de acompanhar esta viagem? Os avisos dela param por hoje.")) return;
   try { await api("/api/parar/"+encodeURIComponent(chave), {}); } catch(e){}
   carregarMapa();
 }

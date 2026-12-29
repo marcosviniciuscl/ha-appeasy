@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.547.0
+
+- **Apertar e segurar por 2 segundos** no lugar da pergunta, com o botão enchendo enquanto você segura. Soltar antes
+  não faz nada. Vale para **Já desci**, **Parar de acompanhar** (viagem e linha), **Excluir** trajeto e pessoa e
+  **Remover** um arquivo importado. No teclado, segure Enter ou espaço.
+- O "Voltar à viagem" por 10 minutos continua igual.
+
 ## 0.546.0
 
 - **Cartão verde quando você está no ponto**: com o ônibus vindo e dando tempo, o cartão da viagem fica verde e
