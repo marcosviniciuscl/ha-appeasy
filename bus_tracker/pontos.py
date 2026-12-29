@@ -65,9 +65,14 @@ def _itinerarios(motor):
     return sorted(pares)
 
 
-def _linhas(motor):
-    """[{sigla, cod_it, rota, paradas:[{cod,nome,lat,lon,s}], destino}]"""
+def _linhas(motor, extras=()):
+    """[{sigla, cod_it, rota, paradas:[{cod,nome,lat,lon,s}], destino, minha}]
+
+    `extras` são itinerários de linhas não acompanhadas: [(sigla, cod_it)].
+    """
     pares = _itinerarios(motor)
+    minhas = {c for _, c in pares}
+    pares += sorted({(s, c) for s, c in extras if c not in minhas})
     rotas = list(_pool.map(lambda p: _seguro(api.rota_do_itinerario, p[1]), pares))
     listas = list(_pool.map(lambda p: _seguro(api.paradas_do_itinerario, p[1], padrao=[]), pares))
     saida = []
@@ -77,7 +82,7 @@ def _linhas(motor):
         paradas = sorted(({**p, "s": rota.projetar((p["lat"], p["lon"]))[0]} for p in lista),
                          key=lambda p: p["s"])
         saida.append({"sigla": sigla, "cod_it": cod_it, "rota": rota, "paradas": paradas,
-                      "destino": _destino(motor, sigla, paradas)})
+                      "destino": _destino(motor, sigla, paradas), "minha": cod_it in minhas})
     return saida
 
 
@@ -139,7 +144,7 @@ def _ao_vivo(motor, passam):
                 continue            # sem sinal e já devia ter passado
             parado = b["s"] < tempos.TERMINAL_M and not b.get("em_movimento") and fonte != "saida"
             desde = motor._sem_sinal(b)
-            item = {"id": str(b["id"]), "linha": motor.sigla_exib(li["sigla"]),
+            item = {"id": str(b["id"]), "cod_it": li["cod_it"], "linha": motor.sigla_exib(li["sigla"]),
                     "destino": li["destino"], "dist_m": round(max(0, s - b["s"])),
                     "eta_min": round(max(0.0, eta), 1), "fonte": fonte, "termina": termina,
                     # no terminal sem hora de sair, o tempo só conta depois que ele andar
@@ -180,7 +185,7 @@ def _da_cidade(motor, cods, passam, ja):
                 if li:
                     eta = max(0.0, (motor._proximo_hhmm(*lido[1]) - time.time()) / 60
                               + motor._minutos({"linha": li["sigla"], "cod_it": cod_it}, 0, s, 18.0))
-            saida.append({"id": vid, "linha": motor.sigla_exib(norm_sigla(pv.get("sgLin"))),
+            saida.append({"id": vid, "cod_it": cod_it, "linha": motor.sigla_exib(norm_sigla(pv.get("sgLin"))),
                           "destino": li["destino"] if li else str(pv.get("apelidoLinha") or "").strip(),
                           "eta_min": None if eta is None else round(eta, 1), "fonte": "cidade",
                           "termina": bool(li and s > li["rota"].comprimento - FIM_M),
@@ -289,6 +294,20 @@ def proximos(motor, pid=None, centro=None):
     return {"ok": True, "pessoa": nome, "idade_s": None if idade is None else round(idade),
             "pos": pos, "centro": centro, "pontos": lista, "aviso": _situacao_leitura(motor, any(falhas)),
             "mapa": [{k: x[k] for k in ("cods", "nome", "lat", "lon")} for x in lugares[:NO_MAPA]]}
+
+
+def na_area(motor, lat, lon, raio):
+    """Pontos de uma área do mapa, sem previsão. `minha`: atendido por linha acompanhada."""
+    centro = (lat, lon)
+    minhas = _juntar(p for li in _linhas(motor) for p in li["paradas"]
+                     if geo.haversine(centro, (p["lat"], p["lon"])) <= raio)
+    cods = {c for x in minhas for c in x["cods"]}
+    outras = [] if raio > RAIO_M else _juntar(
+        p for p in _seguro(api.paradas_proximas, round(lat, 3), round(lon, 3), 1000, padrao=[])
+        if str(p.get("cod")) not in cods)
+    saida = [{**x, "minha": True} for x in minhas] + [{**x, "minha": False} for x in outras]
+    saida.sort(key=lambda x: geo.haversine(centro, (x["lat"], x["lon"])))
+    return {"ok": True, "pontos": saida[:200]}
 
 
 def ponto(motor, cods, lat, lon, nome, pid=None):

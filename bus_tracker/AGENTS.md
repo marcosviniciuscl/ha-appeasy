@@ -16,6 +16,8 @@ guia a pessoa até descer. O comportamento para o usuário está em `DOCS.md`.
 | `voltas.py` | Cada viagem dos ônibus: passou, pulou ou sem leitura (`/data/voltas.jsonl`) |
 | `aprendizado.py` | Junta tudo para a aba Memória; só lê |
 | `pontos.py` | Pontos perto da pessoa e o que vem em cada um; não avisa nada |
+| `planejador.py` | Rota até um lugar, com a confiança de cada parte; não avisa nem cria viagem |
+| `lugares.py` | Destinos: zonas do HA, pontos e endereço (Nominatim, só a pedido) |
 | `chance.py` | Chance e hora provável num ponto, de `voltas` e `saidas`; só lê |
 | `feriados.py` | Feriado conta como domingo em `saidas.tipo_do_dia` |
 | `siumobile.py` | Cliente da API da cidade |
@@ -76,6 +78,8 @@ segundo detecta embarque, passagem no ponto e chegada.
     paradas dos itinerários das linhas marcadas.
 18. Em `chance.py`, um dia só conta se o app olhava naquela hora, e sinal perdido antes do
     ponto não prova nada. A tela mostra a contagem de dias, nunca só um rótulo.
+19. O Nominatim aceita no máximo 1 consulta por segundo e proíbe busca a cada letra. Só
+    `buscar=1` em `/api/lugares` sai do App.
 
 ## Testar
 
