@@ -13,7 +13,16 @@
 - **Rotas** com o tempo de cada parte em barras, e o passo a passo numa linha do tempo. Atalhos para Casa e outra zona.
 - **Sem dados**: quando a cidade não responde, o topo e o cartão dizem desde quando, em vez de mostrar "online".
 - **Computador**: o painel fica fixo à esquerda e o mapa ao lado, com lista e detalhe juntos nas outras abas.
-- Nenhuma consulta a mais à cidade: as paradas que faltam saem do que o App já tem guardado.
+- **Trajetos** em cartões, com hora, dias, linhas e o que está acontecendo agora. A chave liga e desliga sem abrir. O
+  cadastro virou poucas linhas, com uma frase no topo que diz o que o trajeto faz. No computador, o mapa ao lado
+  mostra o caminho. Agora é preciso escolher onde desce para salvar.
+- **Linhas** junta o que está na rua e o que o App aprendeu: onde a linha não costuma passar, as saídas do terminal
+  num gráfico com a próxima, e quanto demora em cada horário. Dá para acompanhar uma linha nova pelo campo no topo.
+- **Avisos** salvam sozinhos a cada toque. Os campos de número viraram botões de menos e mais.
+- **Histórico** com uma linha por viagem e quanto a previsão errou. **Previsão**, **Cidade**, **Compartilhar** e
+  **Atividade** mostram o resumo primeiro e o detalhe ao tocar. Atividade filtra avisos e erros.
+- Saiu "Pessoas no mapa": a escolha não mudava nada, porque o mapa sempre mostrou todas as pessoas ativas.
+- Nenhuma consulta a mais à cidade: tudo sai do que o App já tem guardado.
 
 ## 0.534.0
 

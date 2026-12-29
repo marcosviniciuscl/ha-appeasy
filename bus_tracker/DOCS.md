@@ -14,7 +14,7 @@ detalhe ficam lado a lado.
 
 1. Em **Mais > Pessoas**, cadastre quem recebe avisos (celular + localização do HA).
 2. Em **Trajetos**, cadastre os ônibus que cada pessoa pega e os horários.
-3. Em **Linhas**, escolha quais linhas e pessoas acompanhar e veja o que o App aprendeu delas (**Memória**).
+3. Em **Linhas**, escolha quais linhas acompanhar. Toque numa delas para ver o que o App aprendeu.
 4. Em **Mais > Avisos**, diga sua velocidade a pé, a folga no ponto e o limite de avisos.
 5. Abra **Agora**. **Toque em um ônibus** no mapa para ver a rota, as paradas e o tempo até cada uma.
 
@@ -94,6 +94,8 @@ quanto prevê até 1, 2,5, 5 e 8 km adiante e depois grava a hora real.
 3. **Em uso**: cada linha aprova sozinha, quando um modelo cumpre os seis itens nas viagens dela dos
    últimos 14 dias. Se deixar de errar menos numa linha, só ela volta para a conta atual.
 
+Cada parte abre ao tocar: as regras de cada linha, os treinos, o que mais pesa e a rede por dentro.
+
 O desenho da rede mostra as entradas à esquerda, os neurônios no meio e a correção à direita. A cor
 é o sinal do peso e a espessura é a força. O botão de tocar passa o treino época por época. Antes do
 primeiro treino aparece só o formato.
@@ -115,16 +117,18 @@ sai da lista pesquisável ou é escolhido **direto no mapa** (botão *Escolher n
 toque no mapa para carregar as paradas num raio de 3 km e toque na parada desejada. Só é
 aceito um ponto que existe de verdade.
 
+A frase no topo do cadastro diz o que o trajeto faz. Confira por ela antes de salvar. Na lista, a
+chave de cada cartão desliga o trajeto sem apagar.
+
 ### O que o horário significa
 
-Cada trajeto tem um **tipo de horário** (não obrigatório; padrão *passa no
-ponto*):
+Cada trajeto tem um **tipo de horário** (padrão *fico livre*):
 
 | Tipo | O horário é… | O que o app faz |
 | --- | --- | --- |
-| **Passa no ponto** | a hora que o ônibus passa no seu ponto | destaca o ônibus que passa perto desse horário |
+| **Ônibus passa** | a hora que o ônibus passa no seu ponto | destaca o ônibus que passa perto desse horário |
 | **Fico livre** | a hora que você fica disponível | pega o **próximo ônibus** no ponto mais próximo depois disso |
-| **Chegar no destino** | a hora que você quer chegar | acha o **melhor horário para sair** e o ônibus que ainda chega a tempo |
+| **Quero chegar** | a hora que você quer chegar | acha o **melhor horário para sair** e o ônibus que ainda chega a tempo |
 
 O ponto de embarque é sempre o **ponto mais próximo que o ônibus (indo ao
 destino) atende** — a **parada oficial** mais perto ou, quando não há parada
@@ -152,9 +156,9 @@ horário** aparece no mapa, mas não avisa. A tolerância é de 30 min:
 
 | Tipo | Quando pode avisar |
 | --- | --- |
-| **Passa no ponto** | da tolerância antes até a tolerância depois do horário |
-| **Fico livre** | do horário até 60 min depois; com **Saio de**, veja abaixo |
-| **Chegar no destino** | até 3 h antes, só para o ônibus que chega dentro da tolerância |
+| **Ônibus passa** | da tolerância antes até a tolerância depois do horário |
+| **Fico livre** | do horário até 60 min depois; com **Saindo de**, veja abaixo |
+| **Quero chegar** | até 3 h antes, só para o ônibus que chega dentro da tolerância |
 
 Em **Fico livre**, um resumo chega no horário: o próximo ônibus e a hora de sair.
 Se não houver ônibus vindo, ele diz isso e avisa quando aparecer um. Nos outros
@@ -177,7 +181,7 @@ o cartão do celular.
 
 ### Começar quando você sai
 
-Em **Fico livre**, o campo **Saio de** aceita uma zona do Home Assistant, como o
+Em **Fico livre**, o campo **Saindo de** aceita uma zona do Home Assistant, como o
 trabalho. O horário vira referência e vale a saída de verdade:
 
 - saiu até 90 min antes: a viagem começa na hora;
@@ -198,7 +202,7 @@ comparação usa só ônibus que já estão na rua ou com saída marcada pela ci
 
 ### Último ônibus e linha sem ônibus
 
-- **Último ônibus provável**: em trajetos com **Saio de**, avisa quando resta só mais um
+- **Último ônibus provável**: em trajetos com **Saindo de**, avisa quando resta só mais um
   ônibus até o destino, até 2 h antes de ele passar. Sai uma vez por noite, e só se você
   esteve no local de saída e ainda não chegou.
 - **Linha sem ônibus na rua**: no horário do trajeto, avisa se a linha está há 20 min sem
@@ -223,15 +227,15 @@ O App grava por onde os ônibus passam e quanto tempo levam. Usa isso para:
 - **dizer a próxima saída do terminal** quando não há ônibus vindo, só com saídas que
   costumam acontecer mesmo.
 
-A tela **Linhas > Memória** mostra isso por linha, sentido, tipo de dia e horário:
+Em **Linhas**, toque numa linha para ver isso por sentido e tipo de dia:
 
-- **Caminho** no mapa e **onde ele passa, por horário**: cada parada, em faixas de 2 horas,
+- **onde ele não costuma passar** e, em **Ver as paradas**, cada parada, em faixas de 2 horas,
   aparece como *vai*, *depende*, *não costuma ir* ou *ainda aprendendo*. Toque numa parada
   para ver em quantas viagens ele passou e a última vez;
-- **fora do traçado da cidade**: os trechos em roxo, com o percentual em cada horário, e em
+- **caminho real no mapa**, por horário: os trechos em roxo, com o percentual em cada horário, e em
   quantas viagens o ônibus seguiu depois do ponto final;
-- **saídas do terminal** e em quantos dias cada uma se repetiu;
-- **duração da viagem** em cada horário;
+- **saídas do terminal**: quanto mais alta a barra, mais dias se repetiu. Toque na próxima para ver todas;
+- **quanto demora até o fim** em cada horário;
 - **viagens gravadas**, com as paradas em que cada ônibus não passou.
 
 O App lê os ônibus a cada 30 segundos, mesmo sem você viajar, mas só das linhas
@@ -281,7 +285,7 @@ Se o download não começar no app do celular, abra o Home Assistant no navegado
 
 Em **Mais > Histórico** ficam as últimas 60 viagens: a hora prevista e a hora
 em que o ônibus passou no ponto, quando o embarque foi percebido, os períodos sem sinal
-e cada aviso enviado (🔔 = com som). A hora prevista é a de pelo menos 5 min antes. Se o
+e cada aviso enviado. A etiqueta diz quanto a previsão errou. A hora prevista é a de pelo menos 5 min antes. Se o
 ônibus estava sem sinal, a passagem aparece como um intervalo. Nenhuma posição sua é
 guardada no diário.
 
@@ -351,12 +355,13 @@ No painel, escolha **Outra cidade…** e preencha URL base, praça e pacote.
 ## Configuração
 
 **Toda a configuração é feita dentro do painel** (aba **Mais**) — o App não
-tem mais opções na tela de configuração do Home Assistant. Em **Mais > Avisos** ficam:
+tem mais opções na tela de configuração do Home Assistant. Em **Mais > Avisos** cada mudança
+salva sozinha. Ali ficam:
 
 - velocidade a pé e folga para chegar ao ponto;
 - quantos minutos antes avisar a hora de sair e a de descer;
 - avisos de último ônibus e de linha sem ônibus, e o resumo da semana;
-- distância máxima até o ponto de embarque (mais longe aparece em cinza e não avisa);
+- distância máxima até o ponto de embarque (mais longe não avisa);
 - máximo de notificações por dia;
 - modo simulação (não envia nada) e log detalhado.
 
