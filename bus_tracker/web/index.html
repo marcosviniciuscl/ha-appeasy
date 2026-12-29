@@ -85,17 +85,22 @@
   .fab{width:44px;height:44px;border-radius:14px;display:grid;place-items:center;cursor:pointer;padding:0;
        background:var(--card);border:1px solid var(--linha);box-shadow:0 4px 14px rgba(0,0,0,.28)}
   .fab:active{transform:scale(.95)}
-  #busca-pill{position:absolute;z-index:22;left:12px;right:12px;top:calc(var(--hdr) + var(--sat) + 12px);height:48px;
-              display:flex;align-items:center;gap:10px;padding:0 14px;border-radius:16px;background:var(--card);
+  /* fechada, a busca é só a lupa, com os atalhos ao lado. Ao tocar, ela vira a barra de #busca e os
+     atalhos descem: as medidas daqui e de lá são as mesmas, para uma continuar a outra */
+  #busca-pill{position:absolute;z-index:22;left:12px;width:48px;top:calc(var(--hdr) + var(--sat) + 12px);height:48px;
+              display:flex;align-items:center;gap:10px;padding:0 12px;border-radius:16px;background:var(--card);overflow:hidden;
               border:1px solid var(--linha);font-weight:550;text-align:left;cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.28)}
-  #busca-pill .ic{color:var(--txt2)}
-  #busca-pill span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .atalhos{position:absolute;z-index:21;left:12px;right:12px;top:calc(var(--hdr) + var(--sat) + 68px);display:flex;gap:8px;pointer-events:none}
-  .atalhos button{pointer-events:auto;display:flex;gap:6px;align-items:center;height:38px;padding:0 14px 0 11px;border-radius:19px;
-                  background:var(--card);border:1px solid var(--linha);font-size:13.5px;font-weight:600;cursor:pointer;
-                  box-shadow:0 4px 12px rgba(0,0,0,.22);max-width:46%}
+  #busca-pill .ic{color:var(--txt2);flex:none;width:22px;height:22px}
+  #busca-pill span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:none}
+  body.com-destino #busca-pill{width:calc(100% - 24px)} body.com-destino #busca-pill span{display:block}
+  .atalhos{display:flex;gap:8px;pointer-events:none}
+  #atalhos{position:absolute;z-index:21;left:68px;right:12px;top:calc(var(--hdr) + var(--sat) + 12px)}
+  .atalhos button{pointer-events:auto;display:flex;gap:7px;align-items:center;height:48px;padding:0 15px 0 12px;border-radius:16px;
+                  background:var(--card);border:1px solid var(--linha);font-size:14px;font-weight:600;cursor:pointer;
+                  box-shadow:0 6px 20px rgba(0,0,0,.28);min-width:0;max-width:150px}
   .atalhos button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .atalhos .ic{width:17px;height:17px;color:var(--txt2)}
+  .atalhos .ic{width:18px;height:18px;color:var(--txt2);flex:none}
+  body.buscando #busca-pill,body.buscando #atalhos{visibility:hidden}
   body.focado #busca-pill,body.focado .atalhos,body.na-rota .atalhos,body.no-modo #busca-pill,body.no-modo .atalhos{display:none}
   .modo-banner{position:absolute;z-index:30;left:12px;right:12px;background:var(--card);border:1px solid var(--linha);
         top:calc(var(--hdr) + var(--sat) + 12px);display:flex;align-items:center;gap:10px;
@@ -351,11 +356,24 @@
   .leaflet-tooltip.desvio::before{display:none}
 
   /* ---------- busca de lugar ---------- */
-  #busca{position:fixed;inset:0 0 calc(var(--nav) + var(--sab));z-index:44;background:var(--bg);display:none;overflow:auto;
-         padding:calc(var(--sat) + var(--hdr) + 14px) 16px 20px}
-  #busca.on{display:block}
-  #busca form{display:flex;gap:6px;align-items:center}
-  #busca input{height:48px}
+  #busca{position:fixed;inset:0 0 calc(var(--nav) + var(--sab));z-index:44;display:none;overflow:auto;pointer-events:none;
+         padding:calc(var(--sat) + var(--hdr) + 12px) 12px 20px;transition:background-color .26s ease;--ida:.32s cubic-bezier(.2,.8,.2,1)}
+  #busca.on{display:block} #busca.aberta{background:var(--bg);pointer-events:auto}
+  .bs-barra{display:flex;align-items:center;width:48px;height:48px;border-radius:16px;overflow:hidden;background:var(--card);border:1px solid var(--linha);
+            box-shadow:0 6px 20px rgba(0,0,0,.28);transition:width var(--ida)}
+  .aberta .bs-barra,.escolheu .bs-barra{width:100%}
+  .bs-barra button{position:relative;flex:none;width:46px;height:46px;border:0;padding:0;background:none;cursor:pointer}
+  .bs-barra button .ic{position:absolute;left:11px;top:12px;width:22px;height:22px;color:var(--txt2);transition:opacity .2s,transform var(--ida)}
+  .bs-barra .vo{opacity:0;transform:rotate(90deg)} .aberta .bs-barra .vo{opacity:1;transform:none} .aberta .bs-barra .lu{opacity:0;transform:rotate(-90deg)}
+  #busca input{flex:1;min-width:0;height:46px;border:0;background:none;padding:0 12px 0 2px;box-shadow:none;outline:0;opacity:0;transition:opacity .2s .08s}
+  #busca.aberta input{opacity:1} .aberta .bs-barra:focus-within{border-color:var(--acento)}
+  /* de ao lado da lupa para baixo da barra */
+  #bs-atalhos{margin-top:8px;height:48px;transform:translate(56px,-56px);transition:transform var(--ida),height .2s,opacity .15s,margin .2s}
+  .aberta #bs-atalhos{transform:none}
+  #bs-atalhos:empty,.digitando #bs-atalhos{height:0;margin-top:0;opacity:0;visibility:hidden}
+  #busca-lista{padding:0 4px;opacity:0;transform:translateY(-10px);transition:opacity .18s,transform var(--ida)}
+  .aberta #busca-lista{opacity:1;transform:none;transition-delay:.08s}
+  .escolheu :is(#bs-atalhos,input){opacity:0}
   @media (prefers-reduced-motion: reduce){ *{animation:none!important;transition:none!important} }
   /* dropdown próprio (o <select> nativo fica invisível por cima; as opções
      abrem numa lista dentro da tela, legível no tema escuro e no WebView) */
@@ -491,12 +509,16 @@
     #mapa{left:400px}
     #mapa .leaflet-bottom{bottom:0}
     .map-controls{right:16px;bottom:34px}
-    #busca-pill,.modo-banner{left:416px;right:auto;width:380px;top:16px} .atalhos{left:416px;top:72px}
+    .modo-banner{left:416px;right:auto;width:380px;top:16px} #busca-pill{left:416px;top:16px} body.com-destino #busca-pill{width:380px}
+    #atalhos{left:472px;right:auto;top:16px}
     .modo-banner{width:min(460px,calc(100% - 440px))}
     .detail{left:0;right:auto;top:0;bottom:0;width:400px;max-height:none!important;border:0;border-right:1px solid var(--linha);
             border-radius:0;box-shadow:none;padding:20px 16px;animation:none}
     .detail .grab{display:none}
-    #busca{left:92px;right:auto;bottom:0;width:400px;padding-top:calc(var(--sat) + var(--hdr) + 16px);background:var(--dock);border-right:1px solid var(--linha)}
+    /* no computador a busca abre em cima do mapa, sem cobrir o painel */
+    #busca{left:496px;right:auto;bottom:auto;width:404px;max-height:100%;padding-top:calc(var(--sat) + var(--hdr) + 16px)}
+    #busca.aberta{background:none;pointer-events:none} .aberta :is(.bs-barra,#busca-lista){pointer-events:auto}
+    #busca-lista{margin-top:8px;padding:2px 14px 14px;background:var(--card);border:1px solid var(--linha);border-radius:16px;box-shadow:0 6px 20px rgba(0,0,0,.28)}
     body:not([data-tab="mapa"]) :is(.detail,.map-controls,#busca-pill,.atalhos,#busca){display:none!important}
     body[data-aba="linhas"] #s-mapa,body[data-aba="mais"] #s-mapa{display:none}
     body[data-aba="trajetos"] #mapa{left:840px}
@@ -576,7 +598,7 @@
     <button class="fab" onclick="mostrarTudo()" title="Ver todos os ônibus" aria-label="Ver todos os ônibus"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-tudo"/></svg></button>
     <button class="fab" onclick="ondeEstou()" title="Onde estou" aria-label="Onde estou"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-mira"/></svg></button>
   </div>
-  <button id="busca-pill" type="button" onclick="abrirBusca()"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-search"/></svg><span id="busca-txt">Para onde você vai?</span></button>
+  <button id="busca-pill" type="button" title="Buscar um lugar" aria-label="Buscar para onde você vai" onclick="abrirBusca()"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-search"/></svg><span id="busca-txt"></span></button>
   <div id="atalhos" class="atalhos"></div>
   <div id="mapa-modo" class="modo-banner" style="display:none">
     <span id="mapa-modo-txt"></span>
@@ -732,10 +754,11 @@
 </main>
 
 <div id="busca" role="dialog" aria-label="Para onde você vai?">
-  <form onsubmit="buscarEndereco(event)">
-    <button class="btn-x v" style="margin:0 0 0 -12px" type="button" title="Voltar" onclick="fecharBusca()"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-vo"/></svg></button>
-    <input id="busca-q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Endereço, lugar ou ponto" oninput="digitouBusca()">
+  <form class="bs-barra" onsubmit="buscarEndereco(event)">
+    <button type="button" title="Voltar" aria-label="Voltar" onclick="fecharBusca()"><svg class="ic lu" viewBox="0 0 24 24"><use href="#ic-search"/></svg><svg class="ic vo" viewBox="0 0 24 24"><use href="#ic-vo"/></svg></button>
+    <input id="busca-q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Para onde você vai?" aria-label="Endereço, lugar ou ponto" oninput="digitouBusca()">
   </form>
+  <div id="bs-atalhos" class="atalhos"></div>
   <div id="busca-lista"></div>
 </div>
 <nav aria-label="Abas">
@@ -2070,7 +2093,7 @@ function enquadrarPerto(){
 function margensMapa(painel){
   if (!EH_CELULAR()) return {paddingTopLeft:[50, 130], paddingBottomRight:[80, 50]};
   const alto = painel.style.display === "block" ? Math.min(innerHeight*.6, innerHeight - painel.getBoundingClientRect().top) : 0;
-  const topo = getComputedStyle(document.getElementById("busca-pill")).display === "none" ? 84 : 150;
+  const topo = getComputedStyle(document.getElementById("busca-pill")).display === "none" ? 84 : 120;
   return {paddingTopLeft:[36, topo], paddingBottomRight:[64, alto + 34]};
 }
 const pePerto = p => p.pe ? (p.pe.no_ponto ? "você está aqui" : Math.max(1, Math.round(p.pe.min))+" min a pé")
@@ -2220,24 +2243,45 @@ function guardarRecente(p){
 }
 /* passos de uma espera: feito, agora ou na fila */
 const htmlPassos = ps => `<div class="passos" role="status">${ps.map(p=>`<div class="ps ${p.estado}"><i></i><span>${esc(p.nome)}${p.detalhe ? `<span class="meta">${esc(p.detalhe)}</span>` : ""}</span></div>`).join("")}</div>`;
+let buscaFim = null;
+const semAtalhos = l => l.filter(p=>!atalhos.some(a=>distM([a.lat,a.lon],[p.lat,p.lon]) < 60));   // eles já estão logo acima
 async function abrirBusca(){
-  document.getElementById("busca").classList.add("on");
-  const q = document.getElementById("busca-q");
+  const cx = document.getElementById("busca"), q = document.getElementById("busca-q");
+  clearTimeout(buscaFim);
+  cx.classList.remove("digitando", "escolheu");
+  cx.classList.add("on");
+  document.body.classList.add("buscando");
+  cx.getBoundingClientRect();                    // parte da lupa: sem isto a primeira posição não é desenhada
+  cx.classList.add("aberta");
   q.value = "";
-  q.focus();
-  renderBusca(recentes());
+  q.focus({preventScroll:true});                 // no mesmo toque, senão o iPhone não abre o teclado
+  renderBusca(semAtalhos(recentes()));
   const seq = ++buscaSeq;
   try {
     const d = await api("/api/lugares");
-    if (seq === buscaSeq) renderBusca([...d.lugares, ...recentes().filter(r=>!d.lugares.some(x=>distM([x.lat,x.lon],[r.lat,r.lon]) < 60))]);
+    if (seq === buscaSeq) renderBusca(semAtalhos([...d.lugares, ...recentes().filter(r=>!d.lugares.some(x=>distM([x.lat,x.lon],[r.lat,r.lon]) < 60))]));
   } catch(e){}
 }
-function fecharBusca(){ buscaSeq++; document.getElementById("busca").classList.remove("on"); document.getElementById("busca-q").blur(); }
+/* volta a ser a lupa; com um lugar escolhido, a barra fica aberta com o nome dele */
+function fecharBusca(escolheu, teclado){
+  const cx = document.getElementById("busca"), q = document.getElementById("busca-q");
+  buscaSeq++; clearTimeout(buscaTimer); q.blur();
+  if (!cx.classList.contains("aberta")) return;
+  cx.classList.toggle("escolheu", !!escolheu);
+  cx.classList.remove("aberta", "digitando");
+  clearTimeout(buscaFim);
+  buscaFim = setTimeout(()=>{ cx.classList.remove("on", "escolheu"); document.body.classList.remove("buscando");
+    if (teclado) document.getElementById("busca-pill").focus({preventScroll:true}); }, 330);
+}
+document.getElementById("busca").addEventListener("keydown", e=>{ if (e.key === "Escape"){ e.preventDefault(); fecharBusca(false, true); } });
+document.addEventListener("pointerdown", e=>{       // no computador o mapa continua à vista: tocar nele fecha
+  if (!EH_CELULAR() && !document.getElementById("busca").contains(e.target)) fecharBusca(); });
 function digitouBusca(){
   clearTimeout(buscaTimer);
   const t = document.getElementById("busca-q").value.trim();
   if (!t){ buscaSeq++; return abrirBusca(); }
   const seq = ++buscaSeq;
+  document.getElementById("busca").classList.add("digitando");
   renderBusca([], t, {passos:[{nome:"Procurando nos seus lugares e nos pontos de ônibus", estado:"agora"}]});
   buscaTimer = setTimeout(async ()=>{
     let d = null;
@@ -2296,7 +2340,7 @@ async function carregarAtalhos(){
   let d; try { d = await api("/api/lugares"); } catch(e){ return; }
   const ls = d.lugares||[];
   atalhos = [...ls.filter(p=>p.tipo==="casa"), ...ls.filter(p=>p.tipo==="zona")].slice(0,2);
-  document.getElementById("atalhos").innerHTML = atalhos.map((p,i)=>`<button type="button" onclick="escolherLugar(atalhos[${i}])">${ic(p.tipo==="casa" ? "home" : "flag")}<span>${esc(nomeBonito(p.nome))}</span></button>`).join("");
+  document.getElementById("atalhos").innerHTML = document.getElementById("bs-atalhos").innerHTML = atalhos.map((p,i)=>`<button type="button" onclick="escolherLugar(atalhos[${i}])">${ic(p.tipo==="casa" ? "home" : "flag")}<span>${esc(nomeBonito(p.nome))}</span></button>`).join("");
 }
 function escolherNoMapa(){
   fecharBusca();
@@ -2309,7 +2353,7 @@ function escolherNoMapa(){
   mostrarModoMapa("Toque no mapa no lugar para onde você vai.");
 }
 function escolherLugar(p){
-  fecharBusca();
+  fecharBusca(true);
   if (p.tipo !== "mapa" && p.tipo !== "casa") guardarRecente(p);
   pontoSel = pontoD = null;
   if (onibusSel) limparSelecao();
@@ -2317,6 +2361,7 @@ function escolherLugar(p){
   rotaD = rotaSel = rotaSair = null; rotaEscolhe = false;
   rotaErro = false;
   document.getElementById("busca-txt").textContent = "Para " + nomeBonito(p.nome);
+  document.body.classList.add("com-destino");
   abrirRota();
   painelRota().scrollTop = 0;
   carregarRota().then(enquadrarRota);
@@ -2332,7 +2377,8 @@ function sairDaRota(quieto){
   if (!rotaDest) return;
   rotaDest = rotaD = rotaSel = null;
   rotaSeq++; rotaEscolhe = false; viagemVista = "";
-  document.getElementById("busca-txt").textContent = "Para onde você vai?";
+  document.getElementById("busca-txt").textContent = "";
+  document.body.classList.remove("com-destino");
   fecharPainel(painelRota());
   desenharRota();
   if (quieto) return;

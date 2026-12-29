@@ -63,7 +63,7 @@ Feriados nacionais, e os locais de Feira de Santana, contam como domingo.
 
 ## Rota até um lugar
 
-Toque em **Para onde você vai?** no alto de **Agora**, ou num dos atalhos embaixo dela. Dá para escolher uma zona do Home
+Toque na **lupa** no alto de **Agora**, ou num dos atalhos ao lado dela. Dá para escolher uma zona do Home
 Assistant, um ponto, um endereço ou um lugar no mapa. O endereço só sai do App quando você
 toca em buscar: ele vai para a busca do OpenStreetMap (Nominatim). Muitos números de casa não
 estão no mapa; nesse caso a lista avisa, e a rota vai até a rua.
