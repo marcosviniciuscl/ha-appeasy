@@ -306,10 +306,11 @@
   .busmark text{font-size:14px;font-weight:800;letter-spacing:-.3px;fill:var(--txt);text-anchor:middle}
   .busmark.vivo path,.busmark.vivo circle{fill:var(--acento);stroke:var(--sobre)} .busmark.vivo text{fill:var(--sobre)}
   .busmark.parado path,.busmark.parado circle{fill:#8a919d;stroke:#14171c} .busmark.parado text{fill:#14171c}
-  .selos{position:absolute;right:4px;top:-29px;display:flex;pointer-events:none} .selos.baixo{top:9px}
-  .selos b{width:21px;height:21px;border-radius:50%;background:#2f7bff;border:2px solid #fff;color:#fff;font-size:11.5px;font-weight:800;
-           display:grid;place-items:center;box-shadow:0 1px 4px rgba(0,0,0,.4);box-sizing:border-box} .selos b+b{margin-left:-6px}
-  .busmark .et{transform:translate(-50%,28px)}
+  /* z-index: o Leaflet põe 200 em todo svg do mapa, e a gota cobria a inicial */
+  .selo{position:absolute;z-index:201;width:23px;height:23px;margin:-11.5px 0 0 -11.5px;border-radius:50%;background:#2f7bff;border:2px solid #fff;
+        color:#fff;font-size:12px;font-weight:800;display:grid;place-items:center;box-sizing:border-box;box-shadow:0 1px 4px rgba(0,0,0,.45);pointer-events:none}
+  .busmark .et{z-index:201;transform:translate(-50%,32px)}
+  .busmark.longe{transform:scale(.68)}
   .voce i{position:absolute;width:20px;height:20px;left:-10px;top:-10px;border-radius:50%;background:#2f7bff;border:3px solid #fff;
           box-shadow:0 0 0 9px rgba(47,123,255,.25),0 2px 6px rgba(0,0,0,.4)}
   .lugar i{position:absolute;width:26px;height:26px;left:-13px;top:-13px;border-radius:50%;background:var(--card);border:1px solid var(--linha);
@@ -1237,20 +1238,26 @@ function desenharTrajeto(){
 }
 /* ------------------------------------------------ mapa */
 /* o ônibus é uma gota que aponta para onde ele vai, com o número da linha dentro */
+let outrosApagados = false;         // a bordo, os outros ônibus ficam menores
 function busIcon(b, meu){
   // com alguém dentro, o celular segue a viagem quando o ônibus fica sem sinal
-  const cls = (b.sem_sinal && b.fonte !== "celular") || semDados() ? " parado" : meu ? " vivo" : "";
+  const cls = ((b.sem_sinal && b.fonte !== "celular") || semDados() ? " parado" : meu ? " vivo" : "")
+    + (!meu && !b.gente && outrosApagados ? " longe" : "");
   const forma = b.rumo == null ? '<circle cx="32" cy="32" r="19"/>'
     : `<path transform="rotate(${+b.rumo} 32 32)" d="M32 2L44 16.5A19 19 0 1 1 20 16.5Z"/>`;
   const l = String(b.linha||"");
   return L.divIcon({className:"", iconSize:[0,0], html:`<div class="busmark${cls}"><svg viewBox="0 0 64 64" aria-hidden="true">${forma}
     <text x="32" y="37"${l.length>3?' style="font-size:11.5px"':""}>${esc(l)}</text></svg>${b.gente ? selosDe(b) : ""}</div>`});
 }
-/* quem está dentro: a inicial na borda, longe da ponta da gota */
+/* quem está dentro: a inicial em cima da borda, no alto à esquerda ou, se a ponta da gota
+   estiver ali, embaixo. Duas pessoas ficam lado a lado, acompanhando a curva */
 function selosDe(b){
-  const r = b.rumo == null ? 90 : ((+b.rumo % 360) + 360) % 360, baixo = r > 265 && r < 360;
-  return `<span class="selos${baixo ? " baixo" : ""}">${b.gente.map(g=>`<b>${esc((g.nome||"?").trim().charAt(0).toUpperCase())}</b>`).join("")}</span>`
-    + (b.so_celular ? etiqueta("pelo celular") : "");
+  const n = b.gente.length, longe = a => b.rumo == null || Math.abs((((+b.rumo - a) % 360) + 540) % 360 - 180) >= 38 + 24*n;
+  const meio = [315, 225, 135].find(longe) || 315;
+  return b.gente.map((g,i)=>{
+    const a = (meio + (i-(n-1)/2)*48) * Math.PI/180;
+    return `<b class="selo" style="left:${(26*Math.sin(a)).toFixed(1)}px;top:${(-26*Math.cos(a)).toFixed(1)}px">${esc((g.nome||"?").trim().charAt(0).toUpperCase())}</b>`;
+  }).join("") + (b.so_celular ? etiqueta("pelo celular") : "");
 }
 /* Pessoa e ônibus são um marcador só: quem está a bordo sai do mapa como bolinha e entra
    no ônibus. A posição (`bordo_pos`) vem do servidor, a mais avançada entre os dois. */
@@ -1479,6 +1486,7 @@ function desenharMapa(){
   const v = viagemAberta(), limpo = vendoPonto() || vendoRota();
   // laranja é só o ônibus da viagem aberta
   busesDestaque = new Set(!v || limpo ? [] : v.estado === "bordo" ? [idBordo(v.r)] : v.bus_id ? [String(v.bus_id)] : []);
+  outrosApagados = !!v && v.estado === "bordo" && !limpo && !onibusSel;
   const comGente = onibusComGente(d), aBordo = new Set(Object.values(comGente).flatMap(b=>b.gente.map(g=>g.id)));
   const doTrajeto = new Set(viagens().map(x=>String(x.bus_id||"")));
   // com uma rota aberta, só os ônibus que ela usa
@@ -1786,7 +1794,11 @@ function enquadrarViagem(){
   if (v.estado === "bordo") pts.push(...(t.rota||[]));
   else if (t.ponto) pts.push([t.ponto.lat,t.ponto.lon], ...((v.b && v.b.trecho)||[]));
   const bus = mkOnibus[v.estado === "bordo" ? idBordo(v.r) : v.bus_id]; if (bus) pts.push([bus.b.lat, bus.b.lon]);
-  if (pts.length) requestAnimationFrame(()=>mapa.fitBounds(L.latLngBounds(pts), {...margensMapa(painelPontos()), maxZoom:16}));
+  if (pts.length) requestAnimationFrame(()=>{
+    const m = margensMapa(painelPontos());
+    if (v.estado === "bordo"){ m.paddingTopLeft[0] += 12; m.paddingBottomRight[1] += 32; }   // o marcador com as iniciais e o rótulo ocupa mais
+    mapa.fitBounds(L.latLngBounds(pts), {...m, maxZoom:16});
+  });
 }
 
 /* ------------------------------------------------ pontos perto */
