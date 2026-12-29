@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.535.0
+
+- **Quatro abas com nome**: Agora, Trajetos, Linhas e Mais, no lugar de seis ícones. Linhas junta Ônibus e Memória.
+  Mais reúne avisos, pessoas, histórico, previsão, compartilhar, cidade e atividade.
+- **Agora** abre pela viagem: "Saia em X min", a hora do ônibus, uma faixa com a pé, espera e ônibus, e o próximo
+  se você perder este. No ônibus vira "Desça em X min", com as paradas que faltam. As perguntas e o botão de parar
+  ficam ali.
+- **Cores com um significado só**: laranja é o seu ônibus, azul é você, verde dá tempo, vermelho não dá.
+- **Mapa escuro** no tema escuro, com o número da linha dentro do ônibus. Os seis botões viraram dois: ver todos os
+  ônibus e onde estou. Saíram atualizar, zoom, alfinete e a gaveta de trajetos.
+- **Rotas** com o tempo de cada parte em barras, e o passo a passo numa linha do tempo. Atalhos para Casa e outra zona.
+- **Sem dados**: quando a cidade não responde, o topo e o cartão dizem desde quando, em vez de mostrar "online".
+- **Computador**: o painel fica fixo à esquerda e o mapa ao lado, com lista e detalhe juntos nas outras abas.
+- Nenhuma consulta a mais à cidade: as paradas que faltam saem do que o App já tem guardado.
+
 ## 0.534.0
 
 - **Linhas do ponto**: a tela do ponto mostra todas as linhas que passam ali, mesmo sem ônibus vindo.

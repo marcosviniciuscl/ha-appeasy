@@ -153,6 +153,7 @@ class Motor:
         self._leitura_ts = 0.0    # hora da última leitura das posições
         self.ultimo_ciclo = 0.0
         self.erro_ciclo = ""
+        self.ultimo_ok = 0.0     # última vez que a cidade respondeu
         self.pausado = False
         self._trajeto_log = {}    # trajeto_id -> assinatura do último log (evita repetir)
         self._aviso_gps = {}      # pessoa_id -> ts do último aviso de GPS parado
@@ -397,6 +398,8 @@ class Motor:
             if erro and not self.erro_ciclo:
                 self.registrar(erro, "warning")
             self.erro_ciclo = erro
+            if not erro:
+                self.ultimo_ok = self.ultimo_ciclo
         if novos or sumidos:
             self.registrar(f"{len(vistos)} ônibus no mapa ({novos} novo(s), {len(sumidos)} saiu/saíram)")
 
@@ -1404,7 +1407,7 @@ class Motor:
             if self._trajeto_log.get(str(t.get("id"))) != "sem-linhas":
                 self._trajeto_log[str(t.get("id"))] = "sem-linhas"
                 self.registrar(f"Trajeto {t.get('id')}: nenhuma linha para acompanhar. Escolha a "
-                               "linha no trajeto ou marque em Ônibus", "warning")
+                               "linha no trajeto ou marque em Linhas", "warning")
             return None
         pos_pessoa, idade_gps = self.posicao_com_idade(pessoa.get("entidade"))
         if not pos_pessoa:
@@ -2710,6 +2713,7 @@ class Motor:
             self._cartao(pessoa, r, "bordo", f"A bordo da {r['linha']}. Aviso quando for descer.",
                          cor="#22c55e", acoes=desci)
             return
+        r["s_bordo"] = s          # onde a pessoa está na rota, para a tela contar as paradas
         # tempo aprendido (ou média de ônibus urbano) corrigido pelo ritmo real desta
         # viagem, que conta as paradas; a velocidade do momento enganava
         base = {"linha": r["linha"], "cod_it": r["cod_it"]}
@@ -2774,6 +2778,28 @@ class Motor:
             self.parar_pelo_usuario(partes[4])
 
     # ------------------------------------------------------------------ extra
+    def _paradas_a_bordo(self, r):
+        """Paradas que faltam até descer: {"faltam": n, "proximas": [{nome, eta_min}]}."""
+        if not r.get("a_bordo") or r.get("s_bordo") is None or not r.get("destino") or not r.get("chega_ts"):
+            return {}
+        try:
+            rota = api.rota_do_itinerario(r["cod_it"])
+            paradas = api.paradas_do_itinerario(r["cod_it"])
+        except Exception:
+            return {}
+        if not rota:
+            return {}
+        s, fim = r["s_bordo"], rota.projetar(r["destino"])[0]
+        faltam = sorted((x, p["nome"]) for p in paradas
+                        for x in [rota.projetar((p["lat"], p["lon"]))[0]] if s + 40 < x <= fim + 60)
+        # as horas seguem a de chegada, que já tem o ritmo desta viagem
+        base = {"linha": r["linha"], "cod_it": r["cod_it"]}
+        total = self._minutos(base, s, fim, VEL_MEDIA_KMH) if fim > s else 0
+        ritmo = max(0.0, r["chega_ts"] - time.time()) / 60 / total if total else 0
+        return {"faltam": len(faltam), "proximas": [
+            {"nome": nome, "eta_min": round(self._minutos(base, s, min(x, fim), VEL_MEDIA_KMH) * ritmo, 1)}
+            for x, nome in faltam[:4]]}
+
     def _rota_da_viagem(self, info):
         """Só o caminho que interessa: o do ônibus da viagem até o destino."""
         r = self.rastreios.get(str(info.get("id"))) or {}
@@ -2816,6 +2842,8 @@ class Motor:
             registros = list(self.log)[:60]
             if self.cfg["ajustes"].get("diagnostico"):
                 registros = sorted(registros + list(self.log_diag)[:60], key=lambda x: -x["ts"])
+        for r in rastreios:
+            r.update(self._paradas_a_bordo(r))
         lugares = {}
         # todas as pessoas cadastradas (e ativas) que tenham GPS no HA
         for pid, pessoa in pessoas_cfg.items():
@@ -2853,6 +2881,7 @@ class Motor:
             "agora": agora,
             "ultimo_ciclo": self.ultimo_ciclo,
             "erro": self.erro_ciclo,
+            "ultimo_ok": self.ultimo_ok,
             "onibus": sorted(onibus, key=lambda x: (x["linha"], x["id"])),
             "lugares": list(lugares.values()),
             "trajetos": trajetos,

@@ -9,41 +9,57 @@ qualquer outra cidade que use o mesmo sistema por configuração manual.
 
 ## Como usar
 
-1. Abra o App e vá na aba **Mapa** para ver os ônibus das linhas monitoradas.
-   **Toque em um ônibus** para ver a rota que ele faz (linha azul), as paradas e
-   o tempo estimado até cada uma, além do sentido, destino e acessibilidade.
-2. Em **Ônibus**, escolha quais linhas e pessoas aparecem no mapa.
-3. Em **Pessoas**, cadastre quem recebe avisos (celular + localização do HA).
-4. Em **Trajetos**, cadastre os ônibus que cada pessoa pega e os horários.
-5. Em **Ajustes**, diga sua velocidade a pé, a folga no ponto e o limite de avisos.
+O painel tem quatro abas: **Agora**, **Trajetos**, **Linhas** e **Mais**. No computador, a lista e o
+detalhe ficam lado a lado.
+
+1. Em **Mais > Pessoas**, cadastre quem recebe avisos (celular + localização do HA).
+2. Em **Trajetos**, cadastre os ônibus que cada pessoa pega e os horários.
+3. Em **Linhas**, escolha quais linhas e pessoas acompanhar e veja o que o App aprendeu delas (**Memória**).
+4. Em **Mais > Avisos**, diga sua velocidade a pé, a folga no ponto e o limite de avisos.
+5. Abra **Agora**. **Toque em um ônibus** no mapa para ver a rota, as paradas e o tempo até cada uma.
+
+## A tela Agora
+
+No horário de um trajeto, ela começa pela viagem: **Saia em X min**, a hora em que o ônibus passa, uma
+faixa com o tempo a pé, a espera e o ônibus, e o próximo se você perder este. No ônibus ela vira
+**Desça em X min**, com as paradas que faltam e os botões **Avisar** e **Já desci**. Se o App não souber
+se você embarcou, ele pergunta ali mesmo. Com mais de um trajeto na mesma hora, os outros ficam numa
+linha embaixo: toque para trocar. Fora de hora, ela mostra os ônibus perto de você e o próximo trajeto.
+
+As cores querem dizer sempre a mesma coisa: **laranja** é o seu ônibus, **azul** é você e o trecho a pé,
+**verde** é "dá tempo" ou ao vivo, **vermelho** é "não dá tempo" ou erro. Ônibus **cinza** está sem
+posição nova. Se a cidade parar de responder, o topo mostra **sem dados** e desde quando.
+
+Os dois botões do mapa são **Ver todos os ônibus** e **Onde estou**, que também volta para a lista perto
+de você. O tema claro ou escuro, inclusive do mapa, segue o do aparelho.
 
 ## Pontos perto de você
 
-A gaveta de baixo do **Mapa** lista os ônibus que dá para pegar perto de você, um por linha e
+A gaveta de baixo de **Agora** lista os ônibus que dá para pegar perto de você, um por linha e
 destino, no ponto mais perto a pé. O que passa antes de dar tempo de chegar fica de fora.
 **Ver os pontos perto** abre a lista de pontos e a busca em outra área do mapa. Arraste para
-baixo para recolher; o botão do alfinete fecha e reabre.
+baixo para recolher.
 
 No mapa, só esses pontos têm etiqueta, com o número das linhas. Os demais são pontinhos
 discretos, que aparecem bem de perto. Tocar em qualquer um abre o ponto.
 
 No ponto escolhido:
 
-- **Passam aqui**: todas as linhas do ponto no cadastro da cidade, mesmo sem ônibus agora.
-- **Em destaque**: o primeiro ônibus que dá para pegar, com até quando você pode sair a pé.
-- **Também vindo**: os outros. As linhas marcadas em **Ônibus** vêm da posição ao vivo; as
+- **Todas as linhas deste ponto**: todas as linhas do ponto no cadastro da cidade, mesmo sem ônibus agora.
+- **No alto**, em laranja: o primeiro ônibus que dá para pegar, com até quando você pode sair a pé.
+- **Embaixo dele**: os outros. As linhas marcadas em **Linhas** vêm da posição ao vivo; as
   demais, da previsão da cidade. A cadeira de rodas marca o ônibus acessível, segundo a cidade.
-- **Costuma passar mais tarde**: só linhas marcadas, nas próximas 4 h. A chance vem
+- **Mais tarde, pelo que o app já viu**: só linhas marcadas, nas próximas 4 h. A chance vem
   dos dias parecidos em que um ônibus passou perto daquela hora, com a margem de erro já
-  descontada (limite inferior de Wilson, 95%): **chance alta** é de 80% ou mais, **chance
-  boa** é de 50% ou mais, **às vezes** é menos que isso. Até 20% dos dias não aparece. Com
+  descontada (limite inferior de Wilson, 95%): **quase sempre passa** é de 80% ou mais, **costuma
+  passar** é de 50% ou mais, **às vezes** é menos que isso. Até 20% dos dias não aparece. Com
   poucos dias, **ainda aprendendo**. Dias em que o App não estava olhando ficam fora da conta.
 
 Feriados nacionais, e os locais de Feira de Santana, contam como domingo.
 
 ## Rota até um lugar
 
-Toque em **Para onde você vai?** no alto do **Mapa**. Dá para escolher uma zona do Home
+Toque em **Para onde você vai?** no alto de **Agora**, ou num dos atalhos embaixo dela. Dá para escolher uma zona do Home
 Assistant, um ponto, um endereço ou um lugar no mapa. O endereço só sai do App quando você
 toca em buscar: ele vai para a busca do OpenStreetMap (Nominatim). Muitos números de casa não
 estão no mapa; nesse caso a lista avisa, e a rota vai até a rua.
@@ -57,7 +73,7 @@ para ver cada etapa. A confiança vem de onde saiu o número:
 - **Tempo no ônibus**: alta com 3 ou mais viagens medidas naquele horário; baixa quando é só
   uma conta pela distância.
 
-Linhas não marcadas em **Ônibus** só entram com a previsão da cidade, que cobre os próximos
+Linhas não marcadas em **Linhas** só entram com a previsão da cidade, que cobre os próximos
 minutos. Para sair mais tarde, valem só as linhas marcadas, pelo que o App aprendeu.
 Se uma linha passa perto, mas o App ainda não conhece o caminho dela, a tela diz qual é.
 
@@ -68,7 +84,7 @@ separado, sem hora. Posição ao vivo e aprendizado continuam só nas linhas mar
 
 ## Modelos
 
-A aba **Memória > Modelos** acompanha dois modelos que tentam corrigir a hora de chegada: árvores
+A tela **Mais > Previsão** acompanha dois modelos que tentam corrigir a hora de chegada: árvores
 de decisão somadas e uma rede neural pequena. A cada 3 min, para cada ônibus na rua, o App anota
 quanto prevê até 1, 2,5, 5 e 8 km adiante e depois grava a hora real.
 
@@ -174,7 +190,7 @@ A saída é percebida pelo GPS do celular, então pode atrasar alguns minutos.
 ### Hora de sair e qual linha pegar
 
 O cartão toca uns minutos antes da hora de sair ("Saia às 17:34 (em 5 min) para pegar a
-059") e de novo na hora. A conta usa a caminhada até o ponto e a folga de Ajustes.
+059") e de novo na hora. A conta usa a caminhada até o ponto e a folga de Avisos.
 
 Em **Fico livre**, o App compara as linhas do trajeto e escolhe a que deve chegar antes ao
 destino, mesmo que passe depois. Se o ganho for menor que 3 min, fica com a primeira. A
@@ -189,14 +205,12 @@ comparação usa só ônibus que já estão na rua ou com saída marcada pela ci
   nenhum ônibus e teve em pelo menos 80% dos dias parecidos nessa hora.
 
 Os dois usam só o que o App gravou e precisam de 3 dias parecidos. Os dois desligam em
-**Ajustes**.
+**Mais > Avisos**.
 
-Há um **limite de notificações por dia** por pessoa (padrão 100, em Ajustes).
+Há um **limite de notificações por dia** por pessoa (padrão 100, em Mais > Avisos).
 
-No mapa, no horário do trajeto e com um ônibus chegando: o **ônibus** e o **ponto de
-embarque** ficam destacados na cor do risco, a **rota** aparece e o **caminho
-até o ponto** ganha animação de deslocamento. Quando a pessoa **chega ao ponto**,
-a animação de caminhada para e ela é marcada em **verde com "no ponto"**.
+No mapa aparece só a viagem aberta em **Agora**: o ônibus e a rota dele em laranja, o seu caminho até
+o ponto pontilhado em azul e o destino.
 
 ## O que o App aprende
 
@@ -209,7 +223,7 @@ O App grava por onde os ônibus passam e quanto tempo levam. Usa isso para:
 - **dizer a próxima saída do terminal** quando não há ônibus vindo, só com saídas que
   costumam acontecer mesmo.
 
-A aba **Memória** mostra isso por linha, sentido, tipo de dia e horário:
+A tela **Linhas > Memória** mostra isso por linha, sentido, tipo de dia e horário:
 
 - **Caminho** no mapa e **onde ele passa, por horário**: cada parada, em faixas de 2 horas,
   aparece como *vai*, *depende*, *não costuma ir* ou *ainda aprendendo*. Toque numa parada
@@ -241,12 +255,12 @@ trecho entra na previsão e nos avisos; abaixo de 60% ele deixa de valer.
 O App pergunta o mínimo ao sistema da cidade. A posição dos ônibus que estão no mapa é lida
 a cada 30 s. Linha sem ônibus é procurada a cada 5 min, ou a cada 1 min perto dos horários em
 que ela costuma sair e no horário dos seus trajetos. Linhas, rotas e pontos ficam guardados e
-são conferidos uma vez por dia. Em **Ajustes → Consultas à cidade** você vê quantas foram por
+são conferidos uma vez por dia. Em **Mais > Cidade e consultas** você vê quantas foram por
 dia e pode mandar conferir tudo na hora.
 
 ## Compartilhar aprendizado
 
-Em **Ajustes → Compartilhar aprendizado** você exporta um arquivo com o que o App viu dos
+Em **Mais > Compartilhar aprendizado** você exporta um arquivo com o que o App viu dos
 ônibus e manda para outra pessoa que use o Bus Tracker na mesma cidade. Nada é enviado pela
 internet pelo App.
 
@@ -265,7 +279,7 @@ Se o download não começar no app do celular, abra o Home Assistant no navegado
 
 ## Diário de viagem
 
-Em **Ajustes → Diário de viagem** ficam as últimas 60 viagens: a hora prevista e a hora
+Em **Mais > Histórico** ficam as últimas 60 viagens: a hora prevista e a hora
 em que o ônibus passou no ponto, quando o embarque foi percebido, os períodos sem sinal
 e cada aviso enviado (🔔 = com som). A hora prevista é a de pelo menos 5 min antes. Se o
 ônibus estava sem sinal, a passagem aparece como um intervalo. Nenhuma posição sua é
@@ -286,7 +300,7 @@ opcional: **Peguei** confirma na hora e **Não peguei** faz o App procurar o pr�
 
 A bordo há dois avisos:
 
-- **Prepare-se para descer**, quando faltam 3 min (mude em **Ajustes**; 0 desliga). A
+- **Prepare-se para descer**, quando faltam 3 min (mude em **Mais > Avisos**; 0 desliga). A
   previsão usa a velocidade média da sua viagem, com as paradas, e a posição mais
   avançada entre o GPS do ônibus e o do celular.
 - **Chegando ao destino**, quando **você ou o ônibus** chega perto (200 m). Pelo ônibus,
@@ -294,7 +308,7 @@ A bordo há dois avisos:
   rastreio termina e não recomeça naquele horário.
 
 No iPhone, os botões da notificação só aparecem com o dedo pressionado nela. Os mesmos
-botões ficam no **mapa** durante a viagem: toque na notificação para abrir o App.
+botões ficam em **Agora** durante a viagem: toque na notificação para abrir o App.
 
 **Já desci** encerra a viagem antes da hora ou, depois do último aviso, anota no diário
 quando você desceu de verdade.
@@ -311,7 +325,7 @@ Cada trajeto pode ter uma **hora limite** (opcional) para parar de avisar.
 
 ## Cidades
 
-Você escolhe a cidade **dentro do painel**, na aba **Ônibus → Cidade**. A lista
+Você escolhe a cidade **dentro do painel**, em **Mais > Cidade e consultas**. A lista
 de linhas (e tudo o mais) passa a usar a cidade escolhida, e a seleção fica
 salva.
 
@@ -336,8 +350,8 @@ No painel, escolha **Outra cidade…** e preencha URL base, praça e pacote.
 
 ## Configuração
 
-**Toda a configuração é feita dentro do painel** (aba **Ajustes**) — o App não
-tem mais opções na tela de configuração do Home Assistant. Em **Ajustes** ficam:
+**Toda a configuração é feita dentro do painel** (aba **Mais**) — o App não
+tem mais opções na tela de configuração do Home Assistant. Em **Mais > Avisos** ficam:
 
 - velocidade a pé e folga para chegar ao ponto;
 - quantos minutos antes avisar a hora de sair e a de descer;
@@ -346,7 +360,7 @@ tem mais opções na tela de configuração do Home Assistant. Em **Ajustes** fi
 - máximo de notificações por dia;
 - modo simulação (não envia nada) e log detalhado.
 
-A cidade e as linhas monitoradas ficam em **Ônibus**.
+A cidade e as linhas monitoradas ficam em **Mais > Cidade e consultas** e em **Linhas**.
 
 ## Observações
 

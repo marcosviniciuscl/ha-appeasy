@@ -1038,6 +1038,29 @@ def test_nao_peguei_procura_o_proximo(mundo):
     assert m.motor.rastreios["t1"]["bus_id"] == "b2"
 
 
+def test_painel_conta_as_paradas_ate_descer(mundo):
+    """A lista de paradas a bordo diminui, e a última chega junto com a hora de descer."""
+    m = mundo()
+    base, vistos = viagem_completa(m, 60), []
+
+    def passo(s):
+        base(s)
+        r = m.motor.rastreios.get("t1")
+        if r and r.get("a_bordo") and s % 60 == 0:
+            pub = next(x for x in m.motor.estado_publico()["rastreios"] if x["chave"] == "t1")
+            if pub.get("chega_ts"):
+                vistos.append((pub["faltam"], pub["proximas"], (pub["chega_ts"] - m.agora.timestamp()) / 60))
+    m.rodar(hora(6, 20), hora(6, 45), passo)
+    faltam = [f for f, _, _ in vistos]
+    assert faltam and faltam[0] >= 1 and faltam == sorted(faltam, reverse=True)
+    for f, prox, chega in vistos:
+        assert len(prox) == min(f, 4)
+        etas = [p["eta_min"] for p in prox]
+        assert etas == sorted(etas)
+        if prox and f <= 4:
+            assert abs(etas[-1] - max(chega, 0)) <= 1
+
+
 def test_ja_desci_encerra_ou_anota_no_diario(mundo):
     m = mundo()
     base = viagem_completa(m, 60)

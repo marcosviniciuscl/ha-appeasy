@@ -16,7 +16,7 @@ guia a pessoa até descer. O comportamento para o usuário está em `DOCS.md`.
 | `tempos.py` | Tempo real por trecho (`/data/tempos.json`) |
 | `voltas.py` | Cada viagem dos ônibus: passou, pulou ou sem leitura (`/data/voltas.jsonl`) |
 | `desvios.py` | Caminho real fora do traçado: agrupa as saídas da rota, percentual, forma e tempo (`/data/desvios.json`) |
-| `aprendizado.py` | Junta tudo para a aba Memória; só lê |
+| `aprendizado.py` | Junta tudo para Linhas > Memória; só lê |
 | `pontos.py` | Pontos perto da pessoa e o que vem em cada um; não avisa nada |
 | `planejador.py` | Rota até um lugar, com a confiança de cada parte; não avisa nem cria viagem |
 | `lugares.py` | Destinos: zonas do HA, pontos e endereço (Nominatim, só a pedido) |
@@ -76,6 +76,10 @@ segundo detecta embarque, passagem no ponto e chegada.
 11. O quadro da cidade lista saídas que não existem. Só `saidas.habituais` pode ser
     mostrado.
 12. O mapa mostra a rota de um ônibus por vez. Foi pedido do dono.
+    Desde a 0.535.0 só a viagem aberta em Agora é desenhada. As telas são 4 abas (`LISTA_DE` em `index.html`):
+    tela nova entra como detalhe de uma delas, não como aba. Cor tem significado fixo (comentário no `:root`);
+    use as variáveis, nunca cor solta. O cartão a bordo lê `proximas` de `/api/mapa`: não chame `/api/onibus`
+    em laço para isso, porque essa rota consulta a cidade.
 13. O dono prefere tirar função a acumular ajuste. Ajuste novo só vai para o painel se a
     pessoa precisar mexer nele; o resto fica como padrão em `store.py`.
 14. Fato novo da viagem (aviso, passagem, embarque, sinal) vai para o diário, que é como
@@ -144,8 +148,8 @@ terminal). Diga isso ao entregar.
 
 ## Ver o app rodando
 
-Pelo Ingress: `/api/log` (atividade), `/api/diario` (viagens passadas), `/api/aprendizado` (aba Memória), `/api/mapa` (ônibus, trajetos, viagens) e
-`/api/estado` (configuração). Ajustes → *Log detalhado* mostra cada decisão.
+Pelo Ingress: `/api/log` (atividade), `/api/diario` (viagens passadas), `/api/aprendizado` (Linhas > Memória), `/api/mapa` (ônibus, trajetos, viagens) e
+`/api/estado` (configuração). Mais > Avisos → *Log detalhado* mostra cada decisão.
 
 ## Publicar
 

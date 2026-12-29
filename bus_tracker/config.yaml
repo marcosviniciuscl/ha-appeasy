@@ -1,10 +1,10 @@
 name: "Bus Tracker"
-version: "0.534.0"
+version: "0.535.0"
 slug: "bus_tracker"
 description: >-
   Ônibus ao vivo das cidades que usam o sistema SIUMobile, com mapa, trajetos,
   avisos no celular e diário de viagem. Toda a configuração é feita dentro do próprio
-  painel (aba Ajustes).
+  painel.
 url: "https://github.com/marcosviniciuscl/ha-appeasy/tree/main/bus_tracker"
 arch:
   - aarch64
