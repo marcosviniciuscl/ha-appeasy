@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.543.0
+
+- **Busca do mapa só com a lupa**, e Casa e o outro atalho ao lado dela, na mesma linha. Ao tocar, a lupa se abre na
+  barra de busca e os atalhos descem para baixo dela. Ao voltar, tudo se fecha de novo.
+- No computador, a busca abre em cima do mapa, sem cobrir o painel. Tocar no mapa ou apertar Esc fecha.
+
 ## 0.542.0
 
 - **Caminho a pé até o ponto, mesmo sem ônibus**: no horário do trajeto, a tela Agora e o mapa mostram o ponto, o
