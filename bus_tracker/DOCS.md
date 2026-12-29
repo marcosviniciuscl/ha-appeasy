@@ -341,6 +341,15 @@ quando você desceu de verdade. No App, aperte e segure o botão por 2 segundos.
 **Voltar à viagem**, em **Agora**, em até 10 minutos: a viagem continua de onde estava. Pela notificação não há
 confirmação, mas o cartão dela passa a ter o mesmo botão de voltar.
 
+### Você está neste ônibus?
+
+Ligue em **Mais > Avisos > Perguntar se estou num ônibus**. Com o app aberto, se você e um ônibus
+andarem 300 m juntos, ele pergunta em **Agora**. **Sim** começa a viagem já a bordo, mesmo fora do
+horário do trajeto. **Não** vale por 30 min para aquele ônibus. Só entram os ônibus que o App já acompanha.
+
+O celular pede permissão para ler o GPS. Sem ela, e no app do Home Assistant para Android, vale a posição
+que o Home Assistant recebe, que demora mais. O seu usuário do Home Assistant precisa estar ligado à sua pessoa.
+
 ### Avisar alguém
 
 No trajeto, **Avisar alguém quando eu embarcar** escolhe um celular do Home Assistant. A

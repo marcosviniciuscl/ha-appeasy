@@ -585,6 +585,21 @@ class Handler(BaseHTTPRequestHandler):
             motor.tratar_acao(f"{acao}|{caminho.rsplit('/', 1)[-1]}")
             return self._json({"ok": True})
 
+        if caminho in ("/api/aqui", "/api/no_onibus"):
+            pessoa = motor.pessoa_do_usuario(self.headers.get("X-Remote-User-Id"))
+            if not pessoa:
+                return self._json({"ok": True, "pessoa": None, "pergunta": None})
+            if caminho == "/api/aqui":        # a tela aberta diz onde está e recebe a pergunta
+                if isinstance(corpo.get("pos"), dict):
+                    motor.no_onibus.posicao(pessoa["id"], corpo["pos"])
+                return self._json({"ok": True, "pessoa": pessoa["id"],
+                                   "pergunta": motor.no_onibus.pergunta(pessoa)})
+            if not corpo.get("sim"):
+                motor.no_onibus.nao(pessoa, [str(x) for x in corpo.get("ids") or []][:5])
+                return self._json({"ok": True})
+            return self._json(motor.no_onibus.sim(pessoa, corpo.get("id"), corpo.get("trajeto"),
+                                                  corpo.get("cod")))
+
         if caminho.startswith("/api/teste/"):
             pid = caminho.rsplit("/", 1)[-1]
             pessoas = {p["id"]: p for p in cfg.get("pessoas", [])}

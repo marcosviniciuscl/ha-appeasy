@@ -14,6 +14,7 @@ guia a pessoa até descer. O comportamento para o usuário está em `DOCS.md`.
 | `saidas.py` | Saídas reais do terminal (`/data/saidas.json`) |
 | `diario.py` | Previsto e real de cada viagem (`/data/diario.json`) |
 | `embarque.py` | Filtro de estados que calcula a chance de embarque; em teste, só grava (`/data/embarque.jsonl`) |
+| `no_onibus.py` | Com a tela aberta, pergunta se a pessoa está num ônibus e começa a viagem pelo "Sim" |
 | `tempos.py` | Tempo real por trecho (`/data/tempos.json`) |
 | `voltas.py` | Cada viagem dos ônibus: passou, pulou ou sem leitura (`/data/voltas.jsonl`) |
 | `desvios.py` | Caminho real fora do traçado: agrupa as saídas da rota, percentual, forma e tempo (`/data/desvios.json`) |
@@ -162,6 +163,12 @@ segundo detecta embarque, passagem no ponto e chegada.
     ponto à direita do rumo.
 40. O caminho a pé sem ônibus (`mostraPe`) vale só no horário do trajeto, nunca o dia inteiro, e nunca perto do destino
     (pedido do dono). `perto_destino` também vale quando o ponto fica ao lado do destino.
+41. `no_onibus` só pergunta. As posições da tela ficam em `NoOnibus.tela`, na memória: não entram em `Motor.fixes`, porque
+    uma por segundo expulsaria as antigas que as regras de embarque usam, nem no disco. A pergunta espera `ATRASO_S`,
+    pois a posição da cidade chega depois da do celular. Depois de uma viagem, só conta o que andarem juntos a partir dali.
+42. Viagem sem trajeto cadastrado ("onde você desce?") leva o trajeto dentro do rastreio, em `avulsa`. Quem percorre os
+    trajetos de viagens em andamento precisa somar `Motor._avulsas()`, senão ela é encerrada.
+43. Quem abriu a tela sai do `X-Remote-User-Id` do ingress, nunca do corpo do pedido (`Motor.pessoa_do_usuario`).
 
 ## Testar
 

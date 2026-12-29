@@ -1897,7 +1897,66 @@ function fita(partes, horas, cls=""){
 }
 const botaoDesci = v => respondendo[v.r.chave]==="DESCI" ? '<button class="bt" type="button" disabled>Encerrando…</button>'
   : `<button class="bt sec seg" type="button"${respondendo[v.r.chave] ? " disabled" : ""} data-seg="desci" data-k="${esc(v.r.chave)}" data-aviso="A viagem termina e os avisos dela param.">Já desci</button>`;
-const htmlVoltar = () => (mapaD.encerrou||[]).filter(e=>e.ate > agoraSrv()).map(e=>`<div class="conf volta" role="status"><b>Viagem da ${esc(e.linha)} encerrada</b>
+/* Com o app aberto, o servidor compara o GPS desta tela com os ônibus e diz o que perguntar.
+   A posição só é lida com a opção ligada, a página visível e ninguém a bordo. */
+let aquiD = null, aquiPos = null, aquiVigia = null, aquiNegou = false, aquiErro = "", aquiIndo = "", aquiOnde = null, aquiTodas = false, aquiSeq = 0;
+const aquiLigado = () => !!(est.ajustes||{}).perguntar_onibus && !document.hidden;
+const aquiBordo = () => !!aquiD && rastreiosLive.some(r=>r.a_bordo && r.pessoa_id===aquiD.pessoa);
+function aquiGps(){
+  // no computador a posição vem da rede e atrapalha: ali vale só a do Home Assistant
+  const quer = aquiLigado() && !aquiBordo() && !aquiNegou && !!navigator.geolocation && window.isSecureContext && matchMedia("(pointer:coarse)").matches;
+  if (quer && aquiVigia === null) aquiVigia = navigator.geolocation.watchPosition(p=>{ aquiPos = p; },
+    e=>{ if (e.code === 1){ aquiNegou = true; aquiGps(); renderAjustes(); } }, {enableHighAccuracy:true, maximumAge:5000});
+  if (!quer && aquiVigia !== null){ navigator.geolocation.clearWatch(aquiVigia); aquiVigia = aquiPos = null; }
+}
+async function aquiVez(){
+  aquiGps();
+  if (!aquiLigado() || aquiBordo()){
+    if (aquiD && aquiD.pergunta || aquiOnde){ aquiD = {...aquiD, pergunta:null}; aquiOnde = null; renderPontos(); }
+    return;
+  }
+  if (aquiIndo || aquiOnde) return;
+  const p = aquiPos, seq = ++aquiSeq, sem = !!aquiD && !aquiD.pessoa; aquiPos = null;
+  let d;
+  try { d = await api("/api/aqui", {pos: p && {lat:p.coords.latitude, lon:p.coords.longitude, acc:p.coords.accuracy, idade_s:Math.max(0, (Date.now()-p.timestamp)/1000)}}, true); } catch(e){ return; }
+  if (seq !== aquiSeq || aquiIndo || aquiOnde || !d || !d.ok) return;
+  aquiD = d; renderPontos();
+  if (sem !== !d.pessoa) renderAjustes();
+}
+async function aquiResponde(chave, dados){
+  if (aquiIndo) return;
+  aquiIndo = chave; aquiErro = ""; aquiSeq++; renderPontos();
+  let r; try { r = await api("/api/no_onibus", dados); } catch(e){ r = {}; }
+  if (r.ok){
+    aquiOnde = r.escolher || null; aquiTodas = false;
+    if (!aquiOnde && aquiD) aquiD.pergunta = null;
+    if (r.trajeto){ viagemSel = String(r.trajeto); mapaMexido = false; await carregarMapa(); }
+  } else aquiErro = r.erro || "Não consegui falar com o app. Toque de novo.";
+  aquiIndo = ""; renderPontos();
+}
+function aquiCancela(){ aquiOnde = null; aquiErro = ""; renderPontos(); }
+function htmlNoOnibus(){
+  const q = (aquiD||{}).pergunta, erro = aquiErro ? `<span class="meta" role="alert">${esc(aquiErro)}</span>` : "";
+  const bt = (k, txt, dados, sec) => `<button class="bt${sec?" sec":""}" type="button"${aquiIndo?" disabled":""} onclick="aquiResponde('${esc(k)}',${esc(JSON.stringify(dados))})">${aquiIndo===k ? "Enviando…" : esc(txt)}</button>`;
+  const cartao = (tit, sub, bts) => `<div class="conf volta" role="status"><b>${tit}</b><span class="meta">${sub}</span>${erro}${bts}</div>`;
+  if (aquiOnde){
+    const o = aquiOnde, lin = (k, nome, dados) => `<button type="button" class="li"${aquiIndo?" disabled":""} onclick="aquiResponde('${esc(k)}',${esc(JSON.stringify({sim:true, id:o.id, ...dados}))})"><span class="c"><b class="q">${esc(nomeBonito(nome))}</b></span><span class="ir">${ic("ir")}</span></button>`;
+    const ps = aquiTodas ? o.paradas : o.paradas.slice(0, 6), resto = o.paradas.length - ps.length;
+    return cartao(`Onde você desce ${"d"+artigo(o.linha)}?`, o.paradas.length || o.trajetos.length ? "O app avisa antes de chegar." : "Não achei as próximas paradas deste ônibus.",
+      `<div>${o.trajetos.map(t=>lin("t"+t.id, t.nome, {trajeto:t.id})).join("")}${ps.map(p=>lin("p"+p.cod, p.nome, {cod:p.cod})).join("")}</div>
+      <div class="bts">${resto > 0 ? `<button class="bt sec" type="button" onclick="aquiTodas=true;renderPontos()">Mais ${resto} ${resto===1?"parada":"paradas"}</button>` : ""}<button class="bt sec" type="button" onclick="aquiCancela()">Cancelar</button></div>`);
+  }
+  if (!q) return "";
+  if (q.voltar) return cartao(`Você ainda está n${artigo(q.linha)}?`, `A viagem foi encerrada às ${fmtHora(q.ts)}, mas você e o ônibus continuam andando juntos.`,
+    `<div class="bts">${botaoResposta({r:{chave:q.voltar}},"VOLTAR","Voltar à viagem")}${botaoResposta({r:{chave:q.voltar}},"DESCIMESMO","Desci mesmo",true)}</div>`);
+  const os = q.onibus, nao = {sim:false, ids:os.map(o=>o.id)};
+  if (os.length > 1) return cartao("Em qual ônibus você está?", "Dois ônibus estão andando junto com você.",
+    `<div class="bts">${os.map(o=>bt("s"+o.id, o.rotulo, {sim:true, id:o.id})).join("")}${bt("nao", "Nenhum", nao, true)}</div>`);
+  const o = os[0];
+  return cartao(`Você está n${artigo(o.linha)}?`, `Você e o ônibus ${esc(o.id)} andaram ${fmtDist(o.metros)} juntos.${o.desce ? ` Desce em ${esc(nomeBonito(o.desce))}.` : ""}`,
+    `<div class="bts">${bt("s"+o.id, "Sim, estou nela", {sim:true, id:o.id})}${bt("nao", "Não", nao, true)}</div>`);
+}
+const htmlVoltar = () => (mapaD.encerrou||[]).filter(e=>e.ate > agoraSrv() && e.chave !== ((aquiD||{}).pergunta||{}).voltar).map(e=>`<div class="conf volta" role="status"><b>Viagem da ${esc(e.linha)} encerrada</b>
     <span class="meta">${(est.pessoas||[]).length > 1 && (pontosD||{}).pessoa !== e.pessoa && e.pessoa ? esc(e.pessoa) : "Você"} avisou que desceu às ${fmtHora(e.ts)}. Dá para voltar até ${fmtHora(e.ate)}.</span>
     <div class="bts">${botaoResposta({r:e},"VOLTAR","Voltar à viagem")}${botaoResposta({r:e},"DESCIMESMO","Desci mesmo",true)}</div></div>`).join("");
 const caixa = (icone, txt, cls="") => `<div class="no ${cls}">${ic(icone)}<span>${txt}</span></div>`;
@@ -2203,7 +2262,7 @@ function renderPontos(){
   // na pergunta, a bordo e no primeiro uso, só uma coisa importa: a busca sai da frente
   document.body.classList.toggle("focado", !rotaDest && !onibusSel && !vendo && (zero || (!!v && (v.estado==="bordo" || v.estado==="pergunta"))));
   document.body.classList.toggle("na-rota", !!rotaDest || !!onibusSel || vendo);
-  porHtml(document.getElementById("pt-conteudo"), vendo ? htmlPonto() : !est.status ? `<h1 class="tt">Agora</h1>${ESQUELETO}` : zero ? htmlComeco() : (mapaD ? htmlVoltar() : "") + htmlAgora(v));
+  porHtml(document.getElementById("pt-conteudo"), vendo ? htmlPonto() : !est.status ? `<h1 class="tt">Agora</h1>${ESQUELETO}` : zero ? htmlComeco() : (mapaD ? htmlNoOnibus()+htmlVoltar() : "") + htmlAgora(v));
 }
 /* primeiro uso: um passo de cada vez */
 function htmlComeco(){
@@ -2875,10 +2934,13 @@ const AJ_CHAVES = {
   ultimo:["aviso_ultimo_onibus","Último ônibus da noite","Nos trajetos com lugar de saída, se você ainda não voltou"],
   parada:["aviso_linha_parada","Linha sem ônibus na rua","No horário do trajeto, quando ela costuma ter"],
   resumo:["resumo_semana","Resumo da semana","Sábado de manhã, sem som"],
+  onibus:["perguntar_onibus","Perguntar se estou num ônibus","Com o app aberto, pelo GPS do celular"],
   sim:["simulacao","Simulação","Faz tudo, mas não envia nenhum aviso"],
   diag:["diagnostico","Registro detalhado","Anota cada decisão em Atividade"]};
 let ajPend = {}, ajTimer = null, ajEnviando = false;
 const ajNum = v => (+v||0).toLocaleString("pt-BR");
+const aquiAviso = () => !(est.ajustes||{}).perguntar_onibus ? "" : aquiD && !aquiD.pessoa ? '<p class="hint">Não sei quem é você no app. No Home Assistant, ligue o seu usuário à sua pessoa.</p>'
+  : aquiNegou ? '<p class="hint">Este celular não deixou ler o GPS. Vale a posição que o Home Assistant recebe, que demora mais.</p>' : "";
 function renderAjustes(){
   est.ajustes = {...(est.ajustes||{}), ...ajPend};      // o que ainda está sendo salvo não volta atrás
   const a = est.ajustes, el = document.getElementById("aj-corpo");
@@ -2891,7 +2953,7 @@ function renderAjustes(){
   const max = +a.max_notificacoes_dia||0;
   porHtml(el, `${a.simulacao ? `<div class="no vm">${ic("ale")}<span><b>Simulação ligada.</b> Nenhum aviso chega ao celular.</span></div>` : ""}<div class="duas">
     <div class="gr">${passo("sair")}${passo("descer")}${passo("margem")}</div>
-    <div class="gr">${chave("ultimo")}${chave("parada")}${chave("resumo")}</div>
+    <div class="gr">${chave("ultimo")}${chave("parada")}${chave("resumo")}${chave("onibus")}${aquiAviso()}</div>
     <div class="gr">${abre("ajd-pe","walk","Caminhada",`${ajNum(a.velocidade_caminhada_kmh)} km/h, até ${fmtDist(+a.dist_max_embarque_m||0)}`, passo("vel")+passo("dist"))}
       ${abre("ajd-max","bell","Limite por dia", max ? ajNum(max)+" avisos por pessoa" : "Sem limite", passo("max")+'<p class="hint">O app do Home Assistant aceita 500 por dia em cada celular, somando tudo que ele envia. O aviso de descer sai mesmo depois do limite.</p>')}
       ${abre("ajd-diag","cog","Teste e diagnóstico", a.simulacao ? "Simulação ligada" : "Simulação desligada", chave("sim")+chave("diag"))}</div></div>`);
@@ -2905,6 +2967,7 @@ function ajPasso(k, d){
 function ajMudar(c, v){
   ajPend[c] = v; ajEstado("Salvando…"); renderAjustes(); renderMais();
   if (c === "marcador_onibus"){ renderMarcador(); refazerMarcas(); }
+  if (c === "perguntar_onibus"){ aquiNegou = false; aquiVez(); }     // o iPhone pede a permissão neste toque
   clearTimeout(ajTimer); ajTimer = setTimeout(ajEnviar, 500);     // junta toques seguidos num envio só
 }
 function ajEstado(t, cls=""){ ["aj-msg","mk-msg"].forEach(id=>{ const el = document.getElementById(id); el.className = "meta aj-est "+cls; el.textContent = t; }); }
@@ -3568,7 +3631,7 @@ async function responder(chave, acao){
   respondendo[chave] = acao; renderPontos();
   try { await api("/api/responder/"+encodeURIComponent(chave), {acao}); await carregarMapa(); }
   catch(e){}
-  delete respondendo[chave]; renderPontos();
+  delete respondendo[chave]; if (aquiD && aquiD.pergunta && aquiD.pergunta.voltar===chave) aquiD.pergunta = null; renderPontos();
 }
 async function pararViagem(chave){
   try { await api("/api/parar/"+encodeURIComponent(chave), {}); } catch(e){}
@@ -3742,8 +3805,10 @@ setInterval(()=>carregarMapa(), 12000);
 setInterval(atualizarPontos, 20000);
 setInterval(atualizarRota, 30000);
 setInterval(carregarEstado, 60000);
+setInterval(aquiVez, 10000);
 // o celular congela a página em segundo plano: ao voltar, atualiza na hora
 document.addEventListener("visibilitychange", ()=>{
+  aquiVez();
   if (!document.hidden && est){ carregarMapa(); carregarEstado(); atualizarPontos(); atualizarRota(); }
 });
 
@@ -3755,6 +3820,7 @@ document.addEventListener("visibilitychange", ()=>{
   await carregarEstado();
   novaPessoa(); novoTrajeto();
   await carregarMapa(true);
+  aquiVez();
   carregarAtalhos();
   voltarPontos();
   carregarPontos().then(()=>{ enquadrarPerto(); viagemVista = ""; enquadrarViagem(); });

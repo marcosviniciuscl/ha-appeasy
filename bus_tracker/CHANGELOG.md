@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.548.0
+
+- **"Você está na 059?"**: com o app aberto, ele percebe que você e um ônibus andaram 300 m juntos e pergunta. "Sim"
+  começa a viagem já a bordo, com o aviso de descer. "Não" vale por 30 min para aquele ônibus. Com dois ônibus
+  juntos, você escolhe em qual está. Se ele não serve a nenhum trajeto seu, o app pergunta onde você desce.
+- Depois de um "Já desci" sem querer, se vocês continuam andando juntos, ele oferece voltar à viagem.
+- Vem desligada: ligue em **Mais > Avisos > Perguntar se estou num ônibus**. O celular pede permissão para ler o GPS;
+  sem ela, vale a posição que o Home Assistant recebe, que demora mais.
+- A posição lida pela tela fica só na memória do app, no seu Home Assistant.
+- Para perguntar, nenhuma consulta a mais à cidade: só vale para ônibus que o app já acompanha. A lista de paradas,
+  usada para escolher onde descer, é consultada só se ainda não estiver guardada.
+
 ## 0.547.0
 
 - **Apertar e segurar por 2 segundos** no lugar da pergunta, com o botão enchendo enquanto você segura. Soltar antes

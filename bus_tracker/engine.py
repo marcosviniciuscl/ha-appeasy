@@ -19,6 +19,7 @@ import geo
 import guardado
 import ha
 import modelos
+import no_onibus
 import percurso
 import previsoes
 import rotas as rotas_ruas
@@ -205,6 +206,8 @@ class Motor:
         self._atividades = {}     # pessoa_id -> [(ts, estado)] do sensor de atividade
         self._pedidos_gps = {}    # pessoa_id -> [ts] pedidos de posição da última hora
         self.desfazer = {}        # chave -> viagem que o "Já desci" encerrou, por VOLTAR_S
+        self.no_onibus = no_onibus.NoOnibus(self)     # a pergunta da tela
+        self._usuarios = {}       # usuário do HA -> entidades de localização dele
         self._limpezas = []       # [pessoa_id, tag, ts] que falharam e serão refeitas
         self._viagens_txt = ""    # última gravação, para não escrever à toa
         self._zonas = []          # zonas do HA, para o formulário de trajeto
@@ -510,7 +513,7 @@ class Motor:
             siglas.add(norm_sigla(sigla))
         for sigla in self.linhas_extras:
             siglas.add(norm_sigla(sigla))
-        for t in self.cfg.get("trajetos", []):
+        for t in self.cfg.get("trajetos", []) + self._avulsas():
             if not t.get("ativo", True):
                 continue
             for sigla in self._siglas_trajeto(t):
@@ -759,12 +762,14 @@ class Motor:
         if cache and (agora - cache[0]) < ttl:
             return cache[1]
         pessoas, rastreadores, notificacoes, zonas = [], [], [], []
-        servicos, donos = set(), {}
+        servicos, donos, usuarios = set(), {}, {}
         try:
             for s in ha.estados():
                 eid = s.get("entity_id", "")
                 if eid.startswith("person."):
                     a = s.get("attributes", {})
+                    if a.get("user_id"):
+                        usuarios[a["user_id"]] = {eid, *(a.get("device_trackers") or [])}
                     for d in a.get("device_trackers") or []:
                         # o rastreador costuma ter o nome do celular, às vezes com "_2"
                         nome = d.replace("device_tracker.", "")
@@ -787,6 +792,7 @@ class Motor:
                         "nome": s.get("attributes", {}).get("friendly_name") or eid_txt,
                         "tem_gps": s.get("attributes", {}).get("latitude") is not None,
                     })
+            self._usuarios = usuarios
         except Exception as e:
             self.registrar(f"não consegui listar pessoas no HA: {e}", "warning")
         try:
@@ -804,6 +810,13 @@ class Motor:
         self._zonas, self._servicos_notify = zonas, servicos
         self._cache_pessoas = (agora, (pessoas, rastreadores, notificacoes))
         return pessoas, rastreadores, notificacoes
+
+    def pessoa_do_usuario(self, usuario_id):
+        """A pessoa do app que é este usuário do HA, pela entidade de localização; ou None."""
+        self.pessoas_ha()
+        ents = self._usuarios.get(usuario_id or "") or ()
+        return next((p for p in self.cfg.get("pessoas", [])
+                     if p.get("ativo", True) and p.get("entidade") in ents), None)
 
     def celular_existe(self, notify):
         """O serviço de notificação existe no HA? None se não deu para saber."""
@@ -1912,8 +1925,14 @@ class Motor:
         return bool(abertas) and all(dt in feitas for dt in abertas)
 
     def _trajeto(self, trajeto_id):
-        return next((t for t in self.cfg.get("trajetos", [])
+        return next((t for t in self.cfg.get("trajetos", []) + self._avulsas()
                      if str(t.get("id")) == str(trajeto_id)), None)
+
+    def _avulsas(self):
+        """Trajetos que só existem durante a viagem, de quem disse na tela onde desce."""
+        with self.lock:
+            rs = list(self.rastreios.values()) + [v["r"] for v in self.desfazer.values()]
+        return [r["avulsa"] for r in rs if r.get("avulsa")]
 
     # ------------------------------------------------------------ embarque
     def atualizar_gps(self, pessoa):
@@ -2075,7 +2094,7 @@ class Motor:
 
     def avaliar_trajetos(self):
         """Avisa e acompanha o ônibus de cada trajeto, só no horário dele."""
-        ativos = {str(t.get("id")) for t in self.cfg.get("trajetos", []) if t.get("ativo", True)}
+        ativos = {str(t.get("id")) for t in self.cfg.get("trajetos", []) + self._avulsas() if t.get("ativo", True)}
         for chave in [c for c in list(self.rastreios) if c not in ativos]:
             self.parar_rastreio(chave, "trajeto apagado ou desligado")
         for k in [k for k, ts in list(self.avisos.items()) if time.time() - ts > 6 * 3600]:
@@ -2598,6 +2617,7 @@ class Motor:
             r = self.rastreios.pop(str(chave), None)
         if not r:
             return False
+        self.no_onibus.terminou(r)
         pessoa = self._pessoa(r.get("pessoa_id"))
         if pessoa:
             self._limpar_alerta(pessoa, r)
@@ -2964,6 +2984,9 @@ class Motor:
         elif partes[0] == "VOLTAR" and len(partes) >= 2:
             self.voltar_viagem(partes[1])
         elif partes[0] == "DESCIMESMO" and len(partes) >= 2:
+            r = (self.desfazer.get(partes[1]) or {}).get("r")
+            if r and r.get("bus_id"):
+                self.no_onibus.recusar(r.get("pessoa_id"), r["bus_id"])
             self.confirmar_descida(partes[1])
         elif partes[0] == "AVISAR" and len(partes) >= 2:
             r = self.rastreios.get(partes[1])
@@ -3074,7 +3097,7 @@ class Motor:
                                 "lat": pos[0], "lon": pos[1],
                                 "idade_s": None if idade_gps is None else round(idade_gps)}
         trajetos = []
-        for t in self.cfg.get("trajetos", []):
+        for t in self.cfg.get("trajetos", []) + [r["avulsa"] for r in rastreios if r.get("avulsa")]:
             if not t.get("ativo", True):
                 continue
             try:
