@@ -780,9 +780,18 @@ class Motor:
         modelos.talvez_treinar(previsoes.resumo(), agora, self._hora(agora))
         antes = modelos.em_uso()
         modelos.placar(previsoes.notas, agora, self.fuso(), ttl=3600)
+        self.registrar_modelos()
         if modelos.em_uso() != antes:
             nomes = {None: "a conta atual", "arvore": "as árvores", "rede": "a rede neural"}
             self.registrar(f"previsão de chegada agora usa {nomes[modelos.em_uso()]}")
+
+    def registrar_modelos(self):
+        for texto, nivel in modelos.recados():
+            self.registrar(texto, nivel)
+
+    def conferir_numpy(self):
+        modelos.conferir_numpy()
+        self.registrar_modelos()
 
     def _hora(self, ts):
         """Hora do dia (0-23) no fuso configurado."""

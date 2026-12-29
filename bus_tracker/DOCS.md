@@ -71,6 +71,12 @@ quanto prevê até 1, 2,5, 5 e 8 km adiante e depois grava a hora real.
 3. **Em uso**: quando um deles cumpre os seis itens da tela, nas viagens dos últimos 14 dias. Se
    deixar de errar menos, sai sozinho.
 
+O desenho da rede mostra as entradas à esquerda, os neurônios no meio e a correção à direita. A cor
+é o sinal do peso e a espessura é a força. O botão de tocar passa o treino época por época. Antes do
+primeiro treino aparece só o formato.
+
+Ao iniciar, o App escreve no log a versão do numpy ou o erro, e depois o resultado de cada treino.
+
 A chuva vem da primeira entidade `weather.` do Home Assistant, se houver. O treino usa o numpy; se
 ele não puder ser instalado, a tela avisa e o App segue com a conta atual.
 

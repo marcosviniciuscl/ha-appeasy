@@ -314,6 +314,11 @@ class Handler(BaseHTTPRequestHandler):
         if caminho == "/api/modelos":
             return self._json(modelos.tela(previsoes.notas, previsoes.resumo(), time.time(),
                                            self.motor.fuso()))
+        if caminho == "/api/rede":
+            nomes = {x["id"]: f"{x['linha']} para {x['para']}" for x in
+                     aprendizado.itinerarios(motor.linhas_observadas(), motor.sigla_exib)}
+            return self._json(modelos.desenho(previsoes.ultima(), previsoes.chaves(), lambda k: nomes.get(
+                k, f"{motor.sigla_exib(k.split('|')[0])} ({k.split('|')[-1]})")))
         if caminho == "/api/aprendizado":
             return self._aprendizado(parse_qs(urlparse(self.path).query))
         return self._erro("rota desconhecida", 404)

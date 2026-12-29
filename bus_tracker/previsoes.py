@@ -45,11 +45,14 @@ _lock = threading.RLock()
 _bus = {}               # veículo -> estado da viagem em andamento
 _notas = []             # [(ts, viagem, chave, real_s, base_s, arvore_s, rede_s, dist_m)]
 _recentes = {}          # chave -> [(ts, veículo, log(real/base))]
+_ultima = None          # última previsão anotada, para a tela da rede
 _total = {"n": 0, "desde": None, "viagens": set(), "dias": set()}
 
 
 def limpar():
+    global _ultima
     with _lock:
+        _ultima = None
         _bus.clear()
         _recentes.clear()
         _notas.clear()
@@ -116,6 +119,15 @@ def notas():
         return list(_notas)
 
 
+def ultima():
+    return _ultima
+
+
+def chaves():
+    with _lock:
+        return {x[2] for x in _notas}
+
+
 def resumo():
     with _lock:
         return {"comparacoes": _total["n"], "desde": _total["desde"],
@@ -154,6 +166,7 @@ def _contexto(v, vid, k, s, comprimento, ts, dt, base_fn, vel, chuva):
 # --------------------------------------------------------------------- medir
 def registrar(vid, k, s, comprimento, ts, dt, base_fn, vel=0.0, chuva=False):
     """Leitura do ônibus em `s` (m). `base_fn(s0, s1)` -> (segundos, aprendido?) da conta atual."""
+    global _ultima
     with _lock:
         v = _bus.get(vid)
         if v and s - v["s"] < PARADO_M and s >= v["s"] - RECUO_M and v["k"] == k \
@@ -184,6 +197,7 @@ def registrar(vid, k, s, comprimento, ts, dt, base_fn, vel=0.0, chuva=False):
                 continue
             x = _entrada(v["ctx"], s, s1, base, aprendido)
             p = modelos.prever(k, x)
+            _ultima = {"ts": round(ts), "k": k, "m": m, "b": round(base, 1), "x": x}
             v["abertas"].append({"ts": round(ts), "v": v["id"], "k": k, "m": m, "s1": s1,
                                  "d": dt.date().isoformat(), "b": round(base, 1), "x": x,
                                  "a": p and round(base * p["arvore"], 1),

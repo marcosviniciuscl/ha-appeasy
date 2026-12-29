@@ -28,6 +28,11 @@ ARQ = os.path.join(DIR_DADOS, "modelos.json")
 ARQ_ESTADO = os.path.join(DIR_DADOS, "modelos_estado.json")
 
 NOMES = ("arvore", "rede")
+# rótulos de `previsoes._entrada`, na ordem, para o desenho da rede
+ENTRADAS = ["hora (seno)", "hora (cosseno)", "sábado", "domingo e feriado", "distância", "conta atual",
+            "onde ele está", "onde é o ponto", "velocidade", "ritmo do ônibus", "ônibus da frente",
+            "chuva", "trecho já medido"]
+CAMADAS = (24, 12)           # as mesmas de treino.OCULTAS
 CORRECAO_MAX = 0.6           # em log: de 0,55 a 1,8 vez a conta atual
 
 # para treinar
@@ -48,7 +53,9 @@ TROCAR = 0.97                # o outro aprovado precisa errar 3% menos para toma
 
 _lock = threading.RLock()
 _modelo = None
-_estado = {"uso": None, "historico": [], "tentou": 0, "erro": ""}
+_estado = {"uso": None, "historico": [], "tentou": 0, "erro": "", "treinos": []}
+_numpy = {"versao": None, "erro": ""}
+_recados = []                # (texto, nível) para o log do App
 _treinando = False
 _aval = (0, None)
 
@@ -57,7 +64,9 @@ def limpar():
     global _modelo, _treinando, _aval
     with _lock:
         _modelo, _treinando, _aval = None, False, (0, None)
-        _estado.update(uso=None, historico=[], tentou=0, erro="")
+        _estado.update(uso=None, historico=[], tentou=0, erro="", treinos=[])
+        _numpy.update(versao=None, erro="")
+        _recados.clear()
 
 
 def carregar():
@@ -222,6 +231,32 @@ def placar(notas_fn, agora, tz, ttl=600):
 
 
 # ------------------------------------------------------------------- treinar
+def _python(args, prazo):
+    """Roda à parte: o numpy ocupa memória, e o App só precisa dele para treinar."""
+    r = subprocess.run([sys.executable, *args], capture_output=True, text=True, timeout=prazo,
+                       env={**os.environ, "DIR_DADOS": DIR_DADOS, "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"})
+    return r.stdout.strip(), (r.stderr.strip().splitlines() or ["parou sem dizer por quê"])[-1][:200] if r.returncode else ""
+
+
+def conferir_numpy():
+    """Vê ao iniciar se dá para treinar, sem esperar o primeiro treino para descobrir."""
+    try:
+        versao, erro = _python(["-c", "import numpy; print(numpy.__version__)"], 120)
+    except Exception as e:
+        versao, erro = "", f"{type(e).__name__}: {e}"[:200]
+    with _lock:
+        _numpy.update(versao=None if erro else versao, erro=erro)
+        _recados.append((f"numpy não carregou, os modelos não serão treinados: {erro}", "warning") if erro
+                        else (f"numpy {versao} instalado: os modelos podem ser treinados", "info"))
+
+
+def recados():
+    with _lock:
+        saida = _recados[:]
+        _recados.clear()
+        return saida
+
+
 def falta_treinar(resumo):
     """O que falta juntar para o primeiro treino: [(nome, tem, alvo)]."""
     return [{"nome": n, "tem": resumo[c], "alvo": alvo} for n, c, alvo in (
@@ -248,19 +283,21 @@ def _treinar():
     global _modelo, _treinando, _aval
     erro = ""
     try:
-        r = subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "treino.py")],
-                           capture_output=True, text=True, timeout=TREINO_MAX_S,
-                           env={**os.environ, "DIR_DADOS": DIR_DADOS, "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"})
-        if r.returncode:
-            erro = (r.stderr.strip().splitlines() or ["treino parou"])[-1][:200]
-        else:
+        _, erro = _python([os.path.join(os.path.dirname(os.path.abspath(__file__)), "treino.py")], TREINO_MAX_S)
+        if not erro:
             with open(ARQ + ".treinado", encoding="utf-8") as f:
                 novo = json.load(f)
             if _serve(novo):
                 os.replace(ARQ + ".treinado", ARQ)
                 with _lock:
                     _modelo, _aval = novo, (0, None)
-                log.info("modelos treinados com %s comparações", novo["relatorio"]["amostras"])
+                    r, e = novo["relatorio"], novo["relatorio"]["ensaio"]
+                    _estado["treinos"] = (_estado["treinos"] + [
+                        {"ts": r["ts"], "amostras": r["amostras"], **{n: e[n] for n in ("base", *NOMES)}}])[-90:]
+                    _recados.append((
+                        f"modelos treinados em {r['durou_s']:.0f} s com {r['amostras']} comparações; erro no ensaio: "
+                        f"conta atual {e['base']} min, árvores {e['arvore']} min, rede {e['rede']} min "
+                        f"(parou na época {r['epoca']})", "info"))
             else:
                 erro = "o modelo treinado não passou na conferência"
     except Exception as e:
@@ -269,8 +306,8 @@ def _treinar():
         _treinando = False
         _estado["erro"] = erro
         _salvar_estado()
-    if erro:
-        log.warning("treino falhou: %s", erro)
+        if erro:
+            _recados.append((f"treino dos modelos falhou: {erro}", "warning"))
 
 
 # -------------------------------------------------------------------- painel
@@ -303,6 +340,42 @@ def _por_distancia(notas):
     return saida
 
 
+def _ativacoes(mod, k, x):
+    """Saída de cada neurônio da primeira rede, camada por camada."""
+    x = list(x) + [float(k == c) for c in mod["chaves"]]
+    a = [(v - m) / d for v, m, d in zip(x, mod["media"], mod["desvio"])]
+    saida = [a]
+    for n, (pesos, vies) in enumerate(mod["redes"][0]):
+        a = [sum(p * v for p, v in zip(linha, a)) + b for linha, b in zip(pesos, vies)]
+        a = [math.tanh(v) for v in a] if n < len(mod["redes"][0]) - 1 else a
+        saida.append(a)
+    return [[round(v, 3) for v in c] for c in saida]
+
+
+def desenho(ultima, chaves, nome):
+    """A rede por dentro: ligações, o filme do último treino e a última previsão anotada.
+
+    Antes do primeiro treino só há o formato: os pesos vão vazios, para a tela não inventar."""
+    mod = _modelo
+    chaves = mod["chaves"] if mod else sorted(chaves)
+    d = {"ok": True, "treinada": bool(mod), "nos": ENTRADAS + [nome(k) for k in chaves],
+         "camadas": [len(ENTRADAS) + len(chaves), *CAMADAS, 1], "quadros": [], "exemplo": None}
+    if not mod:
+        return d
+    rel = mod["relatorio"]
+    d.update(redes=len(mod["redes"]), camadas=rel["camadas"], epoca=rel["epoca"])
+    for ep, pesos in mod.get("filme", []):
+        treino, teste = rel["curva"][ep - 1] if ep else (None, None)
+        d["quadros"].append({"ep": ep, "treino": treino, "teste": teste, "pesos": [c[0] for c in pesos]})
+    d["quadros"].append({"ep": None, "pesos": [[[round(p, 3) for p in li] for li in c[0]] for c in mod["redes"][0]]})
+    if ultima and ultima["k"] in chaves:
+        p = prever(ultima["k"], ultima["x"])
+        if p:
+            d["exemplo"] = {"onde": nome(ultima["k"]), "m": ultima["m"], "ts": ultima["ts"], "base_s": ultima["b"],
+                            "fator": round(p["rede"], 3), "ativ": _ativacoes(mod, ultima["k"], ultima["x"])}
+    return d
+
+
 def tela(notas_fn, resumo, agora, tz):
     notas = notas_fn()
     p = placar(notas_fn, agora, tz)
@@ -312,6 +385,7 @@ def tela(notas_fn, resumo, agora, tz):
         fase = "uso" if em_uso() else "teste" if mod else "juntando"
         return {"ok": True, "fase": fase, "uso": em_uso(), "dados": resumo,
                 "falta": falta_treinar(resumo), "treinando": _treinando, "erro": _estado["erro"],
+                "numpy": dict(_numpy), "treinos": _estado["treinos"],
                 "historico": _estado["historico"][::-1], "placar": p, "janela_dias": JANELA_S // 86400,
                 "erro_base": round(sum(abs(x[4] - x[3]) for x in ult) / len(ult) / 60, 2) if ult else None,
                 "por_dia": _por_dia(notas, tz), "por_distancia": _por_distancia(ult),

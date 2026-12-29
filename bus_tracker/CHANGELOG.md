@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.528.0
+
+- **A rede neural desenhada** em Memória > Modelos: entradas, neurônios e o peso de cada ligação.
+  Toque num neurônio para ver o que ele ouve mais, e veja a última previsão passando por ela.
+- **Filme do treino**: do sorteio inicial até a versão final, época por época, com o erro.
+- **Erro a cada treino**: um gráfico mostra se os modelos melhoram de uma madrugada para outra.
+- Antes do primeiro treino aparece só o formato da rede, com o aviso de que ela não aprendeu nada.
+- **numpy no log**: ao iniciar, o App registra a versão instalada ou o erro. O resultado de cada
+  treino também vai para o log.
+
 ## 0.527.1
 
 - **Botão "Modelos" legível**: em tela larga, o botão selecionado ficava transparente sobre o

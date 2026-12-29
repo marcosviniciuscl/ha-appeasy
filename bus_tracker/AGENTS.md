@@ -94,8 +94,11 @@ segundo detecta embarque, passagem no ponto e chegada.
 23. Modelo só muda previsão depois de aprovado em `modelos.avaliar`, com previsões anotadas
     antes do resultado. O ensaio do treino não aprova nada. A conta atual (`_minutos`,
     `tempos`) continua pura: é a régua. O modelo entra só em `_eta_da_posicao`.
-24. Entrada nova do modelo muda `previsoes._entrada` e `treino.ENTRADAS` juntas; as gravações
+24. Entrada nova do modelo muda `previsoes._entrada`, `treino.ENTRADAS` e `modelos.ENTRADAS`
+    (rótulos do desenho) juntas; as gravações
     antigas com outro tamanho são ignoradas no treino.
+25. O desenho da rede (`/api/rede`) nunca inventa peso: sem treino vai só o formato. O filme é da
+    primeira rede no ensaio; o último quadro é a versão final, a que prevê.
 
 ## Testar
 

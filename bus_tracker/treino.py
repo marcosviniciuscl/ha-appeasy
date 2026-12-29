@@ -19,6 +19,7 @@ ENTRADAS = ["hora", "hora", "dia", "dia", "distância", "conta atual", "lugar na
 HUBER = 0.3                 # erro maior que isso (em log) pesa menos: viagem fora do comum
 ARVORES, PROFUNDIDADE, TAXA, FOLHA_MIN, CAIXAS = 200, 3, 0.07, 30, 32
 OCULTAS, EPOCAS, PACIENCIA, LOTE, PASSO, DECAI, REDES = (24, 12), 80, 10, 256, 3e-3, 1e-3, 3
+QUADROS = 14                # do filme do treino, para a tela
 
 
 def ler(arq):
@@ -100,8 +101,9 @@ def _frente(ws, Z):
     return ativ
 
 
-def treinar_rede(Z, y, semente, Zv=None, yv=None, epocas=EPOCAS):
-    """(pesos, curva [(treino, teste)], melhor época). Adam, com parada antecipada se há teste."""
+def treinar_rede(Z, y, semente, Zv=None, yv=None, epocas=EPOCAS, filme=None):
+    """(pesos, curva [(treino, teste)], melhor época). Adam, com parada antecipada se há teste.
+    `filme` (lista) recebe [época, pesos] ao longo do treino, para o desenho da tela."""
     rng = np.random.default_rng(semente)
     tam = [Z.shape[1], *OCULTAS, 1]
     ws = [[rng.normal(0, np.sqrt(1 / a), (b, a)), np.zeros(b)] for a, b in zip(tam, tam[1:])]
@@ -109,6 +111,8 @@ def treinar_rede(Z, y, semente, Zv=None, yv=None, epocas=EPOCAS):
     m1 = [[np.zeros_like(p) for p in c] for c in ws]
     m2 = [[np.zeros_like(p) for p in c] for c in ws]
     curva, melhor, passo = [], (np.inf, ws, 0), 0
+    if filme is not None:
+        filme.append([0, _lista(ws, 3)])
     for ep in range(1, epocas + 1):
         ordem = rng.permutation(len(y))
         for i in range(0, len(y), LOTE):
@@ -130,11 +134,24 @@ def treinar_rede(Z, y, semente, Zv=None, yv=None, epocas=EPOCAS):
         et = float(np.abs(_frente(ws, Z)[-1][:, 0] - y).mean())
         ev = float(np.abs(_frente(ws, Zv)[-1][:, 0] - yv).mean())
         curva.append([round(et, 4), round(ev, 4)])
+        if filme is not None:
+            filme.append([ep, _lista(ws, 3)])
         if ev < melhor[0]:
             melhor = (ev, [[W.copy(), b.copy()] for W, b in ws], ep)
         elif ep - melhor[2] >= PACIENCIA:
             break
     return (melhor[1], curva, melhor[2]) if yv is not None else (ws, [], epocas)
+
+
+def _lista(ws, casas):
+    return [[W.round(casas).tolist(), b.round(casas).tolist()] for W, b in ws]
+
+
+def _resumir_filme(filme, melhor):
+    """Poucos quadros, mais juntos no começo, onde a rede muda mais; o último é o melhor."""
+    ate = [q for q in filme if q[0] <= melhor]
+    ficam = {round((len(ate) - 1) * (i / (QUADROS - 1)) ** 1.6) for i in range(QUADROS)}
+    return [q for i, q in enumerate(ate) if i in ficam]
 
 
 def usar_redes(redes, Z):
@@ -158,7 +175,9 @@ def treinar(linhas):
     desvio[desvio < 1e-6] = 1.0
     Z = (X - media) / desvio
     arv = treinar_arvores(X[treino], y[treino], X[parada], y[parada])
-    feitas = [treinar_rede(Z[treino], y[treino], s, Z[parada], y[parada]) for s in range(REDES)]
+    filme = []
+    feitas = [treinar_rede(Z[treino], y[treino], s, Z[parada], y[parada], filme=None if s else filme)
+              for s in range(REDES)]
     redes = [f[0] for f in feitas]
 
     def erro(p, q=ensaio):
@@ -186,7 +205,7 @@ def treinar(linhas):
     return {
         "chaves": chaves, "entradas": len(ENTRADAS), "media": media.tolist(), "desvio": desvio.tolist(),
         "arvore": arv_f,
-        "redes": [[[W.round(6).tolist(), b.round(6).tolist()] for W, b in ws] for ws in redes_f],
+        "redes": [_lista(ws, 6) for ws in redes_f], "filme": _resumir_filme(filme, feitas[0][2]),
         "relatorio": {
             "ts": round(time.time()), "durou_s": round(time.time() - t0, 1), "amostras": len(linhas),
             "viagens": len({a["v"] for a in linhas}), "dias": len(dias),

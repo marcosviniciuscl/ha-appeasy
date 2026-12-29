@@ -1,6 +1,7 @@
 """Previsto x real, treino e a regra para um modelo entrar em uso."""
 
 import json
+import math
 import random
 import subprocess
 from datetime import datetime, timedelta
@@ -106,8 +107,19 @@ def test_treina_num_processo_a_parte_e_melhora(tmp_path):
     c["chuva"] = True
     fator = modelos.prever("1|7", previsoes._entrada(c, 500, 3000, 500, True))
     assert fator["arvore"] == pytest.approx(1.5, abs=.12) and fator["rede"] == pytest.approx(1.5, abs=.12)
+    x = previsoes._entrada(c, 500, 3000, 500, True)
+    d = modelos.desenho({"ts": 1, "k": "1|7", "m": 2500, "b": 500, "x": x}, [], str)
+    assert d["treinada"] and d["camadas"] == [len(d["nos"]), *modelos.CAMADAS, 1]
+    assert [len(p) for p in d["quadros"][0]["pesos"]] == [*modelos.CAMADAS, 1]
+    eps = [q["ep"] for q in d["quadros"]]
+    assert eps[0] == 0 and eps[-2:] == [d["epoca"], None] and eps[:-1] == sorted(set(eps[:-1]))
+    assert d["exemplo"]["fator"] == pytest.approx(fator["rede"], abs=.001)
+    assert abs(d["exemplo"]["ativ"][-1][0] - math.log(fator["rede"])) < .15      # a 1ª das três redes
+    (texto, _), = modelos.recados()
+    assert "modelos treinados" in texto and len(modelos._estado["treinos"]) == 1
     modelos.limpar()
     modelos.carregar()                      # sobrevive a reinício
+    assert len(modelos._estado["treinos"]) == 1
     assert modelos.prever("1|7", previsoes._entrada(c, 500, 3000, 500, True)) == fator
 
 
@@ -115,8 +127,21 @@ def test_sem_numpy_o_app_segue_com_a_conta_atual(monkeypatch):
     monkeypatch.setattr(modelos.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(
         a, 1, "", "Traceback\nModuleNotFoundError: No module named 'numpy'"))
     modelos._treinar()
+    modelos.conferir_numpy()
+    (treino, _), (inicio, nivel) = modelos.recados()
+    assert "No module named 'numpy'" in inicio and nivel == "warning" and "falhou" in treino
+    assert modelos.recados() == []
     assert "numpy" in modelos._estado["erro"] and modelos.em_uso() is None
     assert modelos.tela(previsoes.notas, previsoes.resumo(), T0.timestamp(), TZ)["fase"] == "juntando"
+
+
+def test_antes_do_treino_o_desenho_so_tem_o_formato():
+    d = modelos.desenho(None, {"1|7", "1|8"}, str)
+    assert not d["treinada"] and d["quadros"] == [] and d["exemplo"] is None
+    assert d["camadas"] == [15, 24, 12, 1] and d["nos"][-2:] == ["1|7", "1|8"]
+    assert modelos.CAMADAS == pytest.importorskip("treino").OCULTAS
+    assert len(modelos.ENTRADAS) == len(previsoes._entrada(
+        {"hora": 1, "tipo": 0, "comprimento": 9000, "vel": 1, "ritmo": 0, "vizinho": 0, "chuva": 0}, 0, 900, 9, 1))
 
 
 def test_treina_uma_vez_por_dia_e_so_com_dados(monkeypatch):

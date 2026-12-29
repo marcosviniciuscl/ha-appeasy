@@ -124,6 +124,7 @@ def main():
     log.info(f"Linhas extras (opções do App): {linhas_extras or 'nenhuma'}")
 
     motor.retomar_viagens()
+    threading.Thread(target=motor.conferir_numpy, daemon=True, name="numpy").start()
 
     escutador = ha.Escutador(motor.tratar_evento)
     escutador.start()
