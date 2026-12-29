@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.530.0
+
+- **Aprovação linha por linha**: o treino continua um só, mas cada linha tem o próprio placar e só usa
+  o modelo que venceu nela. Entra e sai sozinho, sem mexer nas outras linhas.
+- **Treino ao vivo** em Memória > Modelos: as cinco etapas, com andamento, tempo de cada uma e a curva
+  de erro da rede enquanto treina. O último treino fica guardado, mesmo se falhar.
+- O log registra o começo do treino e a troca de modelo de cada linha.
+
 ## 0.529.0
 
 - **Busca de lugar com resposta em cada etapa**: mostra o que está procurando, o que achou, quando

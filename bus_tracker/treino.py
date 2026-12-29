@@ -35,6 +35,11 @@ def ler(arq):
     return linhas[-previsoes.MAX_ARQ:]
 
 
+def _avisar(etapa, detalhe="", feito=0.0, curva=None):
+    """Uma linha por passo: `modelos._rodar_treino` lê e mostra na tela."""
+    print(json.dumps({"p": etapa, "d": detalhe, "f": round(feito, 3), **({"c": curva} if curva else {})}), flush=True)
+
+
 # ------------------------------------------------------------------- árvores
 def _arvore(B, g, idx, cortes, prof):
     """Um nó: [entrada, corte, esquerda, direita] ou [valor]. `B` são as entradas em caixas."""
@@ -69,14 +74,16 @@ def _responde(no, X):
     return r
 
 
-def treinar_arvores(X, y, Xv=None, yv=None, quantas=ARVORES):
+def treinar_arvores(X, y, Xv=None, yv=None, quantas=ARVORES, avisar=None):
     cortes = [np.unique(np.quantile(X[:, j], np.linspace(0, 1, CAIXAS + 1)[1:-1])) for j in range(X.shape[1])]
     cortes = [c[c < X[:, j].max()] for j, c in enumerate(cortes)]
     B = np.stack([np.searchsorted(c, X[:, j], side="left") for j, c in enumerate(cortes)], 1)
     ini = float(np.median(y))
     p, todos, arvores, curva = np.full(len(y), ini), np.arange(len(y)), [], []
     pv = np.full(len(yv), ini) if yv is not None else None
-    for _ in range(quantas):
+    for n in range(quantas):
+        if avisar and n % 10 == 0:
+            avisar(n, quantas)
         no = _arvore(B, np.clip(y - p, -HUBER, HUBER), todos, cortes, PROFUNDIDADE)
         arvores.append(no)
         p += _responde(no, X)
@@ -101,7 +108,7 @@ def _frente(ws, Z):
     return ativ
 
 
-def treinar_rede(Z, y, semente, Zv=None, yv=None, epocas=EPOCAS, filme=None):
+def treinar_rede(Z, y, semente, Zv=None, yv=None, epocas=EPOCAS, filme=None, avisar=None):
     """(pesos, curva [(treino, teste)], melhor época). Adam, com parada antecipada se há teste.
     `filme` (lista) recebe [época, pesos] ao longo do treino, para o desenho da tela."""
     rng = np.random.default_rng(semente)
@@ -114,6 +121,8 @@ def treinar_rede(Z, y, semente, Zv=None, yv=None, epocas=EPOCAS, filme=None):
     if filme is not None:
         filme.append([0, _lista(ws, 3)])
     for ep in range(1, epocas + 1):
+        if avisar:
+            avisar(ep, epocas, curva[-1] if curva else None)
         ordem = rng.permutation(len(y))
         for i in range(0, len(y), LOTE):
             ix = ordem[i:i + LOTE]
@@ -161,6 +170,7 @@ def usar_redes(redes, Z):
 # --------------------------------------------------------------------- tudo
 def treinar(linhas):
     t0 = time.time()
+    _avisar(0, f"{len(linhas)} comparações de {len({a['v'] for a in linhas})} viagens")
     chaves = sorted({a["k"] for a in linhas})
     X = np.array([a["x"] + [float(a["k"] == c) for c in chaves] for a in linhas], float)
     real, base = np.array([a["r"] for a in linhas]), np.array([a["b"] for a in linhas])
@@ -174,11 +184,21 @@ def treinar(linhas):
     media, desvio = X[treino].mean(0), X[treino].std(0)
     desvio[desvio < 1e-6] = 1.0
     Z = (X - media) / desvio
-    arv = treinar_arvores(X[treino], y[treino], X[parada], y[parada])
+    arv = treinar_arvores(X[treino], y[treino], X[parada], y[parada],
+                          avisar=lambda n, de: _avisar(1, f"{n} de até {de}", n / de))
+    _avisar(1, f"{len(arv['arvores'])} árvores escolhidas de {ARVORES}", 1.0)
     filme = []
-    feitas = [treinar_rede(Z[treino], y[treino], s, Z[parada], y[parada], filme=None if s else filme)
+
+    def rede(s):
+        return lambda ep, _, c: _avisar(2, f"rede {s + 1} de {REDES}, época {ep}", (s + min(1, ep / 40)) / REDES,
+                                        None if s else c)
+
+    feitas = [treinar_rede(Z[treino], y[treino], s, Z[parada], y[parada], filme=None if s else filme,
+                           avisar=rede(s))
               for s in range(REDES)]
     redes = [f[0] for f in feitas]
+
+    _avisar(3, f"{int(ensaio.sum())} comparações que os modelos não viram")
 
     def erro(p, q=ensaio):
         fator = np.exp(np.clip(p, -modelos.CORRECAO_MAX, modelos.CORRECAO_MAX))
@@ -196,12 +216,16 @@ def treinar(linhas):
         pesa.append({"nome": nome, "arvore": round(erro(usar_arvores(arv, Xe)) - e_arv, 3),
                      "rede": round(erro(usar_redes(redes, (Xe - media) / desvio)) - e_rede, 3)})
 
+    _avisar(4, "árvores")
     # versão final: tudo o que há, com o tamanho que funcionou no ensaio
     media, desvio = X.mean(0), X.std(0)
     desvio[desvio < 1e-6] = 1.0
     Z = (X - media) / desvio
     arv_f = treinar_arvores(X, y, quantas=len(arv["arvores"]))
-    redes_f = [treinar_rede(Z, y, s, epocas=max(1, f[2]))[0] for s, f in enumerate(feitas)]
+    redes_f = []
+    for s, f in enumerate(feitas):
+        _avisar(4, f"rede {s + 1} de {REDES}", (s + 1) / (REDES + 1))
+        redes_f.append(treinar_rede(Z, y, s, epocas=max(1, f[2]))[0])
     return {
         "chaves": chaves, "entradas": len(ENTRADAS), "media": media.tolist(), "desvio": desvio.tolist(),
         "arvore": arv_f,

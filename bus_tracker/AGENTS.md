@@ -92,7 +92,7 @@ segundo detecta embarque, passagem no ponto e chegada.
 21. O contato do trajeto (`avisar`) é outra pessoa: só recebe o que o dono ligou ou pediu.
 22. O mapa não mostra todos os pontos: o dono achou poluído. Etiqueta só onde pegar o que está
     na lista (`por_linha`); o resto só aparece bem de perto.
-23. Modelo só muda previsão depois de aprovado em `modelos.avaliar`, com previsões anotadas
+23. Modelo só muda previsão da linha em que foi aprovado (`modelos.avaliar`, linha por linha), com previsões anotadas
     antes do resultado. O ensaio do treino não aprova nada. A conta atual (`_minutos`,
     `tempos`) continua pura: é a régua. O modelo entra só em `_eta_da_posicao`.
 24. Entrada nova do modelo muda `previsoes._entrada`, `treino.ENTRADAS` e `modelos.ENTRADAS`
@@ -104,6 +104,8 @@ segundo detecta embarque, passagem no ponto e chegada.
     marcadas. O itinerário só aparece quando há previsão: por isso as novas tentativas em `cidade`.
 27. Toda espera da tela mostra a etapa de verdade (`planejador._Passos`), nunca uma animação só.
     Linha sem hora prevista vai em `sem_hora`, sem hora inventada.
+28. `treino.py` conta o andamento pela saída padrão, uma linha JSON por passo (`_avisar`); etapa nova
+    muda também `modelos.ETAPAS`. Não use `print` para outra coisa ali.
 
 ## Testar
 

@@ -6,7 +6,8 @@ processo à parte, de madrugada, com o que `previsoes` gravou.
 
 Um modelo treinado fica em teste: prevê junto, sem mudar nada na tela. Só entra em uso se
 errar menos que a conta atual em viagens que ainda não tinham acontecido quando ele previu
-(`avaliar`), e sai sozinho se deixar de ser melhor.
+(`avaliar`), e sai sozinho se deixar de ser melhor. O treino é um só, com todas as linhas;
+a aprovação é linha por linha.
 
 Aqui não há numpy: se ele faltar, só o treino para.
 """
@@ -18,7 +19,9 @@ import os
 import random
 import subprocess
 import sys
+import tempfile
 import threading
+import time
 from datetime import datetime
 
 log = logging.getLogger("bus_tracker.modelos")
@@ -42,6 +45,8 @@ AMOSTRAS_TREINO = 800
 TREINAR_A_CADA_S = 20 * 3600
 TREINO_MAX_S = 1200
 HORAS_TREINO = (1, 2, 3, 4)
+ETAPAS = ("Lendo os dados", "Treinando as árvores", "Treinando a rede neural",
+          "Medindo o erro nos dias separados", "Gerando a versão final")
 
 # para entrar em uso
 JANELA_S = 14 * 24 * 3600
@@ -53,7 +58,8 @@ TROCAR = 0.97                # o outro aprovado precisa errar 3% menos para toma
 
 _lock = threading.RLock()
 _modelo = None
-_estado = {"uso": None, "historico": [], "tentou": 0, "erro": "", "treinos": []}
+_estado = {"uso": {}, "historico": [], "tentou": 0, "erro": "", "treinos": [], "ultimo": None}
+_andamento = None            # o treino que está rodando, no formato de `_estado["ultimo"]`
 _numpy = {"versao": None, "erro": ""}
 _recados = []                # (texto, nível) para o log do App
 _treinando = False
@@ -61,10 +67,10 @@ _aval = (0, None)
 
 
 def limpar():
-    global _modelo, _treinando, _aval
+    global _modelo, _treinando, _aval, _andamento
     with _lock:
-        _modelo, _treinando, _aval = None, False, (0, None)
-        _estado.update(uso=None, historico=[], tentou=0, erro="", treinos=[])
+        _modelo, _treinando, _aval, _andamento = None, False, (0, None), None
+        _estado.update(uso={}, historico=[], tentou=0, erro="", treinos=[], ultimo=None)
         _numpy.update(versao=None, erro="")
         _recados.clear()
 
@@ -84,8 +90,8 @@ def carregar():
             pass
         except Exception as e:
             log.warning("%s inválido: %s", os.path.basename(arq), e)
-    if not _modelo:
-        _estado["uso"] = None
+    if not _modelo or not isinstance(_estado["uso"], dict):      # até a 0.529 era um só para todas
+        _estado["uso"] = {}
 
 
 def _serve(d):
@@ -142,8 +148,18 @@ def prever(k, x):
         return None
 
 
-def em_uso():
-    return _estado["uso"] if _modelo else None
+def linha(k):
+    """'85|7' -> '85'. Os dois sentidos são aprovados juntos."""
+    return k.split("|")[0]
+
+
+def em_uso(k):
+    """O modelo aprovado para a linha do itinerário `k`, ou None."""
+    return _estado["uso"].get(linha(k)) if _modelo else None
+
+
+def usos():
+    return dict(_estado["uso"]) if _modelo else {}
 
 
 # ------------------------------------------------------------------- validar
@@ -191,33 +207,57 @@ def _criterios(c):
     ]
 
 
-def avaliar(notas, agora, tz):
-    """Compara nos últimos 14 dias e decide qual está em uso. Devolve o placar."""
-    juntas = [x for x in notas if x[0] >= agora - JANELA_S and x[5] is not None and x[6] is not None]
-    placar = {}
+def _placar(notas, tz):
+    saida = {}
     for n, coluna in (("arvore", 5), ("rede", 6)):
-        c = _comparar(juntas, coluna, tz)
+        c = _comparar(notas, coluna, tz)
         c["criterios"] = _criterios(c)
         c["aprovado"] = all(x["ok"] for x in c["criterios"])
-        placar[n] = c
+        saida[n] = c
+    return saida
+
+
+def _decidir(uso, p):
+    """(modelo que a linha deve usar, por quê), dado o que ela usa e o placar dela."""
+    novo, motivo = uso, ""
+    aprovados = sorted((n for n in NOMES if p[n]["aprovado"]), key=lambda n: p[n]["erro"])
+    if uso and p[uso]["n"] and p[uso]["melhora"] <= 0:
+        novo, motivo = None, "deixou de errar menos que a conta atual"
+    if aprovados and (not novo or (aprovados[0] != novo and p[aprovados[0]]["erro"] < TROCAR * p[novo]["erro"])):
+        novo = aprovados[0]
+        motivo = f"errou {p[novo]['melhora'] * 100:.0f}% menos em {p[novo]['viagens']} viagens"
+    return novo, motivo
+
+
+def avaliar(notas, agora, tz):
+    """Compara nos últimos 14 dias e decide, linha por linha, qual está em uso.
+
+    Devolve {"geral": placar, "linhas": {linha: placar}}."""
+    juntas = [x for x in notas if x[0] >= agora - JANELA_S and x[5] is not None and x[6] is not None]
+    linhas = {linha(x[2]): [] for x in notas if x[0] >= agora - JANELA_S}
+    for x in juntas:
+        linhas[linha(x[2])].append(x)
+    saida = {"geral": _placar(juntas, tz), "linhas": {s: _placar(xs, tz) for s, xs in sorted(linhas.items())}}
+    nomes = {None: "a conta atual", "arvore": "as árvores", "rede": "a rede neural"}
     with _lock:
-        uso = _estado["uso"]
-        novo, motivo = uso, ""
-        aprovados = sorted((n for n in NOMES if placar[n]["aprovado"]), key=lambda n: placar[n]["erro"])
-        if uso and placar[uso]["n"] and placar[uso]["melhora"] <= 0:
-            novo, motivo = None, "deixou de errar menos que a conta atual"
-        if aprovados and (not novo or (aprovados[0] != novo and placar[aprovados[0]]["erro"]
-                                       < TROCAR * placar[novo]["erro"])):
-            novo = aprovados[0]
-            motivo = (f"errou {placar[novo]['melhora'] * 100:.0f}% menos em "
-                      f"{placar[novo]['viagens']} viagens")
-        if novo != uso and _modelo:
-            _estado["uso"] = novo
+        if not _modelo:
+            return saida
+        mudou = False
+        for s, p in saida["linhas"].items():
+            uso = _estado["uso"].get(s)
+            novo, motivo = _decidir(uso, p)
+            if novo == uso:
+                continue
+            mudou = True
+            _estado["uso"].pop(s, None)
+            if novo:
+                _estado["uso"][s] = novo
             _estado["historico"] = (_estado["historico"] + [
-                {"ts": round(agora), "de": uso, "para": novo, "motivo": motivo}])[-20:]
+                {"ts": round(agora), "linha": s, "de": uso, "para": novo, "motivo": motivo}])[-40:]
+            _recados.append((f"previsão de chegada da linha {s} agora usa {nomes[novo]}: {motivo}", "info"))
+        if mudou:
             _salvar_estado()
-            log.info("previsão: %s -> %s (%s)", uso or "conta atual", novo or "conta atual", motivo)
-    return placar
+    return saida
 
 
 def placar(notas_fn, agora, tz, ttl=600):
@@ -279,11 +319,83 @@ def talvez_treinar(resumo, agora, hora):
     return True
 
 
+def _rodar_treino():
+    """Roda `treino.py` e acompanha as etapas que ele escreve. Devolve o erro ou ""."""
+    with tempfile.TemporaryFile("w+", encoding="utf-8") as falhas:
+        p = subprocess.Popen([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "treino.py")],
+                             stdout=subprocess.PIPE, stderr=falhas, text=True, env={
+                                 **os.environ, "DIR_DADOS": DIR_DADOS, "PYTHONIOENCODING": "utf-8",
+                                 "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"})
+        demorou = threading.Timer(TREINO_MAX_S, p.kill)
+        demorou.start()
+        try:
+            for texto in p.stdout:
+                try:
+                    _anotar(json.loads(texto))
+                except (ValueError, KeyError, TypeError, IndexError):
+                    continue
+            codigo = p.wait()
+        finally:
+            acabou = demorou.is_alive()
+            demorou.cancel()
+        if not codigo:
+            return ""
+        if not acabou:
+            return f"passou de {TREINO_MAX_S // 60} min"
+        falhas.seek(0)
+        return (falhas.read().strip().splitlines() or ["parou sem dizer por quê"])[-1][:200]
+
+
+def _comecar_andamento():
+    global _andamento
+    agora = time.time()
+    _andamento = {"ini": round(agora), "fim": None, "erro": "", "curva": [], "passos": [
+        {"nome": n, "estado": "espera", "detalhe": "", "feito": 0.0, "s": None} for n in ETAPAS]}
+    _andamento["passos"][0].update(estado="agora", _ini=agora)
+
+
+def _anotar(m):
+    """Uma linha do treino: {p: etapa, d: detalhe, f: fração feita, c: [erro no treino, no teste]}."""
+    agora = time.time()
+    with _lock:
+        for n, passo in enumerate(_andamento["passos"]):
+            if n < m["p"] and passo["estado"] != "feito":
+                passo.update(estado="feito", feito=1.0, s=round(agora - passo.get("_ini", agora), 1))
+            elif n == m["p"]:
+                if passo["estado"] == "espera":
+                    passo.update(estado="agora", _ini=agora)
+                passo["detalhe"], passo["feito"] = m.get("d", passo["detalhe"]), m.get("f", passo["feito"])
+        if m.get("c"):
+            _andamento["curva"].append(m["c"])
+
+
+def _fechar_andamento(erro):
+    global _andamento
+    _andamento.update(fim=round(time.time()), erro=erro)
+    for passo in _andamento["passos"]:
+        ini = passo.pop("_ini", None)
+        if passo["estado"] == "agora":
+            passo.update(estado="erro" if erro else "feito", feito=1.0, s=round(time.time() - ini, 1))
+    _estado["ultimo"], _andamento = _andamento, None
+
+
+def andamento():
+    """O treino de agora, ou o último, etapa por etapa."""
+    with _lock:
+        d = _andamento or _estado["ultimo"]
+        if not d:
+            return {"treinando": _treinando, "treino": None}
+        passos = [{k: v for k, v in p.items() if k != "_ini"} for p in d["passos"]]
+        return {"treinando": bool(_andamento), "treino": {**d, "passos": passos, "curva": list(d["curva"])}}
+
+
 def _treinar():
     global _modelo, _treinando, _aval
-    erro = ""
+    with _lock:
+        _comecar_andamento()
+    _recados.append(("treino dos modelos começou", "info"))
     try:
-        _, erro = _python([os.path.join(os.path.dirname(os.path.abspath(__file__)), "treino.py")], TREINO_MAX_S)
+        erro = _rodar_treino()
         if not erro:
             with open(ARQ + ".treinado", encoding="utf-8") as f:
                 novo = json.load(f)
@@ -305,6 +417,7 @@ def _treinar():
     with _lock:
         _treinando = False
         _estado["erro"] = erro
+        _fechar_andamento(erro)
         _salvar_estado()
         if erro:
             _recados.append((f"treino dos modelos falhou: {erro}", "warning"))
@@ -376,17 +489,19 @@ def desenho(ultima, chaves, nome):
     return d
 
 
-def tela(notas_fn, resumo, agora, tz):
+def tela(notas_fn, resumo, agora, tz, nome=str):
     notas = notas_fn()
     p = placar(notas_fn, agora, tz)
     ult = [x for x in notas if x[0] >= agora - JANELA_S]
     with _lock:
         mod = _modelo
-        fase = "uso" if em_uso() else "teste" if mod else "juntando"
-        return {"ok": True, "fase": fase, "uso": em_uso(), "dados": resumo,
+        uso = usos()
+        fase = "uso" if uso else "teste" if mod else "juntando"
+        return {"ok": True, "fase": fase, "uso": uso, "dados": resumo,
                 "falta": falta_treinar(resumo), "treinando": _treinando, "erro": _estado["erro"],
                 "numpy": dict(_numpy), "treinos": _estado["treinos"],
-                "historico": _estado["historico"][::-1], "placar": p, "janela_dias": JANELA_S // 86400,
+                "historico": [{**h, "linha": nome(h["linha"])} for h in _estado["historico"][::-1]],
+                "linhas": [{"linha": nome(s), "uso": uso.get(s), "placar": x} for s, x in p["linhas"].items()], "placar": p["geral"], "janela_dias": JANELA_S // 86400,
                 "erro_base": round(sum(abs(x[4] - x[3]) for x in ult) / len(ult) / 60, 2) if ult else None,
                 "por_dia": _por_dia(notas, tz), "por_distancia": _por_distancia(ult),
                 "treino": mod["relatorio"] if mod else None}

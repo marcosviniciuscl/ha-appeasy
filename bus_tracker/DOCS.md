@@ -72,9 +72,9 @@ quanto prevê até 1, 2,5, 5 e 8 km adiante e depois grava a hora real.
 
 1. **Juntando dados**: até ter 3 dias, 40 viagens e 800 comparações.
 2. **Em teste**: os modelos preveem junto, sem mudar o que você vê, e treinam de novo toda
-   madrugada.
-3. **Em uso**: quando um deles cumpre os seis itens da tela, nas viagens dos últimos 14 dias. Se
-   deixar de errar menos, sai sozinho.
+   madrugada, entre 1h e 5h. A tela mostra as etapas do treino ao vivo e guarda as do último.
+3. **Em uso**: cada linha aprova sozinha, quando um modelo cumpre os seis itens nas viagens dela dos
+   últimos 14 dias. Se deixar de errar menos numa linha, só ela volta para a conta atual.
 
 O desenho da rede mostra as entradas à esquerda, os neurônios no meio e a correção à direita. A cor
 é o sinal do peso e a espessura é a força. O botão de tocar passa o treino época por época. Antes do

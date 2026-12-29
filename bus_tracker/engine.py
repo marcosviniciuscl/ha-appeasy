@@ -778,12 +778,8 @@ class Motor:
         """Uma vez por dia treina; de tempos em tempos confere se um modelo já é melhor."""
         agora = time.time()
         modelos.talvez_treinar(previsoes.resumo(), agora, self._hora(agora))
-        antes = modelos.em_uso()
         modelos.placar(previsoes.notas, agora, self.fuso(), ttl=3600)
         self.registrar_modelos()
-        if modelos.em_uso() != antes:
-            nomes = {None: "a conta atual", "arvore": "as árvores", "rede": "a rede neural"}
-            self.registrar(f"previsão de chegada agora usa {nomes[modelos.em_uso()]}")
 
     def registrar_modelos(self):
         for texto, nivel in modelos.recados():

@@ -3,7 +3,6 @@
 import json
 import math
 import random
-import subprocess
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -71,21 +70,55 @@ def notas(fator_arvore, fator_rede, dias=6, viagens=20, seed=1):
 
 
 def avaliar(n, dias=6):
-    modelos._modelo = {"x": 1}
+    modelos._modelo = {"x": 1, "relatorio": None}
     return modelos.avaliar(n, (T0 + timedelta(days=dias)).timestamp(), TZ)
 
 
 def test_so_entra_em_uso_se_for_melhor_com_certeza():
-    p = avaliar(notas(lambda r: 1.0, lambda r: r.gauss(1, .02)))       # iguais à conta atual
-    assert not p["arvore"]["aprovado"] and not p["rede"]["aprovado"] and modelos.em_uso() is None
+    p = avaliar(notas(lambda r: 1.0, lambda r: r.gauss(1, .02)))["linhas"]["1"]       # iguais à conta atual
+    assert not p["arvore"]["aprovado"] and not p["rede"]["aprovado"] and modelos.usos() == {}
     avaliar(notas(lambda r: 1.3, lambda r: 1.15, dias=3), 3)          # melhor, mas com poucos dias
-    assert modelos.em_uso() is None
-    p = avaliar(notas(lambda r: 1.3, lambda r: 1.15))
+    assert modelos.usos() == {}
+    p = avaliar(notas(lambda r: 1.3, lambda r: 1.15))["linhas"]["1"]
     assert p["arvore"]["aprovado"] and p["arvore"]["ganho_min"][0] > 0
-    assert modelos.em_uso() == "arvore"
+    assert modelos.em_uso("1|7") == modelos.em_uso("1|8") == "arvore" and modelos.em_uso("2|9") is None
     avaliar(notas(lambda r: .8, lambda r: .8))                        # piorou: volta sozinho
-    assert modelos.em_uso() is None
+    assert modelos.usos() == {}
     assert [h["para"] for h in modelos._estado["historico"]] == ["arvore", None]
+
+
+def da_linha(sigla, ns):
+    return [(x[0], sigla + x[1], sigla + "|7", *x[3:]) for x in ns]
+
+
+def test_cada_linha_aprova_sozinha():
+    bom, ruim = (lambda r: 1.3), (lambda r: .8)
+    n = da_linha("59", notas(bom, ruim)) + da_linha("85", notas(ruim, bom, seed=2)) \
+        + da_linha("3", notas(bom, bom, viagens=5, seed=3))           # melhor, mas só 30 viagens
+    p = avaliar(n)
+    assert modelos.usos() == {"59": "arvore", "85": "rede"}
+    assert p["linhas"]["3"]["rede"]["viagens"] == 30 and p["geral"]["rede"]["viagens"] == 270
+    # piora só na 59: a 85 continua
+    avaliar(da_linha("59", notas(ruim, ruim)) + da_linha("85", notas(ruim, bom, seed=2)))
+    assert modelos.usos() == {"85": "rede"}
+    t = modelos.tela(lambda: n, {"dias": 9, "viagens": 9, "comparacoes": 9}, T0.timestamp(), TZ, lambda s: "0" + s)
+    assert [x["linha"] for x in t["linhas"]] == ["03", "059", "085"] and t["historico"][0]["linha"] == "059"
+    assert any("linha 59 agora usa a conta atual" in x for x, _ in modelos.recados())
+
+
+def test_a_correcao_so_vale_na_linha_aprovada(monkeypatch):
+    modelos._modelo, modelos._estado["uso"] = {"x": 1}, {"1": "rede"}
+    monkeypatch.setattr(modelos, "prever", lambda k, x: {"arvore": 9, "rede": 2})
+    andar("a", [(0, 500), (30, 700)])
+    assert previsoes.corrigir("a", 700, 5000, 860, True) == 1720
+    modelos._estado["uso"] = {"2": "rede"}
+    assert previsoes.corrigir("a", 700, 5000, 860, True) == 860
+
+
+def test_estado_antigo_com_um_modelo_so_volta_a_conta_atual(tmp_path):
+    (tmp_path / "estado.json").write_text(json.dumps({"uso": "arvore", "historico": []}))
+    modelos.carregar()
+    assert modelos.usos() == {} and modelos._estado["uso"] == {}
 
 
 def test_treina_num_processo_a_parte_e_melhora(tmp_path):
@@ -115,23 +148,31 @@ def test_treina_num_processo_a_parte_e_melhora(tmp_path):
     assert eps[0] == 0 and eps[-2:] == [d["epoca"], None] and eps[:-1] == sorted(set(eps[:-1]))
     assert d["exemplo"]["fator"] == pytest.approx(fator["rede"], abs=.001)
     assert abs(d["exemplo"]["ativ"][-1][0] - math.log(fator["rede"])) < .15      # a 1ª das três redes
-    (texto, _), = modelos.recados()
+    a = modelos.andamento()
+    assert not a["treinando"] and [p["estado"] for p in a["treino"]["passos"]] == ["feito"] * 5
+    assert all(p["s"] is not None for p in a["treino"]["passos"]) and len(a["treino"]["curva"]) > 3
+    json.dumps(a)
+    (_, _), (texto, _) = modelos.recados()
     assert "modelos treinados" in texto and len(modelos._estado["treinos"]) == 1
     modelos.limpar()
     modelos.carregar()                      # sobrevive a reinício
-    assert len(modelos._estado["treinos"]) == 1
+    assert len(modelos._estado["treinos"]) == 1 and modelos.andamento()["treino"]["fim"]
     assert modelos.prever("1|7", previsoes._entrada(c, 500, 3000, 500, True)) == fator
 
 
-def test_sem_numpy_o_app_segue_com_a_conta_atual(monkeypatch):
-    monkeypatch.setattr(modelos.subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(
-        a, 1, "", "Traceback\nModuleNotFoundError: No module named 'numpy'"))
+def test_sem_numpy_o_app_segue_com_a_conta_atual(monkeypatch, tmp_path):
+    pasta = tmp_path / "falso"
+    pasta.mkdir()
+    (pasta / "numpy.py").write_text("raise ModuleNotFoundError(\"No module named 'numpy'\")")
+    monkeypatch.setenv("PYTHONPATH", str(pasta))
     modelos._treinar()
+    passos = modelos.andamento()["treino"]["passos"]
+    assert passos[0]["estado"] == "erro" and passos[1]["estado"] == "espera"
     modelos.conferir_numpy()
-    (treino, _), (inicio, nivel) = modelos.recados()
+    (_, _), (treino, _), (inicio, nivel) = modelos.recados()
     assert "No module named 'numpy'" in inicio and nivel == "warning" and "falhou" in treino
     assert modelos.recados() == []
-    assert "numpy" in modelos._estado["erro"] and modelos.em_uso() is None
+    assert "numpy" in modelos._estado["erro"] and modelos.usos() == {}
     assert modelos.tela(previsoes.notas, previsoes.resumo(), T0.timestamp(), TZ)["fase"] == "juntando"
 
 

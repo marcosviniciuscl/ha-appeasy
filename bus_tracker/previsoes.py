@@ -229,12 +229,15 @@ def _fechar(vid, v, s, ts):
 
 def corrigir(vid, s, s1, base, aprendido):
     """Segundos até `s1` pelo modelo aprovado, ou `base` se não há um em uso."""
-    if not modelos.em_uso() or s1 - s < ALVOS_M[0] / 2:
+    if not modelos.usos() or s1 - s < ALVOS_M[0] / 2:
         return base
     with _lock:
         v = _bus.get(vid)
         if not v or not v["ctx"] or abs(v["s"] - s) > RECUO_M:
             return base
         k, x = v["k"], _entrada(v["ctx"], s, s1, base, aprendido)
+    uso = modelos.em_uso(k)
+    if not uso:
+        return base                     # a linha ainda não aprovou nenhum
     p = modelos.prever(k, x)
-    return base * p[modelos.em_uso()] if p else base
+    return base * p[uso] if p else base

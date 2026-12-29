@@ -318,7 +318,9 @@ class Handler(BaseHTTPRequestHandler):
                                "resumo": avisos.resumir(diario.listar(), time.time())})
         if caminho == "/api/modelos":
             return self._json(modelos.tela(previsoes.notas, previsoes.resumo(), time.time(),
-                                           self.motor.fuso()))
+                                           self.motor.fuso(), motor.sigla_exib))
+        if caminho == "/api/treino":
+            return self._json(modelos.andamento())
         if caminho == "/api/rede":
             nomes = {x["id"]: f"{x['linha']} para {x['para']}" for x in
                      aprendizado.itinerarios(motor.linhas_observadas(), motor.sigla_exib)}

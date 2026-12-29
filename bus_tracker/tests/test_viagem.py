@@ -1091,6 +1091,6 @@ def test_ciclo_mede_a_previsao_e_o_modelo_aprovado_muda_a_chegada(monkeypatch):
     monkeypatch.setattr(modelos, "_modelo", {"x": 1})
     monkeypatch.setattr(modelos, "prever", lambda k, x: {"arvore": 1.5, "rede": 1.0})
     assert m.motor._eta(bus, 9000)[0] == pytest.approx(antes)
-    modelos._estado["uso"] = "arvore"
+    modelos._estado["uso"] = {"1": "arvore"}
     assert m.motor._eta(bus, 9000)[0] == pytest.approx(1.5 * antes, rel=.02)
     modelos.limpar()
