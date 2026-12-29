@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.522.0
+
+- **Seta nos ônibus do mapa**: cada ônibus tem uma seta grande apontando para onde ele
+  vai, visível sem aproximar. Ela segue o caminho da linha, então continua certa com o
+  ônibus parado ou sem sinal.
+
 ## 0.521.0
 
 - **Aviso para descer com antecedência**: "Prepare-se para descer" toca quando faltam

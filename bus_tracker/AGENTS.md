@@ -67,6 +67,8 @@ segundo detecta embarque, passagem no ponto e chegada.
     se confere se uma mudança melhorou algo numa viagem real.
 15. Em `voltas.py`, "pulou" exige prova. Na dúvida (posição congelada, ônibus que sumiu)
     fica sem leitura. Os avisos ainda não usam `voltas`; ligar isso depende do dono.
+16. A `direcao` da cidade é um índice de 8 direções, não graus. A seta do mapa usa `rumo` de
+    `/api/mapa`, que sai do traçado (`_rumo_mapa`).
 
 ## Testar
 

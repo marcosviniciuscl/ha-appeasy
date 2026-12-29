@@ -97,6 +97,27 @@ def _num(v):
         return None
 
 
+def _rumo_mapa(b, rota):
+    """Para onde o ônibus vai, em graus (0 = norte), ou None.
+
+    Vem do traçado da linha, que vale mesmo com o ônibus parado ou sem sinal. A
+    `direcao` da cidade é um índice de 8 direções (0 norte, 2 leste, 4 sul, 6 oeste) e
+    só desempata quando a linha vai e volta pela mesma rua, ou fora do traçado."""
+    d = b.get("direcao")
+    if d is not None:
+        d = d * 45 if 0 <= d <= 7 else d % 360
+    else:
+        d = b.get("rumo")
+    if not rota or b.get("s") is None or b["offset"] > percurso.DESVIO_MAX_M:
+        return None if d is None else round(d)
+    rumo = rota.rumo_em(b["s"])
+    if d is not None and rumo is not None and geo.diferenca_rumo(rumo, d) > 90:
+        outros = [rota.rumo_em(s) for s, _ in rota.projecoes((b["lat"], b["lon"]), 40)]
+        rumo = min([rumo] + [r for r in outros if r is not None],
+                   key=lambda r: geo.diferenca_rumo(r, d))
+    return None if rumo is None else round(rumo) % 360
+
+
 class Motor:
     def __init__(self, cfg, salvar_cb, linhas_extras=None):
         self.cfg = cfg
@@ -312,6 +333,7 @@ class Motor:
                     if novo["offset"] <= percurso.DESVIO_MAX_M:
                         tempos.registrar(vid, sigla, cod_it, novo["s"], agora, self._hora(agora))
                         saidas.registrar(vid, sigla, cod_it, novo["s"], local)
+                novo["rumo_mapa"] = _rumo_mapa(novo, rota)
                 if novo["primeira_vez"]:
                     novos += 1
 
@@ -513,7 +535,7 @@ class Motor:
                 "id": b.get("id"), "linha": b.get("linha"), "cod_it": cod_it,
                 "lat": b.get("lat"), "lon": b.get("lon"),
                 "em_movimento": b.get("em_movimento"), "vel_kmh": b.get("vel_kmh"),
-                "rumo": b.get("direcao") if b.get("direcao") is not None else b.get("rumo"),
+                "rumo": b.get("rumo_mapa"),
                 "cor": b.get("cor") or (paradas[0].get("cor") if paradas else None),
                 "destino": paradas[-1]["nome"] if paradas else None,
                 "sentido": sentido, "previsao": previsao, "acessivel": acessivel,
@@ -2527,7 +2549,7 @@ class Motor:
                     "id": b["id"], "linha": b["linha"], "lat": b["lat"], "lon": b["lon"],
                     "em_movimento": b["em_movimento"], "vel_kmh": b.get("vel_kmh"),
                     "cod_it": b.get("cod_it"),
-                    "rumo": b.get("direcao") if b.get("direcao") is not None else b.get("rumo"),
+                    "rumo": b.get("rumo_mapa"),
                     "cor": b.get("cor"),
                     "visto_ha_s": round(idade),
                     "parado_s": round(agora - b["pos_ts"]),

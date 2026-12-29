@@ -216,6 +216,13 @@
               font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:7px;white-space:nowrap;
               border:1px solid rgba(255,255,255,.28)}
 
+  /* seta de direção: um bico atrás do círculo, girado para onde o ônibus vai */
+  .busmark .seta{position:absolute;left:-32px;top:-32px;width:64px;height:64px;color:#12151a;
+                 filter:drop-shadow(0 2px 3px rgba(0,0,0,.45));pointer-events:none}
+  .busmark .seta svg{width:64px;height:64px;stroke:#fff;stroke-width:2.5;stroke-linejoin:round}
+  /* indo para baixo, a seta ocuparia o lugar da etiqueta: ela sobe */
+  .busmark.desce .l{top:auto;bottom:17px}
+
   /* marcador de pessoa */
   .personmark{position:relative;width:0;height:0}
   .personmark .p{position:absolute;left:-15px;top:-15px;width:30px;height:30px;border-radius:50%;
@@ -1087,9 +1094,11 @@ const HOME_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10,20V14
 const corRisco = r => r==="perdeu" ? "#e5484d" : (r==="correr" ? "#f5a524" : "#22c55e");
 function busIcon(b, sel, destaque, risco){
   const cls = (b.em_movimento && !b.sem_sinal ? "" : " parado") + (sel ? " sel" : "") +
-              (destaque ? " destaque risco-" + (risco || "ok") : "");
+              (destaque ? " destaque risco-" + (risco || "ok") : "") +
+              (b.rumo > 110 && b.rumo < 250 ? " desce" : "");
   const vel = b.sem_sinal ? " · sem sinal" : b.vel_kmh ? ` · ${Math.round(b.vel_kmh)}` : "";
-  const html = `<div class="busmark${cls}"><div class="b">${BUS_SVG}</div><div class="l">${esc(b.linha)}${vel}</div></div>`;
+  const seta = b.rumo == null ? "" : `<div class="seta" style="transform:rotate(${+b.rumo}deg)"><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32,2L45,21H19Z"/></svg></div>`;
+  const html = `<div class="busmark${cls}">${seta}<div class="b">${BUS_SVG}</div><div class="l">${esc(b.linha)}${vel}</div></div>`;
   return L.divIcon({className:"", html, iconSize:[0,0]});
 }
 const textoSemSinal = b => "Sem posição nova há " + fmtIdade(b.parado_s);

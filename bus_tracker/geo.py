@@ -116,6 +116,15 @@ class Rota:
         a, b = self.pts[lo], self.pts[hi]
         return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
 
+    def rumo_em(self, s, adiante_m=300):
+        """Rumo em graus de quem segue o traçado a partir de s. Olha alguns metros à
+        frente para uma curva curta não virar a seta."""
+        if self.comprimento <= 0:
+            return None
+        s = max(0.0, min(s, self.comprimento - min(100, self.comprimento)))
+        a, b = self.ponto_em(s), self.ponto_em(s + adiante_m)
+        return None if a == b else bearing(a, b)
+
     def distancia_restante(self, s_bus, s_alvo):
         """Quantos metros o ônibus ainda tem que percorrer até o alvo.
         None se o alvo já ficou para trás."""
