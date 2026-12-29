@@ -18,6 +18,7 @@
     --acento:#ffb224; --sobre:#1b1200; --acento-t:#ffc04d; --acento-f:rgba(255,178,36,.14);
     --azul:#5b9dff; --azul-f:rgba(91,157,255,.16);
     --ok:#41d08a; --ok-f:rgba(65,208,138,.14); --erro:#ff7074; --erro-f:rgba(255,112,116,.14);
+    --certo:#10281c; --certo-2:#19382a; --certo-3:#234836; --certo-l:rgba(120,230,170,.16);      /* a gaveta de quem está no ponto certo */
     --perdeu:#e5383e; --perdeu-m:#d92d33;      /* no mapa, a rota e as marcas do ônibus que não dá mais tempo de pegar */
     --hdr:44px; --nav:62px; --r:18px; --folha:0px;
     /* margens do iPhone (relógio em cima, barra de gesto embaixo) */
@@ -31,6 +32,7 @@
     :root{ --bg:#f1f2f5; --card:#fff; --card2:#f0f1f4; --card3:#e2e5ea; --linha:rgba(15,20,30,.1);
            --txt:#14171c; --txt2:#59616e; --dock:#fff; --acento-t:#8f5a00; --acento-f:#fff1d6;
            --azul:#1f66e0; --azul-f:#e4edfd; --ok:#117a47; --ok-f:#ddf3e7; --erro:#c62a2f; --erro-f:#fde5e6;
+           --certo:#dcf5e6; --certo-2:#cbebd8; --certo-3:#b9e0c9; --certo-l:rgba(17,100,60,.18);
            color-scheme:light; }
   }
   *{box-sizing:border-box}
@@ -119,6 +121,13 @@
   .detail .grab:active::after,.detail.min .grab::after{opacity:.8}
   .detail.min{max-height:var(--min,80px);overflow:hidden;padding-bottom:12px}
   #pontos-sheet.com-viagem{--min:116px}
+  /* no lugar certo, na hora certa: a gaveta inteira fica verde */
+  #pontos-sheet{transition:background-color .45s ease}
+  #pontos-sheet.certo{--dock:var(--certo);--card2:var(--certo-2);--card3:var(--certo-3);--linha:var(--certo-l);border-top-color:var(--ok);--min:132px}
+  .nop{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+  .nop>i{flex:none;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--card3);color:var(--txt2)} .nop>i svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+  .nop .c{flex:1;min-width:0} .nop b{display:block;font-size:17.5px;font-weight:700;letter-spacing:-.01em;line-height:1.2} .nop .meta{display:block;margin-top:2px}
+  .certo .nop>i{background:var(--ok);color:var(--certo)} .certo .nop b{color:var(--ok)}
   .detail.grande{max-height:calc(100vh - var(--nav) - var(--sab) - var(--hdr) - var(--sat) - 16px)}
   .detail.oculto .corpo{display:none}
   @keyframes sobe{from{transform:translateY(16px);opacity:.3}to{transform:none;opacity:1}}
@@ -1875,13 +1884,17 @@ function htmlViagem(v){
   const horas = foi ? [`<b>${fmtHora(h.passa)}</b> ônibus`] : [`<b>${fmtHora(h.sair)}</b> sair`, `<b>${fmtHora(h.passa)}</b> ônibus`];
   if (h.chega) { partes.push(["bu", (h.chega-h.passa)/60, linha]); horas.push(`<b>${fmtHora(h.chega)}</b> chegar`); }
   const prox = proximoDepois(v, h.passa), antes = (t.onibus||[]).some(o=>o.linha!==linha && o.eta_min < b.eta_min && o.risco!=="perdeu");
-  return cab(deQuem+paraTxt, tag) + `<div class="hero">${titulo}</div>
-    <p class="meta sub">A ${esc(linha)} ${b.sem_sinal && b.atraso_min >= 1 ? "devia passar" : "passa"} às ${fmtHora(h.passa)} ${v.noPonto ? "aqui no ponto" : "em "+esc(ruaDoPonto((b.ponto||t.ponto).nome))}.</p>
+  const topo = !v.noPonto ? cab(deQuem+paraTxt, tag) : `<div class="nop"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i>
+    <span class="c"><b>${quem ? esc(quem)+" está" : "Você está"} no ponto certo</b><span class="meta">${esc(ruaComNumero((b.ponto||t.ponto).nome))}</span></span><span class="pt-l a">${esc(linha)}</span></div>`;
+  return topo + `<div class="hero">${titulo}</div>
+    <p class="meta sub">A ${esc(linha)} ${v.noPonto && para ? "para "+esc(para)+" " : ""}${b.sem_sinal && b.atraso_min >= 1 ? "devia passar" : "passa"} às ${fmtHora(h.passa)} ${v.noPonto ? "aqui" : "em "+esc(ruaDoPonto((b.ponto||t.ponto).nome))}.</p>
     ${h.chega ? fita(partes, horas) : ""}
     ${erro || (b.sem_sinal ? caixa("ale", `Sem posição nova desde ${fmtHora(b.sem_sinal)}. A hora é uma estimativa.`, "am") : "")}
     ${antes && t.comparacao ? caixa("bus", esc(t.comparacao).replace(/~/g, "às ").replace("Chega às", "Você chega às")) : ""}
     ${prox ? caixa("clock", `Se perder, ${prox}`) : ""}${parar}`;
 }
+/* verde só quando dá para confiar: no ponto, com o ônibus vindo ao vivo e a tempo */
+const noPontoCerto = v => !!(v && v.estado === "espera" && v.noPonto && !semDados() && !v.b.sem_sinal && v.b.risco !== "perdeu" && (v.b.risco !== "correr" || v.t.ponto.dist_m <= 40));
 /* o próximo ônibus da mesma viagem, em palavras */
 function proximoDepois(v, passa){
   const base = mapaD.agora, lim = passa==null ? 0 : (passa-base)/60;
@@ -2109,6 +2122,7 @@ function renderPontos(){
   const v = est.status ? viagemAberta() : null, vendo = !!pontoSel;
   const zero = !!est.status && !(est.pessoas||[]).length;
   painelPontos().classList.toggle("com-viagem", !!v && !vendo);
+  painelPontos().classList.toggle("certo", !vendo && noPontoCerto(v));
   // na pergunta, a bordo e no primeiro uso, só uma coisa importa: a busca sai da frente
   document.body.classList.toggle("focado", !rotaDest && !onibusSel && !vendo && (zero || (!!v && (v.estado==="bordo" || v.estado==="pergunta"))));
   document.body.classList.toggle("na-rota", !!rotaDest || !!onibusSel || vendo);
