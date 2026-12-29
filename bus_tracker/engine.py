@@ -12,6 +12,7 @@ from zoneinfo import ZoneInfo
 import avisos
 import desvios
 import diario
+import embarque
 import geo
 import guardado
 import ha
@@ -168,6 +169,8 @@ class Motor:
         self._envios = {}         # pessoa_id -> [dia UTC, notificações enviadas]
         self._retomado_ts = 0.0   # quando as viagens foram retomadas do disco
         self._falha_ts = {}       # pessoa_id -> ts da primeira falha de envio seguida
+        self._atividades = {}     # pessoa_id -> [(ts, estado)] do sensor de atividade
+        self._pedidos_gps = {}    # pessoa_id -> [ts] pedidos de posição da última hora
         self._limpezas = []       # [pessoa_id, tag, ts] que falharam e serão refeitas
         self._viagens_txt = ""    # última gravação, para não escrever à toa
         self._zonas = []          # zonas do HA, para o formulário de trajeto
@@ -1709,6 +1712,7 @@ class Motor:
                 "inicios": [[list(k), n] for k, n in self._inicios.items()],
                 "avisos": [[list(k), ts] for k, ts in self.avisos.items()],
                 "envios": self._envios,
+                "pedidos_gps": self._pedidos_gps,
                 "limpezas": self._limpezas,
                 "feitos": self.feitos,
                 # posições recentes: sem elas o embarque só seria percebido depois
@@ -1738,6 +1742,7 @@ class Motor:
                 "avisos": {tuple(k): ts for k, ts in d["avisos"]},
                 "_envios": dict(d["envios"]),
                 "_limpezas": list(d["limpezas"]),
+                "_pedidos_gps": dict(d.get("pedidos_gps") or {}),
                 "feitos": dict(d.get("feitos") or {}),
                 "fixes": {k: [viagem.Fix(*f) for f in v] for k, v in d["fixes"].items()},
                 "trilhas": {k: [tuple(p) for p in v] for k, v in d["trilhas"].items()},
@@ -1956,6 +1961,55 @@ class Motor:
         return bool(p and p["bus_id"] == bus_id and 0 < fix.ts - p["ts"] < 900
                     and geo.haversine((fix.lat, fix.lon), (p["lat"], p["lon"])) >= 300
                     and viagem.junto(trilha, fix))
+
+    def _filtro_em_paralelo(self, t, pessoa, r):
+        """Roda o filtro de `embarque` ao lado das regras. Só grava e pede GPS: não decide nada."""
+        fixes = self.atualizar_gps(pessoa)
+        if not fixes:
+            return
+        agora = time.time()
+        f = r.setdefault("filtro", embarque.novo())
+        its = self._itinerarios_destino(t)[0]
+        ativ = self.atividade_pessoa(pessoa)[0]
+        with self.lock:
+            f["ids"] = sorted(set(f["ids"]) | {b["id"] for b in self.onibus.values()
+                                                if b.get("cod_it") in its})
+            trilhas = {b: list(self.trilhas[b]) for b in f["ids"] if self.trilhas.get(b)}
+            hist = self._atividades.setdefault(pessoa["id"], [])
+            if not hist or hist[-1][1] != ativ:
+                hist.append((agora, ativ))
+                del hist[:-60]
+            hist = list(hist)
+        est = embarque.estimar(fixes, trilhas, hist)
+        if embarque.anotar(f, fixes, trilhas, est, agora):
+            self.registrar(f"Filtro (em teste): {pessoa['nome']} teria embarcado no veículo "
+                           f"{est['bus']}, chance de {est['embarcou']:.0%}")
+        if not r.get("a_bordo") and not f["confirmou"]:
+            feitos = self._pedidos_gps.get(pessoa["id"]) or []
+            if embarque.hora_de_pedir(fixes[-1], trilhas, feitos, agora):
+                self._pedir_gps(pessoa, f)
+
+    def _pedir_gps(self, pessoa, f):
+        """Pede uma posição nova ao celular, sem nada aparecer nele.
+
+        Não passa por `_notificar`: o servidor do HA não conta esse pedido na cota do dia. Só
+        o app do HA entende; em outro serviço de notificação o texto apareceria.
+        """
+        servico = (pessoa.get("notify") or "").replace("notify.", "")
+        if not servico.startswith("mobile_app_") or self.cfg["ajustes"].get("simulacao"):
+            return
+        agora = time.time()
+        with self.lock:
+            feitos = self._pedidos_gps.get(pessoa["id"]) or []
+            self._pedidos_gps[pessoa["id"]] = [x for x in feitos if agora - x < 3600] + [agora]
+        f["pedidos"].append([round(agora, 1), None])
+        try:
+            codigo = ha.chamar_servico("notify", servico, {"message": "request_location_update"})
+            erro = f"HTTP {codigo}" if codigo and codigo >= 400 else ""
+        except Exception as e:
+            erro = str(e)
+        self.registrar(f"Pedi a posição ao celular de {pessoa['nome']}"
+                       + (f", mas falhou: {erro}" if erro else ""))
 
     def marcar_embarque(self, t, pessoa, emb):
         """Passa o trajeto para o modo "a bordo"."""
@@ -2512,6 +2566,8 @@ class Motor:
             if r.get("fase"):
                 self.limpar(pessoa, f"onibus_viagem_{r['chave']}")
         diario.fechar(self._diario(r), motivo)
+        if r.get("filtro"):
+            embarque.fechar(r["filtro"], r, motivo)
         self.registrar(f"Rastreio encerrado: {chave} (linha {r['linha']}), {motivo}")
         return True
 
@@ -2542,6 +2598,13 @@ class Motor:
         if not pessoa or not t:
             self.parar_rastreio(chave, "trajeto ou pessoa apagados")
             return
+        try:
+            self._filtro_em_paralelo(t, pessoa, r)
+        except Exception as e:        # em teste: não pode atrapalhar a viagem
+            if not r.get("filtro_erro"):
+                r["filtro_erro"] = True
+                log.exception("filtro de embarque")
+                self.registrar(f"filtro de embarque: {e}", "error")
         if r.get("a_bordo"):
             self._tick_a_bordo(pessoa, r)
             return
@@ -2619,6 +2682,8 @@ class Motor:
         p = (r or {}).get("passou")
         if not p or r.get("a_bordo") or r["bus_id"]:
             return            # resposta atrasada: a viagem já seguiu
+        r.setdefault("filtro", embarque.novo())["respostas"].append(
+            [round(time.time()), bool(pegou), p["bus_id"]])
         pessoa, t = self._pessoa(r["pessoa_id"]), self._trajeto(r["trajeto_id"])
         if not pessoa or not t:
             return

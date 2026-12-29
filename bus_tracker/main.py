@@ -30,6 +30,7 @@ import compartilhar
 import consultas
 import desvios
 import diario
+import embarque
 import ha
 import modelos
 import percurso
@@ -97,6 +98,7 @@ def main():
     modelos.carregar()
     previsoes.carregar()
     diario.carregar()
+    embarque.carregar()
     linhas_cidade.carregar()
     opcoes = opcoes_app()
 

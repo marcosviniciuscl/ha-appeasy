@@ -27,6 +27,7 @@ import cidade
 import compartilhar
 import consultas
 import diario
+import embarque
 import geo
 import guardado
 import lugares
@@ -328,6 +329,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._baixar_como(nome, dados)
         if caminho == "/api/log":
             return self._json({"log": list(motor.log), "diag": list(motor.log_diag)})
+        if caminho == "/api/embarque":
+            vs = embarque.listar()
+            return self._json({"resumo": embarque.resumir(vs), "viagens": vs})
         if caminho == "/api/diario":
             return self._json({"viagens": diario.listar(),
                                "resumo": avisos.resumir(diario.listar(), time.time())})

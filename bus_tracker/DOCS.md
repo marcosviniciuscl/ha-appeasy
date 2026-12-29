@@ -305,6 +305,10 @@ Vale qualquer ônibus que vá ao destino, não só o que estava sendo acompanhad
 Quando o ônibus passa com você no ponto, o cartão pergunta se você **pegou**. Responder é
 opcional: **Peguei** confirma na hora e **Não peguei** faz o App procurar o próximo.
 
+Se o celular não mandar posição depois que o ônibus passou por você, o App pede uma em silêncio,
+no máximo 3 vezes por hora. Nada aparece no celular, e o pedido não conta na cota do Home Assistant.
+Responder ajuda: um cálculo novo, ainda em teste, compara a chance de embarque com a sua resposta.
+
 No mapa, você e o ônibus viram **um marcador só**: o da linha, com a sua inicial na borda (duas
 pessoas no mesmo ônibus, duas iniciais). Ele usa a posição mais avançada entre os dois. O trecho já
 percorrido fica apagado. Se o ônibus ficar sem sinal, o marcador segue **pelo celular** e avisa.

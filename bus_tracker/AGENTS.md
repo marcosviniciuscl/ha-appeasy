@@ -13,6 +13,7 @@ guia a pessoa até descer. O comportamento para o usuário está em `DOCS.md`.
 | `percurso.py` | Caminho real aprendido (`/data/percursos.json`) |
 | `saidas.py` | Saídas reais do terminal (`/data/saidas.json`) |
 | `diario.py` | Previsto e real de cada viagem (`/data/diario.json`) |
+| `embarque.py` | Filtro de estados que calcula a chance de embarque; em teste, só grava (`/data/embarque.jsonl`) |
 | `tempos.py` | Tempo real por trecho (`/data/tempos.json`) |
 | `voltas.py` | Cada viagem dos ônibus: passou, pulou ou sem leitura (`/data/voltas.jsonl`) |
 | `desvios.py` | Caminho real fora do traçado: agrupa as saídas da rota, percentual, forma e tempo (`/data/desvios.json`) |
@@ -141,6 +142,12 @@ segundo detecta embarque, passagem no ponto e chegada.
 35. O ponto é escolhido por ônibus (`_melhor_parada`: folga, depois menos caminhada) e só em `calcular_trajeto`. O
     cartão copia o ponto do mapa, nunca escolhe outro, e o mapa destaca o ônibus do cartão. A previsão da cidade é
     perguntada em uma parada só por linha.
+36. `embarque` roda ao lado das regras de `viagem.py` e não muda aviso nem viagem. Só passa a decidir com o ok do
+    dono, depois de 20 embarques com gabarito em 5 dias (`/api/embarque`). Uma passagem do ônibus é uma chance só:
+    várias leituras com os dois no mesmo lugar não podem virar certeza (`test_ficar_no_ponto_nunca_confirma`).
+37. `request_location_update` não passa por `_notificar`: o servidor do HA não o conta na cota. Só vai para
+    `mobile_app_*`; em outro serviço o texto apareceria. No máximo 3 por hora por pessoa, limite recomendado pela Apple.
+    Viagem real nunca vira teste no repositório, que é público: use rota inventada.
 
 ## Testar
 

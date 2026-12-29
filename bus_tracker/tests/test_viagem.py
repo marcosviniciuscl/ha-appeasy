@@ -13,6 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import desvios
 import diario
+import embarque
 import engine
 import geo
 import ha
@@ -41,6 +42,7 @@ class Mundo:
     def __init__(self, mp, **trajeto):
         self.agora = None
         self.envios = []
+        self.pedidos_gps = []     # pedidos silenciosos de posição, que a pessoa não vê
         self.bus = {}
         self.estados = {}
         self.api_fora = False
@@ -51,6 +53,8 @@ class Mundo:
         tempos.limpar()
         saidas.limpar()
         diario.limpar()
+        embarque.limpar()
+        mp.setattr(embarque, "_gravar", lambda v: None)
         voltas.limpar()
         mp.setattr(voltas, "_gravar", lambda v: None)
         percurso._dados.clear()
@@ -118,6 +122,9 @@ class Mundo:
     def _servico(self, dom, srv, dados):
         if self.ha_fora:
             return 502
+        if dados["message"] == "request_location_update":
+            self.pedidos_gps.append(self.agora)
+            return 200
         self.envios.append((self.agora, dados))
         return 200
 

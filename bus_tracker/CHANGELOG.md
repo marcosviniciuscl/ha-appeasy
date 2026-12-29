@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.538.0
+
+- **Embarque por probabilidade, em teste**: um filtro novo calcula a chance de você ter pegado cada ônibus e grava o
+  que decidiria. Ele ainda não decide nada: as regras de sempre continuam valendo e os avisos são os mesmos.
+- **GPS na hora certa**: quando um ônibus do trajeto passa por você e o celular não manda posição, o App pede uma,
+  45 s e 2 min 30 s depois. Nada aparece no celular, não conta na cota de notificações, e são no máximo 3 pedidos
+  por hora. As regras de sempre já aproveitam essa posição.
+- Cada viagem guarda a comparação entre as regras, o filtro e o que aconteceu, em `/api/embarque`. Ficam só
+  distâncias e tempos, nunca a sua posição.
+- Nenhuma consulta a mais à cidade.
+
 ## 0.537.0
 
 - **Você dentro do ônibus**: quando o App percebe que você embarcou, a bolinha azul e o ônibus viram um marcador só,
