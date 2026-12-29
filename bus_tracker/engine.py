@@ -639,12 +639,12 @@ class Motor:
                 for pv in api.previsoes_recentes(p["cod"], ttl=PREVISAO_TELA_S):
                     if str(pv.get("numVeicGestor")) == str(bus_id):
                         p["prev"] = pv.get("prev")
-                        p["acessivel"] = pv.get("tpAcess") == 1
+                        p["acessivel"] = api.acessivel(pv)
                         if not sentido:
                             sentido = pv.get("apelidoLinha")
                         if previsao is None:
                             previsao = pv.get("prev")
-                            acessivel = pv.get("tpAcess") == 1
+                            acessivel = api.acessivel(pv)
                         break
             except Exception as e:
                 log.debug(f"previsão da parada {p.get('cod')}: {e}")

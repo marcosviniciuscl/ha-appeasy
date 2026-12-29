@@ -11,6 +11,10 @@ Endpoints usados (verificados em Feira de Santana):
   V3/buscarPrevisoes/{codParada}/false/0/{praca}/...     -> previsões ativas
   V3/retornaVeiculosMapa/{codIt}/0/{praca}/...Veiculos   -> veículos ao vivo
   V3/buscarItinerario/{codIt}/0/{praca}/retornoJSON      -> traçado (X=lon, Y=lat)
+  retornaLinhasQueAtendemParada/{codParada}/0/...        -> linhas do ponto, sem itinerário
+
+Testadas em Feira e sem resposta útil: retornaVeiculoEmbarcado, V3/buscarPrevisaoVeiculo,
+buscarParadasPorItiComSequencia e V3/retornaSublinhasDaLinha.
 
 Nunca chame as rotas "emite..." do app oficial: elas avisam o motorista ou
 acionam alarme de pânico de verdade.
@@ -78,7 +82,8 @@ _estado = {
 _lock = threading.Lock()
 
 FIXO_S = guardado.DIA_S         # linhas, traçados e paradas: confere uma vez por dia
-PERTO_S = 7 * guardado.DIA_S    # paradas em volta de um lugar
+PERTO_S = 7 * guardado.DIA_S    # paradas em volta de um lugar e linhas de um ponto
+ACESSIVEIS = {4, 10}            # tpAcess com a cadeira de rodas no app oficial
 _rota_cache = {}                # cod_it -> (pontos guardados, Rota)
 
 
@@ -311,6 +316,23 @@ def paradas_com_coordenadas(cod_linha):
     return _guardar("linha", cod_linha, FIXO_S, lambda: _com_lugar(_jsonp(
         _get(f"/V3/buscarParadasPorLinhaComCoordenadas/{cod_linha}/0/{_praca()}/retornoJSONH"),
         "retornoJSONH").get("paradas", []), cor=True)) or []
+
+
+def linhas_da_parada(cod_parada):
+    """Siglas de todas as linhas que atendem um ponto, mesmo sem ônibus; [] se não se sabe."""
+    def buscar():
+        try:
+            d = _jsonp(_get(f"/retornaLinhasQueAtendemParada/{cod_parada}/0/retornoJSON"), "retornoJSON")
+            return sorted({norm_sigla(li["num_linha"]) for li in d.get("linhas") or [] if li.get("num_linha")})
+        except Exception as e:      # vazio, `guardado` espera antes de tentar de novo
+            log.debug(f"linhas da parada {cod_parada}: {e}")
+            return []
+    return _guardar("atendem", cod_parada, PERTO_S, buscar) or []
+
+
+def acessivel(previsao):
+    """O ônibus da previsão tem o símbolo de acessível no app oficial?"""
+    return str(previsao.get("tpAcess")) in {str(x) for x in ACESSIVEIS}
 
 
 def previsoes_da_parada(cod_parada, acessiveis=False):

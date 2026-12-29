@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.534.0
+
+- **Linhas do ponto**: a tela do ponto mostra todas as linhas que passam ali, mesmo sem ônibus vindo.
+- **Rota até um lugar** diz quais linhas passam perto de você e do destino mas ainda não têm caminho conhecido,
+  e procura essas primeiro.
+- **Ônibus acessível**: o símbolo nunca aparecia, porque o App procurava o código errado. Agora vale o mesmo do
+  aplicativo da cidade, no ônibus escolhido e na lista do ponto.
+- Consultas à cidade: uma por ponto, guardada por 7 dias. A rota pergunta por até 8 lugares de cada lado, e só
+  enquanto faltar conhecer o caminho de alguma linha.
+
 ## 0.533.0
 
 - **Caminho real no mapa**: quando os ônibus saem do traçado da cidade no mesmo lugar, o trecho aparece em

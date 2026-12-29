@@ -123,6 +123,8 @@ segundo detecta embarque, passagem no ponto e chegada.
     sair, os trechos vizinhos são medidos de novo, porque antes a demora caía neles.
 32. No percentual de `desvios`, viagem sem leitura ali não conta para nenhum lado, e viagem importada só conta
     se trouxer `x`. A previsão usa só as deste app. `rotas.pelas_ruas` recebe só posição de ônibus.
+33. `api.linhas_da_parada` diz a linha, não o itinerário nem o sentido: serve para mostrar e para ordenar a fila
+    de `cidade`, nunca para montar rota. O símbolo de acessível é `api.acessivel` (tpAcess 4 ou 10; 0 é saída sem ônibus).
 
 ## Testar
 

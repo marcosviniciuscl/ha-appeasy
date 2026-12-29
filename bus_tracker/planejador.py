@@ -106,6 +106,7 @@ class _Plano:
         self.passos.seguir(f"{len(achados[0])} perto de você, {len(achados[1])} perto do destino")
         cods = list(dict.fromkeys(int(c) for lista in achados for x in lista for c in x["cods"] if c.isdigit()))
         tenho = minhas | {li["cod_it"] for li in guardadas}
+        self.faltam = self._faltam(achados)
         extras = []
         for lista in pontos._pool.map(api.previsoes_recentes, cods):
             for pv in lista:
@@ -120,8 +121,27 @@ class _Plano:
             linhas = pontos._linhas(self.m, extras[:MAX_ITS])
         ja = {li["cod_it"] for li in linhas}
         linhas += [li for li in guardadas if li["cod_it"] not in ja]
-        self.passos.seguir(_n(len({li["sigla"] for li in linhas}), "linha", "linhas"))
+        sei = {li["sigla"] for li in linhas}         # acompanhadas ou previstas agora
+        self.faltam = {k: [self.m.sigla_exib(s) for s in v if s not in sei] for k, v in self.faltam.items()}
+        self.passos.seguir(_n(len(sei), "linha", "linhas"))
         return linhas
+
+    def _faltam(self, achados):
+        """Linhas que passam perto e cujo caminho o app não conhece: {dos_dois, outras}.
+
+        Pergunta à cidade só enquanto falta conhecer alguma linha. As que passam perto dos
+        dois lados vão primeiro para a fila, porque podem ir direto.
+        """
+        sem = cidade.sem_caminho()
+        if not sem:
+            return {"dos_dois": [], "outras": []}
+        lados = [{s for x in lista for siglas in pontos._pool.map(api.linhas_da_parada, pontos._numeros(x["cods"]))
+                  for s in siglas} & sem for lista in achados]
+        dois = sorted(lados[0] & lados[1])
+        outras = sorted((lados[0] | lados[1]) - set(dois))
+        if self.m._hora(time.time()) not in cidade.MADRUGADA:       # sem ônibus, não acharia nada
+            cidade.priorizar(dois + outras)
+        return {"dos_dois": dois, "outras": outras}
 
     # ------------------------------------------------------- pares de pontos
     def _pe_min(self, a, b):
@@ -422,7 +442,7 @@ def planejar(motor, destino, origem=None, pid=None, sair=None, pedido=""):
     opcoes = sorted(opcoes + ([pe] if pe else []), key=_nota)[:OPCOES]
     sem_hora = plano.sem_hora(opcoes)
     passos.seguir(_n(len(opcoes), "caminho", "caminhos"))
-    return {"ok": True, "sem_hora": sem_hora, "cidade": cidade.andamento(), "origem": origem, "destino": destino, "agora": agora, "opcoes": opcoes,
+    return {"ok": True, "sem_hora": sem_hora, "cidade": cidade.andamento(), "faltam": plano.faltam, "origem": origem, "destino": destino, "agora": agora, "opcoes": opcoes,
             "idade_s": None if idade is None else round(idade), "sair": sair,
             "tipo_dia": saidas.tipo_do_dia(datetime.fromtimestamp(plano.ini, plano.tz)),
             "aviso": pontos._situacao_leitura(motor, plano.sem_cidade)}

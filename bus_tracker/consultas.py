@@ -29,6 +29,7 @@ TIPOS = {
     "buscarParadasPorLinha": "paradas",
     "buscarParadasPorLinhaComCoordenadas": "paradas",
     "buscarParadasProximas": "paradas",
+    "retornaLinhasQueAtendemParada": "paradas",
 }
 
 _lock = threading.Lock()

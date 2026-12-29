@@ -162,7 +162,7 @@ def _ao_vivo(motor, passam):
 
 def _da_cidade(motor, cods, passam, ja):
     """O que a cidade prevê no ponto e o app não acompanha. (lista, falhou?)"""
-    cods = [int(c) if str(c).isdigit() else c for c in cods]     # mesma chave de cache do motor
+    cods = _numeros(cods)
     listas = list(_pool.map(api.previsoes_recentes, cods))
     with motor.lock:
         frota = {str(v) for v in motor.onibus}
@@ -202,9 +202,30 @@ def _ordem(o):
     return (o["eta_min"] is None or o["no_terminal"], o["eta_min"] or 0)
 
 
+def _numeros(cods):
+    return [int(c) if str(c).isdigit() else c for c in cods]     # mesma chave de cache do motor
+
+
+def _acessiveis(cods):
+    """Ônibus acessíveis, nas previsões que `_da_cidade` acabou de ler (vêm do cache)."""
+    return {str(pv.get("numVeicGestor")) for c in _numeros(cods) for pv in api.previsoes_recentes(c)
+            if pv.get("numVeicGestor") and api.acessivel(pv)}
+
+
+def _atendem(motor, cods, passam):
+    """Todas as linhas do ponto, pelo cadastro da cidade e pelas acompanhadas."""
+    siglas = {li["sigla"] for li, _, _, _ in passam}
+    for lista in _pool.map(api.linhas_da_parada, _numeros(cods)):
+        siglas.update(lista)
+    return sorted(map(motor.sigla_exib, siglas))
+
+
 def _vindo(motor, cods, passam):
     vivos = _ao_vivo(motor, passam)
     cidade, falhou = _da_cidade(motor, cods, passam, {o["id"] for o in vivos})
+    acessiveis = _acessiveis(cods)
+    for o in vivos + cidade:
+        o["acessivel"] = o["id"] in acessiveis
     return sorted(vivos + cidade, key=_ordem), falhou
 
 
@@ -371,5 +392,6 @@ def ponto(motor, cods, lat, lon, nome, pid=None):
             "idade_s": None if idade is None else round(idade), "pos": pos,
             "destaque": destaque, "vindo": vindo, "trecho": trecho,
             "depois": _depois(motor, passam, todos, _agora(motor)),
+            "linhas": _atendem(motor, cods, passam),
             "acompanhadas": sorted({motor.sigla_exib(li["sigla"]) for li, _, _, _ in passam}),
             "aviso": _situacao_leitura(motor, falhou)}

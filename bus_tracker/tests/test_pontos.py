@@ -16,6 +16,7 @@ from test_viagem import Mundo, TZ, dias_uteis_antes, hora, p
 @pytest.fixture
 def m(monkeypatch):
     monkeypatch.setattr(api, "paradas_proximas", lambda *a, **k: [])
+    monkeypatch.setattr(api, "linhas_da_parada", lambda c: [])
     api.previsoes_falhas.clear()
     m = Mundo(monkeypatch)
     m.agora = hora(12)

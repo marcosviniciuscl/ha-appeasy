@@ -197,6 +197,29 @@ def linhas_com_nome(texto):
     return achadas
 
 
+def sem_caminho():
+    """Siglas das linhas da cidade sem nenhum itinerário guardado."""
+    try:
+        siglas = {norm_sigla(li["sgl"]) for li in api.buscar_linhas() if li.get("sgl")}
+    except Exception:
+        return set()
+    _conferir_cidade()      # caminhos de outra cidade não valem
+    with _lock:
+        return siglas - {d["s"] for d in _its.values() if d.get("p")}
+
+
+def priorizar(siglas):
+    """Passa linhas para a frente da fila. As já consultadas esperam a vez delas, para não
+    repetir a consulta de uma linha que está sem ônibus."""
+    _conferir_cidade()
+    agora = time.time()
+    with _lock:
+        novas = [s for s in siglas if s not in _frente and _olhou.get(s, [0])[0] <= agora]
+        _frente.extend(novas)
+    if novas:
+        _acorda.set()
+
+
 def andamento():
     """Quantas linhas já foram consultadas, para a tela dizer que ainda pode faltar alguma."""
     try:

@@ -29,9 +29,10 @@ discretos, que aparecem bem de perto. Tocar em qualquer um abre o ponto.
 
 No ponto escolhido:
 
+- **Passam aqui**: todas as linhas do ponto no cadastro da cidade, mesmo sem ônibus agora.
 - **Em destaque**: o primeiro ônibus que dá para pegar, com até quando você pode sair a pé.
 - **Também vindo**: os outros. As linhas marcadas em **Ônibus** vêm da posição ao vivo; as
-  demais, da previsão da cidade.
+  demais, da previsão da cidade. A cadeira de rodas marca o ônibus acessível, segundo a cidade.
 - **Costuma passar mais tarde**: só linhas marcadas, nas próximas 4 h. A chance vem
   dos dias parecidos em que um ônibus passou perto daquela hora, com a margem de erro já
   descontada (limite inferior de Wilson, 95%): **chance alta** é de 80% ou mais, **chance
@@ -58,6 +59,7 @@ para ver cada etapa. A confiança vem de onde saiu o número:
 
 Linhas não marcadas em **Ônibus** só entram com a previsão da cidade, que cobre os próximos
 minutos. Para sair mais tarde, valem só as linhas marcadas, pelo que o App aprendeu.
+Se uma linha passa perto, mas o App ainda não conhece o caminho dela, a tela diz qual é.
 
 A rota considera todas as linhas da cidade. Ao instalar, o App consulta uma por uma, durante o dia, e
 guarda por onde elas passam; depois confere cada uma cerca de uma vez por semana. Enquanto não termina,
