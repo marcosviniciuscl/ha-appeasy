@@ -39,7 +39,8 @@ Feriados nacionais, e os locais de Feira de Santana, contam como domingo.
 
 Toque em **Para onde você vai?** no alto do **Mapa**. Dá para escolher uma zona do Home
 Assistant, um ponto, um endereço ou um lugar no mapa. O endereço só sai do App quando você
-toca em buscar: ele vai para a busca do OpenStreetMap (Nominatim).
+toca em buscar: ele vai para a busca do OpenStreetMap (Nominatim). Muitos números de casa não
+estão no mapa; nesse caso a lista avisa, e a rota vai até a rua.
 
 O App sugere até 5 opções, diretas ou com uma troca, e ir a pé quando é perto. Toque em uma
 para ver cada etapa. A confiança vem de onde saiu o número:

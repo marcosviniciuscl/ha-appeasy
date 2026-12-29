@@ -5,6 +5,7 @@ OpenStreetMap, que pede no máximo uma consulta por segundo e nada a cada letra.
 """
 
 import logging
+import re
 import threading
 import time
 import unicodedata
@@ -22,6 +23,8 @@ URL = "https://nominatim.openstreetmap.org/search"
 UA = "BusTracker/3.0 (App Home Assistant; planejador de rota de onibus)"
 TIMEOUT = 10
 AREA_GRAUS = 0.35           # em volta do centro da cidade
+CIDADE_M = 13000
+_NUMERO = re.compile(r"\d+\s*$")
 TTL = 24 * 3600
 _cache = {}
 _lock = threading.Lock()
@@ -84,18 +87,24 @@ def buscar(q, centro):
         c = _cache.get(chave)
         if c and time.time() - c[0] < TTL:
             return c[1], False
-        time.sleep(max(0.0, min(1.0, _ultima + 1.0 - time.time())))
-        _ultima = time.time()
         lat, lon = centro
+        params = {
+            "q": q, "format": "jsonv2", "limit": 15, "countrycodes": "br", "bounded": 1,
+            "accept-language": "pt-BR", "addressdetails": 1, "viewbox":
+            f"{lon - AREA_GRAUS},{lat + AREA_GRAUS},{lon + AREA_GRAUS},{lat - AREA_GRAUS}"}
         try:
-            r = requests.get(URL, timeout=TIMEOUT, headers={"User-Agent": UA}, params={
-                "q": q, "format": "jsonv2", "limit": 6, "countrycodes": "br", "bounded": 1,
-                "accept-language": "pt-BR", "addressdetails": 1, "viewbox":
-                f"{lon - AREA_GRAUS},{lat + AREA_GRAUS},{lon + AREA_GRAUS},{lat - AREA_GRAUS}"})
-            r.raise_for_status()
+            for tentativa in (0, 1):
+                time.sleep(max(0.0, min(1.0, _ultima + 1.0 - time.time())) + 2 * tentativa)
+                _ultima = time.time()
+                r = requests.get(URL, timeout=TIMEOUT, headers={"User-Agent": UA}, params=params)
+                # às vezes responde 629 sem motivo; recusa de verdade (4xx) não se repete
+                if r.status_code == 200 or r.status_code < 500:
+                    break
+            if r.status_code != 200:
+                raise OSError(f"resposta {r.status_code}")
             bruto = r.json()
         except Exception as e:
-            log.warning(f"busca de endereço falhou: {type(e).__name__}")
+            log.warning(f"busca de endereço falhou: {type(e).__name__} {e if type(e) is OSError else ''}".rstrip())
             return [], True
         saida = []
         for x in bruto:
@@ -105,8 +114,15 @@ def buscar(q, centro):
             sub = ", ".join(dict.fromkeys(v for v in (
                 rua if rua != nome else "", a.get("suburb") or a.get("neighbourhood"),
                 a.get("city") or a.get("town") or a.get("municipality")) if v))
-            saida.append(_lugar(nome, x.get("lat"), x.get("lon"), "endereco", sub))
-        saida = [x for x in saida if x]
+            if a.get("road") and not a.get("house_number") and nome == a["road"] and _NUMERO.search(q):
+                sub = ", ".join(filter(None, [sub, "sem o número no mapa"]))
+            novo = _lugar(nome, x.get("lat"), x.get("lon"), "endereco", sub)
+            # a mesma rua ou loja vem em vários pedaços
+            if novo and not any(y["nome"] == novo["nome"] and (y["sub"] == novo["sub"] or geo.haversine(
+                    (y["lat"], y["lon"]), (novo["lat"], novo["lon"])) < 300) for y in saida):
+                saida.append(novo)
+        # primeiro a cidade, depois as vizinhas
+        saida = sorted(saida, key=lambda y: geo.haversine(centro, (y["lat"], y["lon"])) > CIDADE_M)[:6]
         if len(_cache) > 300:
             _cache.clear()
         _cache[chave] = (time.time(), saida)
