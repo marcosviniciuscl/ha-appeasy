@@ -13,6 +13,8 @@ guia a pessoa até descer. O comportamento para o usuário está em `DOCS.md`.
 | `saidas.py` | Saídas reais do terminal (`/data/saidas.json`) |
 | `diario.py` | Previsto e real de cada viagem (`/data/diario.json`) |
 | `tempos.py` | Tempo real por trecho (`/data/tempos.json`) |
+| `voltas.py` | Cada viagem dos ônibus: passou, pulou ou sem leitura (`/data/voltas.jsonl`) |
+| `aprendizado.py` | Junta tudo para a aba Memória; só lê |
 | `siumobile.py` | Cliente da API da cidade |
 | `rotas.py`, `geo.py` | Caminhada por ruas (OSRM) e geometria |
 | `ha.py` | REST e eventos do Home Assistant |
@@ -62,6 +64,8 @@ segundo detecta embarque, passagem no ponto e chegada.
     pessoa precisar mexer nele; o resto fica como padrão em `store.py`.
 14. Fato novo da viagem (aviso, passagem, embarque, sinal) vai para o diário, que é como
     se confere se uma mudança melhorou algo numa viagem real.
+15. Em `voltas.py`, "pulou" exige prova. Na dúvida (posição congelada, ônibus que sumiu)
+    fica sem leitura. Os avisos ainda não usam `voltas`; ligar isso depende do dono.
 
 ## Testar
 
@@ -81,7 +85,7 @@ terminal). Diga isso ao entregar.
 
 ## Ver o app rodando
 
-Pelo Ingress: `/api/log` (atividade), `/api/diario` (viagens passadas), `/api/mapa` (ônibus, trajetos, viagens) e
+Pelo Ingress: `/api/log` (atividade), `/api/diario` (viagens passadas), `/api/aprendizado` (aba Memória), `/api/mapa` (ônibus, trajetos, viagens) e
 `/api/estado` (configuração). Ajustes → *Log detalhado* mostra cada decisão.
 
 ## Publicar

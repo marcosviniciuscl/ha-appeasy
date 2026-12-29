@@ -15,13 +15,16 @@ import os
 import re
 import time
 import uuid
+from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 import requests
 
+import aprendizado
 import diario
 import geo
+import saidas
 import siumobile as api
 
 log = logging.getLogger("bus_tracker.web")
@@ -290,7 +293,22 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"log": list(motor.log), "diag": list(motor.log_diag)})
         if caminho == "/api/diario":
             return self._json({"viagens": diario.listar()})
+        if caminho == "/api/aprendizado":
+            return self._aprendizado(parse_qs(urlparse(self.path).query))
         return self._erro("rota desconhecida", 404)
+
+    def _aprendizado(self, q):
+        motor = self.motor
+        tz = motor.fuso()
+        lista = aprendizado.itinerarios(motor.linhas_observadas(), motor.sigla_exib)
+        k = (q.get("id") or [""])[0]
+        if k not in {x["id"] for x in lista}:
+            k = max(lista, key=lambda x: x["viagens"])["id"] if lista else ""
+        tipo = (q.get("tipo") or [""])[0]
+        tipo = int(tipo) if tipo in ("0", "1", "2") else saidas.tipo_do_dia(datetime.now(tz))
+        return self._json({"ok": True, "itinerarios": lista, "tipo": tipo, "id": k,
+                           "aprendendo": bool(motor.cfg["ajustes"].get("aprender_percurso", True)),
+                           "detalhe": aprendizado.detalhe(k, tipo, tz) if k else None})
 
     def do_POST(self):
         caminho = self.path.split("?")[0]

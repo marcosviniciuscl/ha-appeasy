@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.520.0
+
+- **Aba Memória**: mostra o que o app aprendeu de cada linha e sentido, por tipo de dia e
+  por horário. Tem o mapa do caminho, uma tabela de paradas por faixa de 2 horas, as
+  saídas reais do terminal, a duração da viagem e a lista das viagens gravadas.
+- **Cada viagem vira um registro**: por onde o ônibus passou, a que horas e o que ele
+  pulou. Assim dá para ver que a linha não vai a um lugar em certo horário. Com 3 dias
+  parecidos o app conclui. Posição congelada ou ônibus que sumiu do mapa não conta como
+  "não passou". As viagens começam a ser gravadas nesta versão e ficam por 45 dias.
+- Nenhum aviso muda: por enquanto o app só grava e mostra.
+
 ## 0.519.0
 
 - **Ônibus sem sinal enquanto você espera**: a cidade às vezes repete a mesma posição por

@@ -80,6 +80,22 @@ class Rota:
                 melhor = (s, d)
         return melhor
 
+    def projecoes(self, p, tol_m):
+        """[(s, distância)] de cada vez que a rota passa a até `tol_m` do ponto."""
+        saida = []
+        for i in range(len(self.pts) - 1):
+            t, d = _proj_seg(p, self.pts[i], self.pts[i + 1])
+            if d > tol_m:
+                continue
+            s = self.acum[i] + t * (self.acum[i + 1] - self.acum[i])
+            if saida and s - saida[-1][2] <= 2 * tol_m:       # mesma passagem
+                if d < saida[-1][1]:
+                    saida[-1][:2] = [s, d]
+                saida[-1][2] = s
+            else:
+                saida.append([s, d, s])
+        return [(s, d) for s, d, _ in saida]
+
     def ponto_em(self, s):
         """Coordenada (lat, lon) a s metros do início do traçado."""
         if not self.pts:

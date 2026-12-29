@@ -21,6 +21,7 @@ import siumobile as api
 import store
 import tempos
 import viagem
+import voltas
 
 TZ = ZoneInfo("America/Bahia")
 GRAU_M = 111195.0
@@ -48,6 +49,8 @@ class Mundo:
         tempos.limpar()
         saidas.limpar()
         diario.limpar()
+        voltas.limpar()
+        mp.setattr(voltas, "_gravar", lambda v: None)
         percurso._dados.clear()
         percurso.limpar_cache()
         rota = geo.Rota([p(m) for m in range(0, 12001, 200)])
@@ -749,6 +752,19 @@ def test_ciclo_grava_a_saida(mundo):
     (d,), = [list(dias.values())]
     assert chave == "1|7" and d["h"] == [8]
     assert len(d["s"]) == 1 and abs(d["s"][0] - (8 * 60 + 10)) <= 2
+
+
+def test_ciclo_grava_a_viagem_do_onibus(mundo):
+    m = mundo()
+    m.cfg["ajustes"]["aprender_percurso"] = True
+
+    def passo(s):
+        x = s * 25 / 3.6
+        m.bus = {"b1": x} if x <= 12000 else {}
+    m.rodar(hora(9), hora(10, 10), passo)
+    (v,) = voltas.listar("1|7")
+    assert len(v["t"]) == 120 and all(x is not None and x >= 0 for x in v["t"][:118])
+    assert m.envios == []
 
 
 # ------------------------------------------------ ônibus sem sinal na espera

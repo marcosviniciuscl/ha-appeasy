@@ -318,6 +318,37 @@
           color:#20160a;background:var(--acento);border-radius:999px;padding:1px 7px;vertical-align:middle}
   .leaflet-container .pontoFoco{animation:piscaPonto 1s ease-in-out infinite}
 
+  /* ---------- aprendizado ---------- */
+  #ap-mapa{height:230px;border-radius:12px;overflow:hidden;isolation:isolate;margin-top:10px}
+  #ap-mapa.leaflet-container{touch-action:pan-y}      /* a página continua rolando no toque */
+  #ap-mapa .leaflet-bottom{bottom:0}
+  .ap-leg{display:flex;flex-wrap:wrap;gap:5px 14px;margin-top:10px;font-size:12px;color:var(--txt2)}
+  .ap-leg>span{display:inline-flex;align-items:center;gap:6px}
+  .ap-c{width:18px;height:18px;border-radius:5px;display:inline-grid;place-items:center;flex:0 0 auto;
+        font-size:11px;font-weight:800;line-height:1;color:#0e1014;border:1.5px solid transparent}
+  .ap-c.vai{background:var(--ok)}
+  .ap-c.as_vezes{background:var(--acento)}
+  .ap-c.nao_vai{background:var(--erro);color:#fff}
+  .ap-c.aprendendo{border-color:var(--txt2);color:var(--txt2)}
+  .ap-c.nada::after{content:"";width:6px;height:1.5px;background:var(--txt2);opacity:.5}
+  .ap-l{display:grid;align-items:center;gap:0 4px;padding:6px 0;border-top:1px solid var(--linha);
+        width:100%;background:none;border-width:1px 0 0;color:inherit;font:inherit;text-align:left;cursor:pointer}
+  .ap-l.cab{border-top:0;font-size:10.5px;color:var(--txt2);cursor:default;padding-bottom:4px}
+  .ap-l.cab span{justify-self:center}
+  .ap-l .n{font-size:12.5px;line-height:1.25;padding-right:4px;overflow:hidden;display:-webkit-box;
+           -webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+  .ap-l .ap-c{justify-self:center}
+  .ap-l .fraco{opacity:.28}
+  .ap-l[aria-expanded="true"] .n{color:var(--acento);font-weight:650}
+  .ap-det{padding:2px 0 10px}
+  .ap-det .meta,.ap-frase{margin-top:4px}
+  .ap-frase{display:flex;gap:9px;font-size:13.5px;margin-top:8px}
+  .ap-frase .ap-c{margin-top:1px}
+  .ap-bar{display:grid;grid-template-columns:76px 1fr 52px;gap:8px;align-items:center;font-size:12.5px;margin-top:7px}
+  .ap-bar i{display:block;height:10px;border-radius:0 4px 4px 0;background:var(--azul)}
+  .ap-bar.fraco{opacity:.4}
+  .ap-bar b{font-weight:600;text-align:right;white-space:nowrap}
+
   @media (max-width: 899px){
     .status .pill{padding:4px 9px;font-size:11px}
   }
@@ -367,6 +398,7 @@
   <symbol id="ic-minus" viewBox="0 0 24 24"><path d="M19,13H5V11H19V13Z"/></symbol>
   <symbol id="ic-home" viewBox="0 0 24 24"><path d="M10,20V14H14V20H19V12H22L12,3L2,12H5V20H10Z"/></symbol>
   <symbol id="ic-wheel" viewBox="0 0 24 24"><path d="M18.4,10.2L13.7,9.4L13.9,8.4C14.7,8.5 15.5,8.1 16,7.4L17.4,5.6C17.8,5.1 18.4,5 18.9,5.4C19.4,5.8 19.5,6.4 19.1,6.9L17.7,8.7C17.3,9.2 16.7,9.5 16.1,9.5L15.9,9.5L15.3,12.6L16.7,14L19.4,17.6L18,18.6L14.8,14.4L12.3,16.5V21H10.3V15.3L12.9,13.1L12.6,11.1L11.1,13.4C10.4,14.4 9.1,15 7.8,15C7.1,15 6.4,14.8 5.8,14.5L7,13L7.9,13.5C8.5,13.8 9.2,13.7 9.7,13.2L12.3,9.9C12.6,9.5 13.1,9.2 13.6,9.2L18.4,10.2M7.5,15.5A2.5,2.5 0 0,0 5,18A2.5,2.5 0 0,0 7.5,20.5A2.5,2.5 0 0,0 10,18A2.5,2.5 0 0,0 7.5,15.5Z"/></symbol>
+  <symbol id="ic-learn" viewBox="0 0 24 24"><path d="M12,3L1,9L12,15L21,10.09V17H23V9M5,13.18V17.18L12,21L19,17.18V13.18L12,17L5,13.18Z"/></symbol>
   <symbol id="ic-flag" viewBox="0 0 24 24"><path d="M14.4,6L14,4H5V21H7V14H12.6L13,16H20V6H14.4Z"/></symbol>
 </svg>
 <datalist id="dl-linhas"></datalist>
@@ -389,6 +421,7 @@
   <button class="tab-btn on" data-t="mapa"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-map"/></svg><span class="txt">Mapa</span></button>
   <button class="tab-btn" data-t="onibus"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-bus"/></svg><span class="txt">Ônibus</span></button>
   <button class="tab-btn" data-t="trajetos"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-walk"/></svg><span class="txt">Trajetos</span></button>
+  <button class="tab-btn" data-t="aprendizado" title="Memória"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-learn"/></svg><span class="txt">Memória</span></button>
   <button class="tab-btn" data-t="pessoas"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-account"/></svg><span class="txt">Pessoas</span></button>
   <button class="tab-btn" data-t="ajustes"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-cog"/></svg><span class="txt">Ajustes</span></button>
 </aside>
@@ -509,6 +542,58 @@
     </div>
   </section>
 
+  <!-- ========================= APRENDIZADO ========================= -->
+  <section id="s-aprendizado">
+    <div class="card">
+      <h2><svg class="ic ci" viewBox="0 0 24 24"><use href="#ic-learn"/></svg>O que o app aprendeu</h2>
+      <label class="f">Linha e sentido</label>
+      <select id="ap-it" onchange="apMudou({id:this.value})"></select>
+      <label class="f">Dia</label>
+      <div class="chips" id="ap-dias"></div>
+      <label class="f">Horário</label>
+      <div class="chips" id="ap-faixas"></div>
+      <p class="hint" id="ap-resumo" style="margin:12px 0 0"></p>
+      <div id="ap-frases"></div>
+    </div>
+    <div id="ap-corpo">
+      <div class="card">
+        <h2><svg class="ic ci" viewBox="0 0 24 24"><use href="#ic-map"/></svg>Caminho<span class="tag" id="ap-tag-mapa"></span></h2>
+        <div id="ap-mapa"></div>
+        <div class="ap-leg" id="ap-leg-mapa"></div>
+      </div>
+      <div class="card" id="ap-cx-paradas">
+        <h2><svg class="ic ci" viewBox="0 0 24 24"><use href="#ic-marker"/></svg>Onde ele passa, por horário</h2>
+        <p class="hint">Cada coluna é uma faixa de 2 horas. Toque numa parada para ver os números.</p>
+        <div id="ap-paradas"></div>
+        <div class="ap-leg" id="ap-leg"></div>
+      </div>
+      <div class="card">
+        <h2><svg class="ic ci" viewBox="0 0 24 24"><use href="#ic-clock"/></svg>Saídas do terminal</h2>
+        <p class="hint">A hora em que os ônibus saíram de verdade, e em quantos dias isso se repetiu.</p>
+        <div id="ap-saidas"></div>
+      </div>
+      <div class="card">
+        <h2><svg class="ic ci" viewBox="0 0 24 24"><use href="#ic-clock"/></svg>Duração da viagem, por horário</h2>
+        <p class="hint">Do começo ao fim da linha, somando o tempo medido em cada trecho. Mistura todos os dias da semana.</p>
+        <div id="ap-tempos"></div>
+      </div>
+      <div class="card">
+        <h2><svg class="ic ci" viewBox="0 0 24 24"><use href="#ic-bus"/></svg>Viagens gravadas<span class="tag" id="ap-tag-viagens"></span></h2>
+        <div id="ap-viagens"></div>
+      </div>
+    </div>
+    <div class="card">
+      <h2><svg class="ic ci" viewBox="0 0 24 24"><use href="#ic-cog"/></svg>Como ele aprende</h2>
+      <div class="meta">
+        <p style="margin:0 0 8px">A cada 30 segundos o app lê a posição dos ônibus das linhas monitoradas, mesmo sem você viajar, e encaixa cada posição na rota da linha.</p>
+        <p style="margin:0 0 8px"><b>Passou:</b> o ônibus foi visto na parada, ou logo antes e logo depois dela.<br>
+        <b>Não passou:</b> ele andou por outra rua, voltou antes do fim ou apareceu adiante cedo demais para ter feito o caminho.<br>
+        <b>Sem leitura:</b> a posição congelou ou o ônibus sumiu do mapa. Isso não conta contra a linha.</p>
+        <p style="margin:0">Com 3 dias parecidos ele conclui: <b>vai</b> se passou em 80% das viagens ou mais, <b>não costuma ir</b> se passou em 20% ou menos. As viagens ficam guardadas por 45 dias. Esta tela não muda os avisos.</p>
+      </div>
+    </div>
+  </section>
+
   <!-- =========================== PESSOAS =========================== -->
   <section id="s-pessoas">
     <div class="card">
@@ -580,6 +665,7 @@
   <button class="tab-btn on" data-t="mapa"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-map"/></svg><span class="txt">Mapa</span></button>
   <button class="tab-btn" data-t="onibus"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-bus"/></svg><span class="txt">Ônibus</span></button>
   <button class="tab-btn" data-t="trajetos"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-walk"/></svg><span class="txt">Trajetos</span></button>
+  <button class="tab-btn" data-t="aprendizado" title="Memória"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-learn"/></svg><span class="txt">Memória</span></button>
   <button class="tab-btn" data-t="pessoas"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-account"/></svg><span class="txt">Pessoas</span></button>
   <button class="tab-btn" data-t="ajustes"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-cog"/></svg><span class="txt">Ajustes</span></button>
 </nav>
@@ -618,6 +704,7 @@ function trocarAba(t){
   }
   if (t==="onibus") carregarOnibus();
   if (t==="ajustes") carregarDiario();
+  if (t==="aprendizado") carregarAprendizado();
 }
 document.querySelectorAll(".tab-btn").forEach(b=>{ b.onclick = ()=>trocarAba(b.dataset.t); });
 
@@ -1715,6 +1802,200 @@ async function carregarDiario(){
         ${av.map(a=>`<div class="meta">${fmtHora(a[0])}${a[1]?" 🔔":""} ${esc(a[2])}</div>`).join("")}</details>` : ""}
     </div></div>`;
   }).join("") : '<div class="vazio">Nenhuma viagem registrada ainda. A primeira aparece quando uma viagem terminar.</div>';
+}
+/* ------------------------------------------------ aprendizado */
+const AP_TIPOS = ["Dias úteis","Sábado","Domingo"], AP_TIPO_TXT = ["dia útil","sábado","domingo"];
+const AP_COR = {vai:"#37b169", as_vezes:"#f5a524", nao_vai:"#e5484d", aprendendo:"#3d7dff", "":"#8a94a6"};
+const AP_TXT = {vai:"vai", as_vezes:"depende", nao_vai:"não costuma ir", aprendendo:"ainda aprendendo", "":"sem leitura"};
+const AP_SINAL = {vai:"✓", as_vezes:"~", nao_vai:"✕", aprendendo:"·"};
+let ap = {id:"", tipo:"", faixa:"", parada:null, d:null, itens:[]};
+let apMapa = null, apCamada = null, apPedido = 0;
+const apCel = s => `<span class="ap-c ${s||"nada"}">${AP_SINAL[s]||""}</span>`;
+const apHoras = f => { const h = (ap.d&&ap.d.faixa_h)||2; return [f*h, (f*h+h)%24]; };
+const apFaixa = f => { const [a,b] = apHoras(+f); return `${a}h às ${b}h`; };
+const apNum = (n, um, varios) => `${n} ${n===1?um:varios}`;
+const apMin = s => s<90 ? Math.round(s)+" s" : Math.round(s/60)+" min";
+const apNome = n => { const p = ap.d.paradas[n]; return p ? nomeCurto(p.nome) : "?"; };
+
+async function carregarAprendizado(){
+  const n = ++apPedido;
+  let r;
+  try { r = await api("/api/aprendizado?id="+encodeURIComponent(ap.id)+"&tipo="+ap.tipo); } catch(e){ r = null; }
+  if (n !== apPedido) return;           // já pediram outra linha ou outro dia
+  const corpo = document.getElementById("ap-corpo"), resumo = document.getElementById("ap-resumo");
+  const falha = txt => { resumo.textContent = txt; corpo.style.display = "none";
+                         document.getElementById("ap-frases").innerHTML = ""; };
+  if (!r || !r.ok) return falha("Não consegui ler o que foi aprendido agora.");
+  ap.id = r.id; ap.tipo = r.tipo; ap.itens = r.itinerarios;
+  const sel = document.getElementById("ap-it");
+  sel.innerHTML = ap.itens.map(x=>`<option value="${esc(x.id)}">${esc(x.linha)} · para ${esc(nomeCurto(x.para))}</option>`).join("")
+    || '<option value="">Nada aprendido ainda</option>';
+  sel.value = ap.id;
+  document.getElementById("ap-dias").innerHTML = AP_TIPOS.map((d,i)=>
+    `<label class="chip ${i===ap.tipo?"on":""}" onclick="apMudou({tipo:${i}})">${d}</label>`).join("");
+  if (!ap.id) return falha("Nada aprendido ainda. Marque uma linha em Ônibus e deixe o app ligado.");
+  if (!r.detalhe.ok) return falha("Não deu para mostrar: " + r.detalhe.erro + ".");
+  ap.d = r.detalhe;
+  corpo.style.display = "";
+  renderAprendizado();
+}
+function apMudou(x){
+  if ("id" in x) ap.parada = null;
+  Object.assign(ap, x);
+  if ("id" in x || "tipo" in x) carregarAprendizado(); else renderAprendizado();
+}
+function apFaixas(){          // faixas em que algo foi visto, sem buracos no meio
+  const v = new Set();
+  ap.d.paradas.forEach(p=>Object.keys(p.faixas).forEach(f=>f!=="" && v.add(+f)));
+  ap.d.saidas.forEach(s=>v.add(Math.floor(s.min/60/ap.d.faixa_h)));
+  Object.keys(ap.d.tempo_total).forEach(f=>f!=="" && v.add(+f));
+  if (!v.size) return [];
+  const a = Math.min(...v), b = Math.max(...v);
+  return Array.from({length:b-a+1}, (_,i)=>a+i);
+}
+function apFrases(faixas){
+  // trechos seguidos de paradas em que a linha não costuma ir, juntando os horários iguais
+  const achados = new Map();
+  faixas.filter(f=>ap.faixa==="" || f===+ap.faixa).forEach(f=>{
+    let ini = null;
+    for (let i=0; i<=ap.d.paradas.length; i++){
+      const p = ap.d.paradas[i], nao = p && (p.faixas[f]||{}).situacao==="nao_vai";
+      if (nao && ini===null) ini = i;
+      if (!nao && ini!==null){ const k = ini+"-"+(i-1); achados.set(k, [...(achados.get(k)||[]), f]); ini = null; }
+    }
+  });
+  return [...achados].map(([k, fs])=>{
+    const [a,b] = k.split("-").map(Number);
+    const onde = a===b ? `na parada <b>${esc(apNome(a))}</b>` : `de <b>${esc(apNome(a))}</b> até <b>${esc(apNome(b))}</b>`;
+    // [passou, viagens] em cada parada do trecho; mostra a que mais recebeu ônibus
+    const c = ap.d.paradas.slice(a, b+1).map(p=>fs.reduce((s,f)=>{
+      const x = p.faixas[f]; return [s[0]+x.foi, s[1]+x.foi+x.pulou]; }, [0,0])).sort((x,y)=>y[0]-x[0])[0];
+    return `<div class="ap-frase">${apCel("nao_vai")}<div>Das ${fs.map(apFaixa).join(", ")}, não costuma passar ${onde}. ${a===b?"Passou":"Passou, no máximo,"} em ${c[0]} de ${apNum(c[1],"viagem","viagens")}.</div></div>`;
+  }).join("");
+}
+function renderAprendizado(){
+  const d = ap.d, faixas = apFaixas();
+  if (ap.faixa!=="" && !faixas.includes(+ap.faixa)) ap.faixa = "";
+  document.getElementById("ap-faixas").innerHTML = ["", ...faixas].map(f=>
+    `<label class="chip ${String(f)===String(ap.faixa)?"on":""}" onclick="apMudou({faixa:'${f}'})">${f===""?"Dia todo":apFaixa(f)}</label>`).join("");
+  const desde = d.desde ? new Date(d.desde*1000).toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"}) : "";
+  document.getElementById("ap-resumo").textContent = d.viagens_tipo
+    ? `${apNum(d.viagens_tipo,"viagem gravada","viagens gravadas")} em ${apNum(d.dias, AP_TIPO_TXT[ap.tipo], ["dias úteis","sábados","domingos"][ap.tipo])}. Gravando desde ${desde}.`
+      + (d.dias < d.dias_min ? ` Com ${d.dias_min} dias ele começa a concluir.` : "")
+    : `Nenhuma viagem gravada em ${AP_TIPO_TXT[ap.tipo]} ainda. A primeira aparece quando um ônibus terminar o percurso com o app ligado.`;
+  const frases = apFrases(faixas);
+  document.getElementById("ap-frases").innerHTML = frases || (d.dias >= d.dias_min
+    ? `<div class="ap-frase">${apCel("vai")}<div>Nenhuma parada fica de fora ${ap.faixa===""?"em horário nenhum":"das "+apFaixa(ap.faixa)}, pelo que foi visto.</div></div>` : "");
+  document.getElementById("ap-leg").innerHTML = ["vai","as_vezes","nao_vai","aprendendo",""].map(s=>
+    `<span>${apCel(s)}${AP_TXT[s]}</span>`).join("");
+  renderApParadas(faixas); renderApSaidas(); renderApTempos(faixas); renderApViagens(); renderApMapa();
+}
+function renderApParadas(faixas){
+  const d = ap.d;
+  document.getElementById("ap-cx-paradas").style.display = d.paradas.length ? "" : "none";
+  const com = faixas.filter(f=>d.paradas.some(p=>p.faixas[f]));
+  const cols = `style="grid-template-columns:minmax(0,1fr) repeat(${com.length||1},21px)"`;
+  const fraco = f => ap.faixa!=="" && +ap.faixa!==f ? " fraco" : "";
+  document.getElementById("ap-paradas").innerHTML = (com.length ? `<div class="ap-l cab" ${cols}><span></span>${
+      com.map(f=>`<span class="${fraco(f)}">${apHoras(f)[0]}h</span>`).join("")}</div>` : "")
+    + d.paradas.map((p,i)=>{
+      const aberto = ap.parada===i;
+      const cels = com.length ? com.map(f=>`<span class="${fraco(f)}" title="${apFaixa(f)}: ${AP_TXT[(p.faixas[f]||{}).situacao||""]}">${apCel((p.faixas[f]||{}).situacao)}</span>`).join("")
+        : apCel("");
+      return `<button type="button" class="ap-l" ${cols} aria-expanded="${aberto}" onclick="apParada(${i})"><span class="n">${esc(p.nome)}</span>${cels}</button>`
+        + (aberto ? apDetalheParada(p, i, com) : "");
+    }).join("");
+}
+function apDetalheParada(p, i, faixas){
+  const l = faixas.filter(f=>p.faixas[f]).map(f=>{
+    const c = p.faixas[f];
+    return `<div class="meta"><b>${apFaixa(f)}</b>: passou em ${c.foi} de ${apNum(c.foi+c.pulou,"viagem","viagens")}, em ${apNum(c.dias,"dia","dias")}${
+      c.ultima ? `. Última: ${new Date(c.ultima*1000).toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"})} às ${fmtHora(c.ultima)}` : ""}.</div>`;
+  });
+  const t = p.tempo[ap.faixa] || p.tempo[""];
+  if (t && (p.faixas[ap.faixa]||{}).situacao!=="nao_vai") l.push(`<div class="meta">Da parada anterior até aqui: ${apMin(t[0])}${ap.faixa!=="" && p.tempo[ap.faixa] ? ", das "+apFaixa(ap.faixa) : ", em média"} (${apNum(t[1],"medição","medições")}).</div>`);
+  return `<div class="ap-det">${l.join("") || '<div class="meta">Nada visto aqui ainda neste tipo de dia.</div>'}</div>`;
+}
+function apParada(i){
+  ap.parada = ap.parada===i ? null : i;
+  renderApParadas(apFaixas()); renderApMapa();
+}
+function renderApSaidas(){
+  const l = ap.d.saidas.filter(s=>ap.faixa==="" || Math.floor(s.min/60/ap.d.faixa_h)===+ap.faixa);
+  const hhmm = m => String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
+  const grupo = (tit, x) => x.length ? `<div class="sec-title">${tit}</div><div class="chips">${x.map(s=>
+    `<span class="chip" style="cursor:default"><b>${hhmm(s.min)}</b> <span class="meta">${s.dias} de ${apNum(s.olhados,"dia","dias")}</span></span>`).join("")}</div>` : "";
+  document.getElementById("ap-saidas").innerHTML = grupo("Costuma sair", l.filter(s=>s.habitual))
+    + grupo("Visto poucas vezes", l.filter(s=>!s.habitual))
+    || '<div class="vazio">Nenhuma saída vista neste dia e horário.</div>';
+}
+function renderApTempos(faixas){
+  const t = ap.d.tempo_total, com = faixas.filter(f=>t[f]);
+  const maior = Math.max(...com.map(f=>t[f][0]), 1);
+  document.getElementById("ap-tempos").innerHTML = com.map(f=>
+    `<div class="ap-bar${ap.faixa!=="" && +ap.faixa!==f ? " fraco" : ""}" title="${apNum(t[f][1],"medição","medições")} por trecho"><span class="meta">${apFaixa(f)}</span><i style="width:${Math.round(100*t[f][0]/maior)}%"></i><b>${apMin(t[f][0])}</b></div>`).join("")
+    || (t[""] ? `<div class="meta">Em média ${apMin(t[""][0])}. Ainda há pouca medição para separar por horário.</div>`
+              : '<div class="vazio">Ainda há pouca medição para somar a viagem inteira.</div>');
+}
+function apViagens(){ return ap.d.viagens.filter(v=>ap.faixa==="" || v.faixa===+ap.faixa); }
+function renderApViagens(){
+  const vs = apViagens();
+  document.getElementById("ap-tag-viagens").textContent = ap.d.viagens_tipo > ap.d.viagens.length ? `últimas ${ap.d.viagens.length}` : "";
+  const itens = vs.map(v=>{
+    const dia = new Date(v.ini*1000).toLocaleDateString("pt-BR",{weekday:"short",day:"2-digit",month:"2-digit"});
+    const l = [];
+    if (v.de!=null) l.push(`Visto de ${esc(apNome(v.de))} até ${esc(apNome(v.ate))}.`);
+    if (v.pulou.length) l.push(`<b style="color:var(--txt)">Não passou</b> em ${v.pulou.slice(0,4).map(n=>esc(apNome(n))).join("; ")}${v.pulou.length>4 ? ` e mais ${v.pulou.length-4}` : ""}.`);
+    if (v.sem_leitura) l.push(`${apNum(v.sem_leitura,"parada","paradas")} sem leitura.`);
+    return `<div class="item"><div style="min-width:0"><div class="nome">${esc(dia)}, ${fmtHora(v.ini)} a ${fmtHora(v.fim)}</div>
+      <div class="meta">Veículo ${esc(v.veiculo)}</div>${l.map(x=>`<div class="meta">${x}</div>`).join("")}</div></div>`;
+  });
+  document.getElementById("ap-viagens").innerHTML = itens.slice(0,6).join("")
+    + (itens.length > 6 ? `<details><summary class="meta" style="cursor:pointer;padding:6px 0 10px">Ver mais ${itens.length-6}</summary>${itens.slice(6).join("")}</details>` : "")
+    || '<div class="vazio">Nenhuma viagem gravada neste dia e horário.</div>';
+}
+function renderApMapa(){
+  const d = ap.d, el = document.getElementById("ap-mapa");
+  if (!el.offsetWidth) return;                       // aba escondida: não dá para medir
+  if (!apMapa){
+    // com um dedo a página rola; o mapa anda com dois dedos ou com o mouse
+    apMapa = L.map(el, {dragging:!L.Browser.mobile, scrollWheelZoom:false, zoomSnap:.25});
+    L.tileLayer(BASE + "api/tile/{z}/{x}/{y}.png", {maxZoom:19, attribution:"© OpenStreetMap"}).addTo(apMapa);
+    apCamada = L.layerGroup().addTo(apMapa);
+  }
+  apMapa.invalidateSize();
+  apCamada.clearLayers();
+  const vistas = new Set();
+  let pts = [], sit = null;
+  const desenha = ()=>{
+    if (pts.length > 1) L.polyline(pts, {color:AP_COR[sit], weight:5, opacity:.95, interactive:false,
+      dashArray: sit==="nao_vai" ? "3 8" : null}).addTo(apCamada);
+  };
+  const todos = [];
+  d.trechos.forEach(t=>{
+    const s = t.faixas[ap.faixa]||"";
+    vistas.add(s);
+    if (s!==sit){ desenha(); pts = pts.slice(-1); sit = s; }
+    pts.push(...t.pts); todos.push(...t.pts);
+  });
+  desenha();
+  const desvios = apViagens().filter(v=>v.desvio.length > 1).slice(0, 10);
+  desvios.forEach(v=>L.polyline(v.desvio, {color:"#8b5cf6", weight:3, opacity:.7, interactive:false}).addTo(apCamada));
+  d.paradas.forEach((p,i)=>{
+    const s = (p.faixas[ap.faixa]||{}).situacao||"", foco = i===ap.parada;
+    L.circleMarker([p.lat,p.lon], {radius:foco?9:4, color:foco?"#12151a":AP_COR[s], weight:foco?3:2, fillColor:"#fff", fillOpacity:1})
+      .bindTooltip(`${esc(p.nome)}: ${AP_TXT[s]}`).addTo(apCamada);
+  });
+  const chave = ap.id + "|" + ap.parada;
+  if (apMapa._chave !== chave){                      // mudar o horário não mexe no enquadramento
+    if (ap.parada!=null) apMapa.setView([d.paradas[ap.parada].lat, d.paradas[ap.parada].lon], 15);
+    else if (todos.length) apMapa.fitBounds(todos, {padding:[18,18]});
+    apMapa._chave = chave;
+  }
+  document.getElementById("ap-tag-mapa").textContent = ap.faixa==="" ? "dia todo" : apFaixa(ap.faixa);
+  const risco = (cor, txt) => `<span><i style="width:18px;height:4px;border-radius:2px;background:${cor}"></i>${txt}</span>`;
+  document.getElementById("ap-leg-mapa").innerHTML = ["vai","as_vezes","nao_vai","aprendendo",""].filter(s=>vistas.has(s))
+    .map(s=>risco(AP_COR[s], AP_TXT[s])).join("") + (desvios.length ? risco("#8b5cf6", "por onde foi no lugar") : "");
 }
 function renderRastreios(d){
   const el = document.getElementById("lista-rastreios");

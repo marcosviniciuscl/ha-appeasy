@@ -157,3 +157,36 @@ def segundos(sigla, cod_it, s0, s1, hora):
         if medido < COBERTURA_MIN * (s1 - s0):
             return None
         return total * (medido + falta) / medido
+
+
+def medido(sigla, cod_it, s0, s1, faixa=None):
+    """(segundos, passagens) só do que foi medido numa faixa de 2 h, ou None.
+
+    Sem `faixa`, soma todas. Diferente de `segundos`, não completa com outro horário.
+    """
+    with _lock:
+        d = _dados.get(_chave(sigla, cod_it))
+        if not d or s1 <= s0:
+            return None
+        soma = {}
+        for k, (m, seg) in d["t"].items():
+            i, f = (int(x) for x in k.split("|"))
+            if faixa is None or f == faixa:
+                c = soma.setdefault(i, [0.0, 0.0])
+                c[0] += m
+                c[1] += seg
+    total = coberto = passagens = 0.0
+    for i, m in _fatias(s0, s1):
+        c = soma.get(i)
+        if c and c[0] >= TRECHO_M / 2:
+            total += m * c[1] / c[0]
+            coberto += m
+            passagens += m * c[0] / TRECHO_M
+    if coberto < COBERTURA_MIN * (s1 - s0):
+        return None
+    return total * (s1 - s0) / coberto, max(1, round(passagens / coberto))
+
+
+def chaves():
+    with _lock:
+        return set(_dados)

@@ -18,6 +18,7 @@ import siumobile as api
 import store
 import tempos
 import viagem
+import voltas
 from siumobile import norm_sigla
 
 log = logging.getLogger("bus_tracker.motor")
@@ -306,6 +307,7 @@ class Motor:
                     trilha.pop(0)
                 if rota and aprender:
                     self._registrar_percurso(vid, sigla, cod_it, lat, lon)
+                    voltas.registrar(vid, sigla, cod_it, rota, (lat, lon), agora)
                     if novo["offset"] <= percurso.DESVIO_MAX_M:
                         tempos.registrar(vid, sigla, cod_it, novo["s"], agora, self._hora(agora))
                         saidas.registrar(vid, sigla, cod_it, novo["s"], local)
@@ -320,6 +322,7 @@ class Motor:
                 del self.onibus[vid]
                 self._perc_ult.pop(vid, None)
                 tempos.esquecer(vid)
+            voltas.varrer(agora)
 
             for vid in [v for v, p in self.trilhas.items()
                         if agora - p[-1][0] > viagem.HISTORICO_S]:
@@ -434,6 +437,7 @@ class Motor:
             self.ultimo_ciclo = 0.0
             self.erro_ciclo = ""
             self._perc_ult.clear()
+        voltas.fechar_todas()
         percurso.limpar_cache()
         for vid in antigos:
             try:
@@ -692,6 +696,9 @@ class Motor:
         return achadas
 
     # ------------------------------------------------------------- previsão
+    def fuso(self):
+        return _tz(self.cfg["ajustes"]["fuso"])
+
     def _hora(self, ts):
         """Hora do dia (0-23) no fuso configurado."""
         return datetime.fromtimestamp(ts, _tz(self.cfg["ajustes"]["fuso"])).hour

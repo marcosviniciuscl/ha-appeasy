@@ -117,6 +117,21 @@ O App grava por onde os ônibus passam e quanto tempo levam. Usa isso para:
 - **dizer a próxima saída do terminal** quando não há ônibus vindo, só com saídas que
   costumam acontecer mesmo.
 
+A aba **Memória** mostra isso por linha, sentido, tipo de dia e horário:
+
+- **Caminho** no mapa e **onde ele passa, por horário**: cada parada, em faixas de 2 horas,
+  aparece como *vai*, *depende*, *não costuma ir* ou *ainda aprendendo*. Toque numa parada
+  para ver em quantas viagens ele passou e a última vez;
+- **saídas do terminal** e em quantos dias cada uma se repetiu;
+- **duração da viagem** em cada horário;
+- **viagens gravadas**, com as paradas em que cada ônibus não passou.
+
+O App lê os ônibus a cada 30 segundos, mesmo sem você viajar, mas só das linhas
+monitoradas. Ele conclui depois de 3 dias parecidos (úteis, sábados ou domingos): *vai* se
+passou em 80% das viagens ou mais, *não costuma ir* em 20% ou menos. Se a posição congelou
+ou o ônibus sumiu do mapa, a parada fica *sem leitura* e não conta. As viagens ficam
+guardadas por 45 dias. Nada disso muda os avisos por enquanto.
+
 O mapa mostra só a rota do ônibus da sua viagem, até o destino. Toque em outro
 ônibus para ver a dele; o traçado oficial aparece pontilhado quando é diferente.
 

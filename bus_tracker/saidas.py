@@ -15,7 +15,7 @@ import statistics
 import tempfile
 import threading
 import time
-from datetime import timedelta
+from datetime import date, timedelta
 
 log = logging.getLogger("bus_tracker.saidas")
 
@@ -44,7 +44,7 @@ def _chave(sigla, cod_it):
     return f"{(sigla or '').upper().lstrip('0') or '0'}|{int(cod_it)}"
 
 
-def _tipo(dia):
+def tipo_do_dia(dia):
     return min(max(dia.weekday() - 4, 0), 2)      # 0 útil, 1 sábado, 2 domingo
 
 
@@ -138,25 +138,49 @@ def _parecidos(chave, dia):
     limite = (dia - timedelta(days=GUARDAR_DIAS)).isoformat()
     hoje = dia.isoformat()
     for nome, d in _dados.get(chave, {}).items():
-        if limite <= nome < hoje and _tipo(dia.fromisoformat(nome)) == _tipo(dia):
+        if limite <= nome < hoje and tipo_do_dia(dia.fromisoformat(nome)) == tipo_do_dia(dia):
             yield d
+
+
+def _grupos(dias, so_habituais=False):
+    """[(minuto, dias em que aconteceu, dias olhados)] das saídas, sem repetir horário."""
+    grupos = []
+    for m in {x for s, _ in dias for x in s}:
+        olhados = [s for s, h in dias if m // 60 in h]
+        perto = [min(v, key=lambda x: abs(x - m)) for v in
+                 ([x for x in s if abs(x - m) <= FOLGA_MIN] for s in olhados) if v]
+        if perto and (not so_habituais or _habitual(len(perto), len(olhados))):
+            grupos.append((-len(perto), sum(abs(x - m) for x in perto), m,
+                           int(statistics.median(perto)), len(olhados)))
+    saida, usados = [], []
+    for n, _, m, mediana, olhados in sorted(grupos):
+        if all(abs(m - u) > FOLGA_MIN for u in usados):
+            usados.append(m)
+            saida.append((mediana, -n, olhados))
+    return sorted(saida)
+
+
+def _habitual(vezes, olhados):
+    return olhados >= DIAS_MIN and vezes >= FREQ_MIN * olhados
 
 
 def habituais(sigla, cod_it, dia):
     """[minuto do dia] das saídas que costumam acontecer em dias como `dia`."""
     with _lock:
         dias = [(list(d["s"]), set(d["h"])) for d in _parecidos(_chave(sigla, cod_it), dia)]
-    grupos = []
-    for m in {x for s, _ in dias for x in s}:
-        olhados = [s for s, h in dias if m // 60 in h]
-        perto = [min(v, key=lambda x: abs(x - m)) for v in
-                 ([x for x in s if abs(x - m) <= FOLGA_MIN] for s in olhados) if v]
-        if len(olhados) >= DIAS_MIN and len(perto) >= FREQ_MIN * len(olhados):
-            grupos.append((-len(perto), sum(abs(x - m) for x in perto), m,
-                           int(statistics.median(perto))))
-    saida, usados = [], []
-    for _, _, m, mediana in sorted(grupos):
-        if all(abs(m - u) > FOLGA_MIN for u in usados):
-            usados.append(m)
-            saida.append(mediana)
-    return sorted(saida)
+    return [m for m, _, _ in _grupos(dias, so_habituais=True)]
+
+
+def vistas(sigla, cod_it, tipo):
+    """Todas as saídas gravadas num tipo de dia, para a tela de aprendizado."""
+    with _lock:
+        dias = [(list(d["s"]), set(d["h"])) for nome, d in
+                _dados.get(_chave(sigla, cod_it), {}).items()
+                if tipo_do_dia(date.fromisoformat(nome)) == tipo]
+    return [{"min": m, "dias": n, "olhados": o, "habitual": _habitual(n, o)}
+            for m, n, o in _grupos(dias)]
+
+
+def chaves():
+    with _lock:
+        return set(_dados)
