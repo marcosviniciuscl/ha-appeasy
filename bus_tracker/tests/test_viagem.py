@@ -11,11 +11,13 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+import desvios
 import diario
 import engine
 import geo
 import ha
 import percurso
+import previsoes
 import saidas
 import siumobile as api
 import store
@@ -1094,3 +1096,40 @@ def test_ciclo_mede_a_previsao_e_o_modelo_aprovado_muda_a_chegada(monkeypatch):
     modelos._estado["uso"] = {"1": "arvore"}
     assert m.motor._eta(bus, 9000)[0] == pytest.approx(1.5 * antes, rel=.02)
     modelos.limpar()
+
+
+@pytest.mark.parametrize("confirmado", [True, False])
+def test_a_bordo_num_desvio_a_hora_de_descer_nao_pula(mundo, monkeypatch, tmp_path, confirmado):
+    """O ônibus sai da rota em 7 km, anda 1 km a mais e volta no mesmo lugar."""
+    m, v = mundo(), 25 / 3.6
+    m.cfg["ajustes"]["aprender_percurso"] = True
+    monkeypatch.setattr(desvios, "ARQ", str(tmp_path / "desvios.json"))
+    monkeypatch.setattr(previsoes, "_gravar", lambda a: None)
+    desvios.limpar()
+    volta = [p(7000), p(7000, 480), p(7040, 480), p(7040)]
+    g = desvios._novo(volta, 12000, 7000, 7040, ruas=True, uso=confirmado, seg=1000 / v)
+    g["foi"] = 12
+    desvios._grupos["1|7"] = [g]
+    tempos._dados["1|7"] = {"ts": 0, "t": {f"{i}|{f}": [5000, 5000 / v] for i in range(49) for f in range(12)},
+                            "x": [[7000, 7040, 1000 / v]] if confirmado else []}
+    caminho = geo.Rota([p(0), *volta, p(12000)])
+    ini, horas, seta = hora(6, 5), [], {}
+
+    def passo(s):
+        d = s * v - 600 * v + 3000              # passa no ponto (4 km) pouco depois das 6:17
+        m.bus = {"b1": d} if 0 <= d < 12900 else {}
+        m.pos = caminho.ponto_em(max(0, d))
+        if s % 60 == 0:
+            m.pessoa(m.pos if d > 4000 else p(4000, 20))
+        r = m.motor.rastreios.get("m") or next(iter(m.motor.rastreios.values()), None)
+        if r and r.get("a_bordo") and r.get("chega_ts") and 5000 < d < 10400:
+            horas.append(r["chega_ts"] - ini.timestamp())
+        b = m.motor.onibus.get("b1")
+        if b and b.get("desvio"):
+            seta[round(d)] = b["rumo_mapa"]
+    monkeypatch.setattr(api, "veiculos_do_itinerario", lambda c: [
+        {"numVeicGestor": k, "lat": m.pos[0], "long": m.pos[1], "flagAnimacao": "true"} for k in m.bus])
+    m.rodar(ini, hora(6, 45), passo)
+    assert len(horas) > 20 and seta
+    pior = max(horas) - min(horas)
+    assert pior < 75 if confirmado else pior > 75

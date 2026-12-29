@@ -61,6 +61,28 @@ def _osrm(origem, destino):
     return {"dist_m": dist, "pontos": pts, "fonte": "ruas"}
 
 
+def pelas_ruas(pontos):
+    """[[lat, lon]] do caminho de carro que passa pelas posições de um ônibus, ou None.
+
+    Usa o encaixe em ruas (match) do mesmo serviço da caminhada, no perfil de carro.
+    """
+    base = _base.replace("routed-foot", "routed-car")
+    coords = ";".join(f"{lon:.5f},{lat:.5f}" for lat, lon in pontos)
+    consultas.contar("desenho")
+    try:
+        r = requests.get(f"{base}/match/v1/driving/{coords}", timeout=TIMEOUT, params={
+            "overview": "full", "geometries": "geojson", "gaps": "ignore",
+            "radiuses": ";".join("25" for _ in pontos)})
+        r.raise_for_status()
+        partes = r.json().get("matchings") or []
+        if len(partes) != 1:            # aos pedaços: não é um caminho só
+            return None
+        return [[round(c[1], 5), round(c[0], 5)] for c in partes[0]["geometry"]["coordinates"]]
+    except Exception as e:
+        log.debug(f"encaixe nas ruas falhou: {e}")
+        return None
+
+
 def caminhada(origem, destino):
     """{dist_m, pontos:[[lat,lon]], fonte}. Guardado em disco; a linha reta de uma falha, não."""
     if not origem or not destino:

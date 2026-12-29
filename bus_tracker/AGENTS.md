@@ -15,6 +15,7 @@ guia a pessoa até descer. O comportamento para o usuário está em `DOCS.md`.
 | `diario.py` | Previsto e real de cada viagem (`/data/diario.json`) |
 | `tempos.py` | Tempo real por trecho (`/data/tempos.json`) |
 | `voltas.py` | Cada viagem dos ônibus: passou, pulou ou sem leitura (`/data/voltas.jsonl`) |
+| `desvios.py` | Caminho real fora do traçado: agrupa as saídas da rota, percentual, forma e tempo (`/data/desvios.json`) |
 | `aprendizado.py` | Junta tudo para a aba Memória; só lê |
 | `pontos.py` | Pontos perto da pessoa e o que vem em cada um; não avisa nada |
 | `planejador.py` | Rota até um lugar, com a confiança de cada parte; não avisa nem cria viagem |
@@ -81,7 +82,7 @@ segundo detecta embarque, passagem no ponto e chegada.
     se confere se uma mudança melhorou algo numa viagem real.
 15. Em `voltas.py`, "pulou" exige prova. Na dúvida (posição congelada, ônibus que sumiu)
     fica sem leitura. Dos avisos, só os de
-    `avisos.py` usam `voltas`; ligar nos outros depende do dono.
+    `avisos.py` e o tempo dos desvios confirmados (`desvios`) usam `voltas`; ligar nos outros depende do dono.
 16. A `direcao` da cidade é um índice de 8 direções, não graus. A seta do mapa usa `rumo` de
     `/api/mapa`, que sai do traçado (`_rumo_mapa`).
 17. A busca de paradas próximas da cidade volta vazia em alguns lugares. `pontos` junta as
@@ -116,6 +117,12 @@ segundo detecta embarque, passagem no ponto e chegada.
     novo nunca pode levar dado de pessoa (`test_nada_de_pessoa_sai`). O importado fica em `_fora` de cada módulo:
     não vai para o disco dele, não é reexportado, não aprova modelo (`notas`), não aumenta consultas nem
     entra em `avisos.py` (`minhas=True`). `chaves()` é só o que este app viu.
+
+31. Um desvio não troca o `s` da rota: `voltas`, `tempos` e `chance` seguem em metros do traçado oficial.
+    O tempo dele fica em `tempos` ("x") e já entra em `segundos` e `medido`: não some de novo. Ao entrar ou
+    sair, os trechos vizinhos são medidos de novo, porque antes a demora caía neles.
+32. No percentual de `desvios`, viagem sem leitura ali não conta para nenhum lado, e viagem importada só conta
+    se trouxer `x`. A previsão usa só as deste app. `rotas.pelas_ruas` recebe só posição de ônibus.
 
 ## Testar
 

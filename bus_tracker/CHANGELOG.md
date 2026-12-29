@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.533.0
+
+- **Caminho real no mapa**: quando os ônibus saem do traçado da cidade no mesmo lugar, o trecho aparece em
+  roxo no ônibus escolhido, com o percentual e a contagem ("100% · 8 de 8"). Com menos de 3 dias vistos ele
+  fica tracejado. Viagem sem leitura ali não entra na conta. As viagens já gravadas são aproveitadas.
+- **Memória > Caminho** lista todos esses trechos, com a conta de cada horário, e em quantas viagens o ônibus
+  seguiu depois do ponto final.
+- **Seta certa fora do traçado**: ela segue o caminho real ou o movimento do ônibus. No retorno feito mais
+  adiante que o oficial, apontava para o lado contrário.
+- **Previsão no desvio**: com 10 viagens em 3 dias, e 80% delas por ali, o tempo do desvio passa a ser medido à
+  parte e a previsão diminui enquanto o ônibus dá a volta, em vez de ficar parada. Isso muda a hora dos avisos.
+- Nenhuma consulta a mais à cidade. O desenho pelas ruas vem do serviço de rotas do OpenStreetMap, que recebe
+  só posições de ônibus: uma consulta por trecho novo, repetida a cada 12 h só se falhar.
+
 ## 0.532.0
 
 - **Compartilhar aprendizado**, em Ajustes: exporta num arquivo o que o App viu dos ônibus (viagens,

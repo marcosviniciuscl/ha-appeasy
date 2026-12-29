@@ -7,6 +7,7 @@ muda aviso ou previsão.
 import logging
 from datetime import datetime
 
+import desvios
 import percurso
 import saidas
 import siumobile as api
@@ -154,6 +155,10 @@ def detalhe(k, tipo, tz):
                      "faixas": {f: c["situacao"] for f, c in t.items()}}
                     for i, t in enumerate(trechos)],
         "desvios": len(real["desvios"]) if real else 0,
+        "caminhos": [{**x, "perto": next((p["nome"] for p in reversed(paradas) if p["s"] <= x["a"] + 100),
+                                         paradas[0]["nome"] if paradas else "")}
+                     for x in desvios.da_memoria(k, tipo, tz, FAIXA_H)],
+        "alem_do_fim": desvios.depois_do_fim(viagens, rota),
         "posicoes": percurso.resumo().get(k, {}).get("amostras", 0),
         "tempo_total": total,
         "saidas": saidas.vistas(sigla, cod, tipo),

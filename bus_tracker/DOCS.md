@@ -212,6 +212,8 @@ A aba **Memória** mostra isso por linha, sentido, tipo de dia e horário:
 - **Caminho** no mapa e **onde ele passa, por horário**: cada parada, em faixas de 2 horas,
   aparece como *vai*, *depende*, *não costuma ir* ou *ainda aprendendo*. Toque numa parada
   para ver em quantas viagens ele passou e a última vez;
+- **fora do traçado da cidade**: os trechos em roxo, com o percentual em cada horário, e em
+  quantas viagens o ônibus seguiu depois do ponto final;
 - **saídas do terminal** e em quantos dias cada uma se repetiu;
 - **duração da viagem** em cada horário;
 - **viagens gravadas**, com as paradas em que cada ônibus não passou.
@@ -220,11 +222,17 @@ O App lê os ônibus a cada 30 segundos, mesmo sem você viajar, mas só das lin
 monitoradas. Ele conclui depois de 3 dias parecidos (úteis, sábados ou domingos e feriados): *vai* se
 passou em 80% das viagens ou mais, *não costuma ir* em 20% ou menos. Se a posição congelou
 ou o ônibus sumiu do mapa, a parada fica *sem leitura* e não conta. As viagens ficam
-guardadas por 45 dias. Dos avisos, só o último ônibus e a linha sem ônibus
-usam as viagens gravadas.
+guardadas por 45 dias. Dos avisos, só o último ônibus, a linha sem ônibus e o tempo dos
+desvios confirmados usam as viagens gravadas.
 
 O mapa mostra só a rota do ônibus da sua viagem, até o destino. Toque em outro
 ônibus para ver a dele; o traçado oficial aparece pontilhado quando é diferente.
+
+Quando os ônibus saem da rota sempre no mesmo lugar, como num retorno mais adiante que o
+do traçado, esse trecho aparece em **roxo** com o percentual das viagens que passam por ele.
+Aparece a partir de 3 viagens e 10% delas, e fica tracejado até ser visto em 3 dias. Toque
+nele para ver os detalhes. Com 10 viagens em 3 dias, e 80% delas por ali, o tempo desse
+trecho entra na previsão e nos avisos; abaixo de 60% ele deixa de valer.
 
 ## Consultas à cidade
 

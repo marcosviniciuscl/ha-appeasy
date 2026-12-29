@@ -9,6 +9,9 @@ em trechos de 100 m. Cada trecho fica com um de três valores:
   reapareceu adiante cedo demais para ter feito o caminho);
 - sem leitura: a posição ficou congelada ou o ônibus sumiu. Nunca vira "pulou".
 
+Também guarda cada saída da rota ("x": onde saiu, onde voltou, quando e por onde) e os
+trechos em que ficou sem leitura ("g"), que é de onde `desvios` tira o caminho real.
+
 Persistência: `<DIR_DADOS>/voltas.jsonl`, uma viagem por linha.
 """
 
@@ -41,9 +44,10 @@ MIN_M = 1000            # viagem vista por menos que isso não é gravada
 GUARDAR_S = 120 * 24 * 3600
 JANELA_S = 45 * 24 * 3600
 MAX_DESVIO = 80         # posições fora da rota guardadas por viagem
+MAX_SAIDAS = 12         # saídas da rota por viagem
 
 _lock = threading.RLock()
-_viagens = []           # terminadas: {"k","v","i","f","c","t","d"}
+_viagens = []           # terminadas: {"k","v","i","f","c","t","d","x","g"}
 _fora = {}              # chave -> viagens importadas (`compartilhar`); nunca vão para o disco daqui
 _abertas = {}           # veículo -> viagem em andamento
 _pendentes = {}         # veículo -> viagem que parou antes do fim, à espera de prova
@@ -145,7 +149,9 @@ def _abrir(veiculo, k, rota, pos, ts):
          "cand": rota.projecoes(pos, NA_ROTA_M), "pos": pos,
          "desde": ts,           # quando chegou nesta posição
          "ts": ts,              # última leitura nela
-         "marcas": {}, "fora": [], "desvio": [], "recuo": None}
+         "marcas": {}, "fora": [], "desvio": [], "recuo": None,
+         "sol": [],             # posições a mais de NA_ROTA_M desde que saiu da rota
+         "x": [], "g": []}
     _abertas[veiculo] = v
     _depois_da_pendente(veiculo, pos, ts)
     return v
@@ -176,7 +182,24 @@ def _marcar(v, a, b, ta, tb, passou, pontas=True):
         v["marcas"][i] = (ta + (tb - ta) * ((x - a) / (b - a) if b > a else 0), passou)
 
 
+def _fechar_saida(v, s1=None, ts1=None):
+    """Guarda a saída da rota em andamento; sem `s1`, ele não foi visto voltando."""
+    if v["fora"] and v["sol"] and v["s"] is not None and len(v["x"]) < MAX_SAIDAS:
+        v["x"].append((v["s"], s1, v["ts"], ts1, v["sol"]))
+    v["sol"] = []
+
+
+def fora_agora(veiculo):
+    """Saída da rota em andamento: {"k", "s0", "t0", "pos0", "pts": [(ts, pos)]}, ou None."""
+    with _lock:
+        v = _abertas.get(veiculo)
+        if not v or v["s"] is None or not v["sol"]:
+            return None
+        return {"k": v["k"], "s0": v["s"], "t0": v["ts"], "pos0": v["pos"], "pts": list(v["sol"])}
+
+
 def _guardar(v):
+    _fechar_saida(v)
     vistos = [i for i, (_, passou) in v["marcas"].items() if passou]
     if v["s"] is None or (max(vistos) - min(vistos)) * PASSO_M < MIN_M:
         return
@@ -192,6 +215,12 @@ def _guardar(v):
              "c": round(v["rota"].comprimento), "t": t}
     if v["desvio"]:
         feita["d"] = v["desvio"]
+    # sempre presente, mesmo vazio: diz que esta viagem foi gravada com as saídas da rota
+    feita["x"] = [[round(s0), None if s1 is None else round(s1), round(t0 - ini),
+                   None if t1 is None else round(t1 - ini),
+                   [[round(p[0], 5), round(p[1], 5), round(ts - ini)] for ts, p in pts]]
+                  for s0, s1, t0, t1, pts in v["x"]]
+    feita["g"] = [[round(a), round(b)] for a, b in v["g"]]
     _viagens.append(feita)
     _gravar(feita)
 
@@ -262,6 +291,8 @@ def _avancar(veiculo, v, pos, ts):
             _depois_da_pendente(veiculo, pos, ts)
         return
     if not cands:
+        if len(v["sol"]) < MAX_DESVIO and (not v["sol"] or geo.haversine(v["sol"][-1][1], pos) > 20):
+            v["sol"].append((ts, pos))
         if v["rota"].projetar(pos)[1] >= FORA_M:
             v["fora"].append((ts, pos))
             if len(v["desvio"]) < MAX_DESVIO:
@@ -288,6 +319,7 @@ def _passo(v, s, pos, ts):
     reta = geo.haversine(v["pos"], pos)
     fora = v["fora"]
     if fora:
+        _fechar_saida(v, s, ts)
         # saiu da rota e voltou adiante; com sinal contínuo nas pontas, pulou
         if len(fora) >= 2 and fora[0][0] - v["ts"] <= CONTINUO_S and ts - fora[-1][0] <= CONTINUO_S:
             _marcar(v, a, s, v["ts"], ts, False, False)
@@ -296,6 +328,9 @@ def _passo(v, s, pos, ts):
             _marcar(v, a, s, v["ts"], ts, False, False)
     elif ds <= CONTINUO_M or dt <= CONTINUO_S:
         _marcar(v, a, s, v["ts"], ts, True)
+    if not fora and ts - v["desde"] > CONTINUO_S:
+        v["g"].append((a, s))       # não dá para dizer por onde andou neste intervalo
+    v["sol"] = []
     # as pontas foram vistas
     v["marcas"].setdefault(int(a // PASSO_M), (v["ts"], True))
     v["marcas"].setdefault(int(s // PASSO_M), (ts, True))

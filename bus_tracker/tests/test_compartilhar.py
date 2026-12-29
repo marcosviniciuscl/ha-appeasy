@@ -193,6 +193,15 @@ def test_nada_de_pessoa_sai(apps):
     assert {c for v in p["previsoes"] for c in v} == {"ts", "v", "k", "m", "d", "b", "r", "x"}
 
 
+def test_saidas_da_rota_viajam_e_o_estranho_nao():
+    agora = time.time()
+    v = {"k": "85|7", "v": "1", "i": agora - 900, "f": agora, "c": 3000, "t": [None] * 31, "g": [[100, 900]],
+         "x": [[1000, 1500, 60, 150, [[-12.1, -38.9, 90]]], [2900, None, 400, None, [[-12.1, -38.9, 420]]]]}
+    assert {c: compartilhar._viagem(v, agora)[c] for c in "xg"} == {c: v[c] for c in "xg"}
+    for x in ([["SEGREDO", 1, 1, 1, []]], [[1, 1, 1, 1, [["SEGREDO", 0, 0]]]], [[1, 99999, 1, 1, []]]):
+        assert compartilhar._lista([{**v, "x": x}], compartilhar._viagem, agora, 9) == []
+
+
 def test_rota_que_mudou_fica_de_fora(apps, monkeypatch):
     a, b = apps
     a.usar()

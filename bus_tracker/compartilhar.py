@@ -122,8 +122,17 @@ def _viagem(v, agora):
     c, t = _n(v["c"], voltas.PASSO_M, 300000), v["t"]
     if not 0 <= f - i <= 12 * 3600 or not isinstance(t, list) or abs(len(t) - c // voltas.PASSO_M - 1) > 1:
         raise ValueError("viagem estranha")
-    return {"k": _texto(v["k"], _CHAVE), "v": _texto(v["v"], _VEICULO), "i": round(i), "f": round(f),
-            "c": round(c), "t": [None if m is None else int(_n(m, -1500, 1500)) for m in t]}
+    feita = {"k": _texto(v["k"], _CHAVE), "v": _texto(v["v"], _VEICULO), "i": round(i), "f": round(f),
+             "c": round(c), "t": [None if m is None else int(_n(m, -1500, 1500)) for m in t]}
+    if isinstance(v.get("x"), list) and isinstance(v.get("g"), list):       # saídas da rota (`desvios`)
+        nada = lambda x, *lim: None if x is None else round(_n(x, *lim))    # noqa: E731
+        feita["x"] = [[round(_n(s0, 0, c + 1)), nada(s1, 0, c + 1), round(_n(t0, -43200, 43200)),
+                       nada(t1, -43200, 43200),
+                       [[round(_n(a, -90, 90), 5), round(_n(b, -180, 180), 5), round(_n(s, -43200, 43200))]
+                        for a, b, s in pts[:voltas.MAX_DESVIO]]]
+                      for s0, s1, t0, t1, pts in v["x"][:voltas.MAX_SAIDAS]]
+        feita["g"] = [[round(_n(a, 0, c + 1)), round(_n(b, 0, c + 1))] for a, b in v["g"][:200]]
+    return feita
 
 
 def _previsao(a, agora):

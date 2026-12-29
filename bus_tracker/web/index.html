@@ -291,6 +291,10 @@
   .leaflet-popup-content{margin:10px 12px;font-size:13px;line-height:1.4}
   .leaflet-popup-tip{background:var(--card);border:1px solid var(--linha)}
   .leaflet-popup-close-button{color:var(--txt2)!important}
+  /* caminho real, fora do traçado da cidade */
+  .leaflet-tooltip.desvio{background:#6d28d9;color:#fff;border:0;border-radius:12px;padding:3px 9px;
+    font-size:12px;font-weight:700;box-shadow:0 1px 4px rgba(0,0,0,.35);white-space:nowrap}
+  .leaflet-tooltip.desvio::before{display:none}
   .pop .pop-h{display:flex;align-items:center;gap:9px}
   .pop .pop-ic{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;flex:0 0 auto;
     background:var(--azul);color:#fff;box-shadow:0 4px 12px rgba(61,125,255,.35)}
@@ -799,6 +803,7 @@
         <h2><svg class="ic ci" viewBox="0 0 24 24"><use href="#ic-map"/></svg>Caminho<span class="tag" id="ap-tag-mapa"></span></h2>
         <div id="ap-mapa"></div>
         <div class="ap-leg" id="ap-leg-mapa"></div>
+        <div id="ap-desvios"></div>
       </div>
       <div class="card" id="ap-cx-paradas">
         <h2><svg class="ic ci" viewBox="0 0 24 24"><use href="#ic-marker"/></svg>Onde ele passa, por horário</h2>
@@ -828,7 +833,8 @@
         <p style="margin:0 0 8px"><b>Passou:</b> o ônibus foi visto na parada, ou logo antes e logo depois dela.<br>
         <b>Não passou:</b> ele andou por outra rua, voltou antes do fim ou apareceu adiante cedo demais para ter feito o caminho.<br>
         <b>Sem leitura:</b> a posição congelou ou o ônibus sumiu do mapa. Isso não conta contra a linha.</p>
-        <p style="margin:0">Com 3 dias parecidos ele conclui: <b>vai</b> se passou em 80% das viagens ou mais, <b>não costuma ir</b> se passou em 20% ou menos. As viagens ficam guardadas por 45 dias. Esta tela não muda os avisos.</p>
+        <p style="margin:0">Com 3 dias parecidos ele conclui: <b>vai</b> se passou em 80% das viagens ou mais, <b>não costuma ir</b> se passou em 20% ou menos. A conta usa as viagens dos últimos 45 dias.</p>
+        <p style="margin:8px 0 0"><b>Fora do traçado:</b> quando vários ônibus saem da rota no mesmo lugar, o caminho aparece em roxo com o percentual das viagens que passaram por ele. Viagem sem leitura ali não entra na conta. Com 10 viagens em 3 dias, e 80% delas por ali, o tempo desse caminho passa a valer na previsão e nos avisos. O resto desta tela não muda os avisos.</p>
       </div>
     </div>
     </div>
@@ -1435,6 +1441,26 @@ function popIco(icone, cor, titulo, sub){
     <div><div class="pop-t">${titulo}</div>${sub?`<div class="pop-s">${sub}</div>`:""}</div>
   </div></div>`;
 }
+/* Caminho que os ônibus fazem fora do traçado, com o percentual das viagens que passam por lá. */
+const COR_DESVIO = "#8b5cf6";
+const txtViagens = c => `${c.foi} de ${c.total} ${c.total===1 ? "viagem" : "viagens"}`;
+function txtDesvio(x, c){
+  const min = x.mais_s >= 30 ? Math.max(1, Math.round(x.mais_s/60)) : 0;
+  return `Passou em ${txtViagens(c)}, em ${c.dias} ${c.dias===1 ? "dia" : "dias"}.`
+    + (min ? `<br>Leva cerca de ${min} min a mais.` : "")
+    + (x.uso ? "<br>Já entra na previsão." : c.aprendendo ? "<br>Ainda aprendendo: conclui com 3 dias." : "");
+}
+function desenharDesvio(x, c, camada, rotulo){
+  // com poucos dias fica tracejado: ainda não dá para concluir
+  L.polyline(x.pts, {color:"#fff", weight:9, opacity:.9, interactive:false}).addTo(camada);
+  const l = L.polyline(x.pts, {color:COR_DESVIO, weight:6, opacity:1, dashArray:c.aprendendo ? "10 8" : null,
+    lineCap:c.aprendendo ? "butt" : "round", bubblingMouseEvents:false})
+    .bindPopup(popIco("ic-bus", COR_DESVIO, "Caminho real, fora do traçado", txtDesvio(x, c))).addTo(camada);
+  if (!rotulo) return;
+  L.marker(l.getBounds().getCenter(), {opacity:0, interactive:false, keyboard:false, icon:L.divIcon({className:"", iconSize:[0,0]})})
+    .bindTooltip(`${c.pct}% · ${c.foi} de ${c.total}`, {permanent:true, direction:"top", offset:[0,-12], className:"desvio", opacity:1})
+    .addTo(camada);
+}
 function centroMapa(){
   return (est.cidade && est.cidade.centro) || [-12.2664,-38.9663];
 }
@@ -1802,6 +1828,7 @@ async function desenharRotaSel(){
     // tracinho animado no sentido em que o ônibus está indo
     L.polyline(caminho, {color:"#ffffff", weight:3, opacity:.9, className:"rotaAnim", interactive:false}).addTo(grupo);
   }
+  (d.caminhos||[]).forEach((x,i)=>{ desenharDesvio(x, x, grupo, i < 3); if (bounds) bounds.extend(x.pts); });
   rotaSelMarkers = [];
   paradas.forEach((p, idx)=>{
     const cor = p.passou ? "#8a94a6" : "#3d7dff";
@@ -2706,7 +2733,7 @@ async function salvarAjustes(){
 
 /* ------------------------------------------------ consultas à cidade */
 const CONSULTA = {posicao:"Posição dos ônibus", previsao:"Previsões nos pontos", linhas:"Lista de linhas",
-  tracado:"Rotas", paradas:"Pontos", outras:"Outras", caminhada:"Caminho a pé (outro serviço)",
+  tracado:"Rotas", paradas:"Pontos", outras:"Outras", caminhada:"Caminho a pé (outro serviço)", desenho:"Desenho dos desvios (outro serviço)",
   endereco:"Endereços (outro serviço)"};
 async function carregarConsultas(){
   const el = document.getElementById("consultas");
@@ -3276,8 +3303,17 @@ function renderApMapa(){
     pts.push(...t.pts); todos.push(...t.pts);
   });
   desenha();
-  const desvios = apViagens().filter(v=>v.desvio.length > 1).slice(0, 10);
-  desvios.forEach(v=>L.polyline(v.desvio, {color:"#8b5cf6", weight:3, opacity:.7, interactive:false}).addTo(apCamada));
+  // cada desvio com a conta do horário escolhido; com uma viagem só, sem rótulo no mapa
+  const desvios = d.caminhos.filter(x=>(x.faixas[ap.faixa]||{}).foi);
+  desvios.forEach(x=>desenharDesvio(x, x.faixas[ap.faixa], apCamada, x.faixas[ap.faixa].foi > 1));
+  desvios.forEach(x=>todos.push(...x.pts));
+  const alem = ap.faixa==="" && d.alem_do_fim[0]
+    ? `<div class="item"><div style="min-width:0"><div class="nome">Depois do ponto final</div><div class="meta">Seguiu adiante em ${d.alem_do_fim[0]} de ${apNum(d.alem_do_fim[1],"viagem","viagens")} que chegaram lá. Não conta como desvio.</div></div></div>` : "";
+  document.getElementById("ap-desvios").innerHTML = desvios.length || alem
+    ? `<div class="sec-title">Fora do traçado da cidade</div>` + desvios.map(x=>{
+        const c = x.faixas[ap.faixa];
+        return `<div class="item"><div style="min-width:0"><div class="nome">${c.pct}% das viagens, perto de ${esc(nomeCurto(x.perto))}</div>
+          <div class="meta">${txtDesvio(x, c)}</div></div></div>`; }).join("") + alem : "";
   d.paradas.forEach((p,i)=>{
     const s = (p.faixas[ap.faixa]||{}).situacao||"", foco = i===ap.parada;
     L.circleMarker([p.lat,p.lon], {radius:foco?9:4, color:foco?"#12151a":AP_COR[s], weight:foco?3:2, fillColor:"#fff", fillOpacity:1})
@@ -3292,7 +3328,7 @@ function renderApMapa(){
   document.getElementById("ap-tag-mapa").textContent = ap.faixa==="" ? "dia todo" : apFaixa(ap.faixa);
   const risco = (cor, txt) => `<span><i style="width:18px;height:4px;border-radius:2px;background:${cor}"></i>${txt}</span>`;
   document.getElementById("ap-leg-mapa").innerHTML = ["vai","as_vezes","nao_vai","aprendendo",""].filter(s=>vistas.has(s))
-    .map(s=>risco(AP_COR[s], AP_TXT[s])).join("") + (desvios.length ? risco("#8b5cf6", "por onde foi no lugar") : "");
+    .map(s=>risco(AP_COR[s], AP_TXT[s])).join("") + (desvios.length ? risco(COR_DESVIO, "caminho real, fora do traçado") : "");
 }
 function renderRastreios(d){
   const el = document.getElementById("lista-rastreios");

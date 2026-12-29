@@ -10,6 +10,7 @@ from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 import avisos
+import desvios
 import diario
 import geo
 import guardado
@@ -112,7 +113,14 @@ def _rumo_mapa(b, rota):
 
     Vem do traçado da linha, que vale mesmo com o ônibus parado ou sem sinal. A
     `direcao` da cidade é um índice de 8 direções (0 norte, 2 leste, 4 sul, 6 oeste) e
-    só desempata quando a linha vai e volta pela mesma rua, ou fora do traçado."""
+    só desempata quando a linha vai e volta pela mesma rua, ou fora do traçado.
+
+    Fora do traçado, vale o desvio conhecido ou o movimento do ônibus: no retorno feito
+    mais adiante que o oficial, o traçado aponta para o lado contrário."""
+    if (b.get("desvio") or {}).get("rumo") is not None:
+        return b["desvio"]["rumo"]
+    if b.get("offset") is not None and b["offset"] > percurso.NA_ROTA_M and b.get("rumo") is not None:
+        return round(b["rumo"]) % 360
     d = b.get("direcao")
     if d is not None:
         d = d * 45 if 0 <= d <= 7 else d % 360
@@ -354,7 +362,12 @@ class Motor:
                 if rota and aprender:
                     self._registrar_percurso(vid, sigla, cod_it, lat, lon)
                     voltas.registrar(vid, sigla, cod_it, rota, (lat, lon), agora)
-                    if novo["offset"] <= percurso.DESVIO_MAX_M:
+                    novo["desvio"] = desvios.agora_em(voltas.fora_agora(vid))
+                    if novo["desvio"] and novo["desvio"]["resto"] is not None:
+                        tempos.esquecer(vid)      # este tempo é do desvio, não do trecho vizinho
+                        self._medir_previsao(vid, {**novo, "s": novo["desvio"]["a"]}, rota, agora, local,
+                                             chuva, anotar=False)
+                    elif novo["offset"] <= percurso.DESVIO_MAX_M:
                         tempos.registrar(vid, sigla, cod_it, novo["s"], agora, self._hora(agora))
                         saidas.registrar(vid, sigla, cod_it, novo["s"], local)
                         self._medir_previsao(vid, novo, rota, agora, local, chuva)
@@ -417,6 +430,22 @@ class Motor:
                 vistos[str(vid)] = (sigla_exib, cod_it, rota, lat, lon, v)
         time.sleep(0.2)
         return True
+
+    def aprender_desvios(self):
+        """Junta as saídas da rota das viagens novas; no máximo um pedido de caminho por itinerário."""
+        if not self.cfg["ajustes"].get("aprender_percurso", True):
+            return
+        siglas = {norm_sigla(s) for s in self.linhas_observadas()}
+        for k in voltas.chaves():
+            sigla, cod_it = k.split("|")
+            if norm_sigla(sigla) not in siglas:
+                continue
+            try:
+                rota = api.rota_do_itinerario(int(cod_it))
+                for texto in desvios.atualizar(k, rota, self.fuso()) if rota else ():
+                    self.registrar(f"{self.sigla_exib(sigla)}: {texto}")
+            except Exception as e:
+                log.debug(f"desvios {k}: {e}")
 
     def _registrar_percurso(self, vid, sigla, cod_it, lat, lon):
         """Grava a trilha real do ônibus (com folga de tempo/distância)."""
@@ -591,7 +620,7 @@ class Motor:
                     "cod": p.get("cod"), "nome": p["nome"], "lat": p["lat"], "lon": p["lon"],
                     "cor": p.get("cor"),
                     "dist_m": round(max(d, 0)) if d is not None else None,
-                    "eta_min": round(self._minutos(b, s_bus, s_p), 1) if d is not None else None,
+                    "eta_min": round(self._minutos_do_onibus(b, s_bus, s_p), 1) if d is not None else None,
                     "passou": bool(d is not None and d < -40),
                     "s": s_p,
                 })
@@ -634,6 +663,7 @@ class Motor:
             "rota": pontos,
             "rota_real": percurso.trecho(real, rota, 0, rota.comprimento) if real else [],
             "desvios": len(real["desvios"]) if real else 0,
+            "caminhos": desvios.do_mapa(voltas.chave(b.get("linha"), cod_it), self.fuso()) if rota else [],
             "paradas": paradas,
         }
 
@@ -820,14 +850,14 @@ class Motor:
     def fuso(self):
         return _tz(self.cfg["ajustes"]["fuso"])
 
-    def _medir_previsao(self, vid, bus, rota, agora, local, chuva):
+    def _medir_previsao(self, vid, bus, rota, agora, local, chuva, anotar=True):
         """Anota o que a conta atual (e os modelos em teste) preveem, para comparar depois."""
         def base(s0, s1):
             seg = tempos.segundos(bus["linha"], bus["cod_it"], s0, s1, local.hour)
             return (60 * self._minutos(bus, s0, s1), False) if seg is None else (seg, True)
         try:
             previsoes.registrar(vid, voltas.chave(bus["linha"], bus["cod_it"]), bus["s"],
-                                rota.comprimento, agora, local, base, bus["vel_kmh"], chuva)
+                                rota.comprimento, agora, local, base, bus["vel_kmh"], chuva, anotar)
         except Exception as e:
             log.debug(f"previsão x real ({vid}): {e}")
 
@@ -879,6 +909,13 @@ class Motor:
                              float(self.cfg["ajustes"].get("velocidade_min_kmh", 12)))
         return m / 1000 / vel * 60
 
+    def _minutos_do_onibus(self, bus, s, s_alvo, vel_kmh=None):
+        """`_minutos` a partir do ônibus: num desvio confirmado, conta o que falta dele."""
+        d = bus.get("desvio")
+        if d and d["resto"] is not None and s_alvo >= d["b"]:
+            return d["resto"] / 60 + self._minutos(bus, d["b"], s_alvo, vel_kmh)
+        return self._minutos(bus, s, s_alvo, vel_kmh)
+
     @staticmethod
     def _sem_sinal(bus):
         """Desde quando a cidade repete a posição do ônibus (ts), ou None.
@@ -903,7 +940,7 @@ class Motor:
         if fonte == "cidade":
             if not self._sem_sinal(bus):
                 return eta, fonte         # a conta da cidade já anda sozinha
-            eta, fonte = self._minutos(bus, bus["s"], s_alvo), "velocidade"
+            eta, fonte = self._minutos_do_onibus(bus, bus["s"], s_alvo), "velocidade"
         return eta - max(0.0, (time.time() - bus["pos_ts"]) / 60 - 1), fonte
 
     def _eta_da_posicao(self, bus, s_alvo, cod_parada):
@@ -913,6 +950,9 @@ class Motor:
         no trecho; previsão da cidade para a parada; velocidade atual.
         """
         s = bus["s"]
+        d = bus.get("desvio")
+        if d and d["resto"] is not None and s_alvo >= d["b"]:
+            return self._minutos_do_onibus(bus, s, s_alvo), "aprendido"
         no_terminal = s < tempos.TERMINAL_M and not bus.get("em_movimento")
         aprendido = tempos.segundos(bus.get("linha"), bus.get("cod_it"), s, max(s, s_alvo),
                                     self._hora(time.time()))
@@ -2675,10 +2715,16 @@ class Motor:
         base = {"linha": r["linha"], "cod_it": r["cod_it"]}
         if r.get("bordo_s") is None:
             r["bordo_s"], r["bordo_s_ts"] = s, s_ts
-        ritmo = viagem.fator_ritmo(s_ts - r["bordo_s_ts"], 60 * self._minutos(
-            base, r["bordo_s"], max(s, r["bordo_s"]), VEL_MEDIA_KMH))
+        # num desvio confirmado: o que já andou dele não é atraso, e o que falta entra na conta
+        d = (bus or {}).get("desvio")
+        d = d if d and d["resto"] is not None and s <= d["b"] <= s_dest else None
+        feito = d["a"] if d else s
+        no_desvio = d["seg"] - d["resto"] if d else 0
+        ritmo = viagem.fator_ritmo(s_ts - r["bordo_s_ts"] - no_desvio, 60 * self._minutos(
+            base, r["bordo_s"], max(min(s, feito), r["bordo_s"]), VEL_MEDIA_KMH))
+        base["desvio"] = d
         # pelo celular: desconta o tempo desde a última posição dele
-        eta = max(0.0, self._minutos(base, s, s + restante, VEL_MEDIA_KMH) * ritmo - idade_min)
+        eta = max(0.0, self._minutos_do_onibus(base, s, s + restante, VEL_MEDIA_KMH) * ritmo - idade_min)
         r["chega_ts"] = agora + eta * 60
         self._diario(r).setdefault("chegada_prevista", r["chega_ts"])
         falta_avisar = avisos.contato(self, self._trajeto(r["trajeto_id"]), r)

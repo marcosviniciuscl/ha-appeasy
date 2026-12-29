@@ -201,8 +201,10 @@ def _contexto(v, vid, k, s, comprimento, ts, dt, base_fn, vel, chuva):
 
 
 # --------------------------------------------------------------------- medir
-def registrar(vid, k, s, comprimento, ts, dt, base_fn, vel=0.0, chuva=False):
-    """Leitura do ônibus em `s` (m). `base_fn(s0, s1)` -> (segundos, aprendido?) da conta atual."""
+def registrar(vid, k, s, comprimento, ts, dt, base_fn, vel=0.0, chuva=False, anotar=True):
+    """Leitura do ônibus em `s` (m). `base_fn(s0, s1)` -> (segundos, aprendido?) da conta atual.
+
+    Com `anotar` falso (dentro de um desvio) só marca onde ele está, sem prever nada."""
     global _ultima
     with _lock:
         v = _bus.get(vid)
@@ -223,7 +225,7 @@ def registrar(vid, k, s, comprimento, ts, dt, base_fn, vel=0.0, chuva=False):
             v["ctx"] = None
             return
         v["ctx"] = _contexto(v, vid, k, s, comprimento, ts, dt, base_fn, vel, chuva)
-        if ts - v["anotou"] < A_CADA_S:
+        if not anotar or ts - v["anotou"] < A_CADA_S:
             return
         for m in ALVOS_M:
             s1 = s + m

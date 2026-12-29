@@ -28,6 +28,7 @@ from engine import Motor
 import cidade as linhas_cidade
 import compartilhar
 import consultas
+import desvios
 import diario
 import ha
 import modelos
@@ -63,6 +64,7 @@ def laco_poll(motor, intervalo_fn):
             motor.publicar_ha()
             motor.avaliar_trajetos()
             motor.guardar_viagens()
+            motor.aprender_desvios()
             motor.treinar_modelos()
             consultas.salvar()
             compartilhar.manter()
@@ -91,6 +93,7 @@ def main():
     tempos.carregar()
     saidas.carregar()
     voltas.carregar()
+    desvios.carregar()
     modelos.carregar()
     previsoes.carregar()
     diario.carregar()

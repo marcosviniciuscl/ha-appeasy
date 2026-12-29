@@ -4,6 +4,9 @@ Cada itinerário é dividido em trechos de 250 m. Quando um ônibus avança, o t
 gasto (com paradas, semáforos e desvios) é somado aos trechos por onde passou,
 separado por faixa de 2 h. A previsão soma os trechos entre dois pontos.
 
+Desvio já confirmado (`desvios`) tem o tempo medido à parte: ele sai dos trechos vizinhos
+e entra inteiro na soma de quem passa por ele ("x": [[início, fim, segundos]]).
+
 Persistência: `<DIR_DADOS>/tempos.json`.
 """
 
@@ -28,11 +31,12 @@ VEL_MAX_MS = 25.0          # salto maior que isso é erro de GPS ou de projeçã
 MEMORIA_M = 40 * TRECHO_M  # ~40 passagens por trecho; depois as antigas pesam menos
 MIN_FAIXA_M = 2 * TRECHO_M # passagens na mesma faixa de horário para confiar nela
 COBERTURA_MIN = 0.6        # parte do caminho que precisa ter tempo medido
+PERTO_DESVIO_M = 500       # até aqui o tempo do desvio vazava para os trechos vizinhos
 TTL_S = 90 * 24 * 3600
 SALVAR_A_CADA = 300
 
 _lock = threading.RLock()
-_dados = {}       # "SIGLA|cod_it" -> {"ts": ts, "t": {"trecho|faixa": [metros, segundos]}}
+_dados = {}       # "SIGLA|cod_it" -> {"ts": ts, "t": {"trecho|faixa": [metros, segundos]}, "x": desvios}
 _fora = {}        # "SIGLA|cod_it" -> {"trecho|faixa": [metros, segundos]} dos importados
 _ancoras = {}     # veículo -> (chave, s, ts)
 _ultimo_salvo = 0.0
@@ -86,8 +90,68 @@ def limpar():
 
 
 def minhas():
+    """Para exportar. Perto de um desvio o tempo daqui não o inclui, então não serve a outro app."""
     with _lock:
-        return {k: {"ts": d["ts"], "t": {c: list(x) for c, x in d["t"].items()}} for k, d in _dados.items()}
+        return {k: {"ts": d["ts"], "t": {c: list(x) for c, x in d["t"].items()
+                                         if not _vizinho(d, int(c.split("|")[0]))}}
+                for k, d in _dados.items()}
+
+
+def _vizinho(d, i):
+    """O trecho `i` fica perto de um desvio medido à parte?"""
+    return any(a - PERTO_DESVIO_M < (i + 1) * TRECHO_M and i * TRECHO_M < b + PERTO_DESVIO_M
+               for a, b, _ in d.get("x") or ())
+
+
+def desvios(sigla, cod_it, lista):
+    """Define os desvios com tempo à parte: [(início, fim, segundos)] em metros da rota.
+
+    Quando um entra ou sai, os trechos em volta são medidos de novo: antes o tempo do
+    desvio caía neles, e somar os dois contaria a mesma volta duas vezes. Devolve a lista
+    como ficou.
+    """
+    global _sujo
+    chave = _chave(sigla, cod_it)
+    with _lock:
+        d = _dados.get(chave)
+        if not d:
+            if not lista:
+                return []
+            d = _dados.setdefault(chave, {"ts": time.time(), "t": {}})
+        antes, novos, mudou = d.get("x") or [], [], []
+        for a, b, seg in lista:
+            igual = next((x for x in antes if abs(x[0] - a) <= 150 and abs(x[1] - b) <= 150), None)
+            novos.append([*(igual[:2] if igual else (round(a), max(round(b), round(a) + 1))), round(seg)])
+            if not igual:
+                mudou.append(novos[-1])
+        mudou += [x for x in antes if not any(x[:2] == n[:2] for n in novos)]
+        if novos == antes:
+            return novos
+        if mudou:
+            for c in [c for c in d["t"] if _vizinho({"x": mudou}, int(c.split("|")[0]))]:
+                del d["t"][c]
+        d["x"] = novos
+        _sujo = True
+        return novos
+
+
+def _partes(chave, s0, s1):
+    """([(trecho, metros)], segundos nos desvios) entre dois pontos da rota."""
+    fatias, extra, s = [], 0.0, s0
+    for a, b, seg in sorted((_dados.get(chave) or {}).get("x") or ()):
+        if s <= a and b <= s1:
+            fatias += _fatias(s, a)
+            extra += seg
+            s = b
+    return fatias + _fatias(s, s1), extra
+
+
+def _de_fora(chave):
+    """Os trechos importados, sem os vizinhos de um desvio que aqui é medido à parte."""
+    t, d = _fora.get(chave), _dados.get(chave) or {}
+    if not t or not d.get("x"):
+        return t
+    return {c: x for c, x in t.items() if not _vizinho(d, int(c.split("|")[0]))}
 
 
 def por_de_fora(trechos):
@@ -140,6 +204,8 @@ def registrar(veiculo, sigla, cod_it, s, ts, hora):
         _ancoras[veiculo] = (chave, s, ts)
         if ds / dt > VEL_MAX_MS:
             return
+        if any(ant[1] <= a and b <= s for a, b, _ in (_dados.get(chave) or {}).get("x") or ()):
+            return                  # passou por um desvio, cujo tempo é medido à parte
         d = _dados.setdefault(chave, {"ts": ts, "t": {}})
         d["ts"] = ts
         for i, m in _fatias(ant[1], s):
@@ -166,11 +232,12 @@ def segundos(sigla, cod_it, s0, s1, hora):
     faixa = int(hora) // FAIXA_H
     with _lock:
         chave = _chave(sigla, cod_it)
-        fontes = [(t, _somar(t)) for t in (_dados.get(chave, {}).get("t"), _fora.get(chave)) if t]
+        fontes = [(t, _somar(t)) for t in (_dados.get(chave, {}).get("t"), _de_fora(chave)) if t]
         if not fontes:
             return None
         total = medido = falta = 0.0
-        for i, m in _fatias(s0, s1):
+        fatias, extra = _partes(chave, max(0.0, s0), s1)
+        for i, m in fatias:
             c = None
             for t, geral in fontes:
                 na_faixa = t.get(f"{i}|{faixa}")
@@ -182,9 +249,11 @@ def segundos(sigla, cod_it, s0, s1, hora):
                 medido += m
             else:
                 falta += m
-        if medido < COBERTURA_MIN * (s1 - s0):
+        if extra and medido + falta < 1:
+            return extra            # só o desvio
+        if not medido or medido < COBERTURA_MIN * (medido + falta):
             return None
-        return total * (medido + falta) / medido
+        return total * (medido + falta) / medido + extra
 
 
 def medido(sigla, cod_it, s0, s1, faixa=None):
@@ -194,24 +263,26 @@ def medido(sigla, cod_it, s0, s1, faixa=None):
     """
     with _lock:
         chave = _chave(sigla, cod_it)
-        somas = [_somar(t, faixa) for t in (_dados.get(chave, {}).get("t"), _fora.get(chave)) if t]
+        somas = [_somar(t, faixa) for t in (_dados.get(chave, {}).get("t"), _de_fora(chave)) if t]
+        fatias, extra = _partes(chave, max(0.0, s0), s1)
     if s1 <= s0:
         return None
     # o daqui; o importado, só se este app ainda não mediu o bastante
-    return next((r for r in (_medido(soma, s0, s1) for soma in somas) if r), None)
+    return next((r for r in (_medido(soma, fatias, extra) for soma in somas) if r), None)
 
 
-def _medido(soma, s0, s1):
+def _medido(soma, fatias, extra):
     total = coberto = passagens = 0.0
-    for i, m in _fatias(s0, s1):
+    for i, m in fatias:
         c = soma.get(i)
         if c and c[0] >= TRECHO_M / 2:
             total += m * c[1] / c[0]
             coberto += m
             passagens += m * c[0] / TRECHO_M
-    if coberto < COBERTURA_MIN * (s1 - s0):
+    metros = sum(m for _, m in fatias)
+    if not coberto or coberto < COBERTURA_MIN * metros:
         return None
-    return total * (s1 - s0) / coberto, max(1, round(passagens / coberto))
+    return total * metros / coberto + extra, max(1, round(passagens / coberto))
 
 
 def chaves():
