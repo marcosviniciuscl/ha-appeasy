@@ -1616,8 +1616,8 @@ function desenharMapa(){
   const t = v.t, bordo = v.estado === "bordo";
   if (bordo) linhaRota(t.feito, "r-bus feita", destaqueLayer);
   if ((t.rota||[]).length > 1) linhaRota(t.rota, bordo ? "r-bus" : "r-bus fraca", destaqueLayer);
-  if (!bordo && v.b && t.ponto){
-    linhaRota(v.b.trecho, "r-bus", destaqueLayer);
+  if (!bordo && t.ponto && (v.b || mostraPe(v))){
+    if (v.b) linhaRota(v.b.trecho, "r-bus", destaqueLayer);
     if (!v.noPonto) linhaRota((t.caminho||[]).length > 1 ? t.caminho : t.pos ? [[t.pos.lat,t.pos.lon],[t.ponto.lat,t.ponto.lon]] : [], "r-pe", destaqueLayer);
     marcaPonto(t.ponto, "", camadaOutros).on("click", ()=>abrirPonto({cods:[String(t.ponto.cod)], ...t.ponto}));
   }
@@ -1761,6 +1761,11 @@ function abrirViagem(id){
   renderPontos(); desenharMapa(); enquadrarViagem();
 }
 const destinoDe = v => nomeBonito((v.t.destino||{}).nome || (v.r||{}).destino_nome || "");
+/* sem ônibus para pegar, o caminho a pé até o ponto continua na tela enquanto vale o horário do trajeto
+   ("fico livre às 17:30": das 17:30 em diante, ou de quando a pessoa saiu), menos perto do destino */
+const mostraPe = v => v.estado==="procurando" && v.t.agora && (v.t.tipo_horario!=="liberado" || v.t.alvo_min <= 0) && !!v.t.ponto && !v.t.perto_destino && !v.t.chegou && !v.t.longe;
+const caixaPe = v => !mostraPe(v) ? "" : caixa("walk", v.noPonto ? "Você está no ponto." :
+  `${Math.max(1,Math.round(v.t.ponto.tempo_min))} min a pé até o ponto, em ${esc(ruaDoPonto(v.t.ponto.nome))}, ${fmtDist(v.t.ponto.dist_m)}.`);
 const quemE = v => (est.pessoas||[]).length > 1 && !((pontosD||{}).pessoa === v.t.pessoa) ? v.t.pessoa : "";
 /* horas da viagem, com a mesma conta que o app usa nos avisos */
 function horasDa(v){
@@ -1828,7 +1833,7 @@ function htmlViagem(v){
     // o texto é o mesmo do cartão no celular: a primeira frase é o título
     const txt = r && r.texto && ["procurando","aguardando"].includes(r.fase) ? r.texto : "Procurando o ônibus. Aviso quando aparecer.";
     const i = txt.indexOf(". "), tit = i > 0 ? txt.slice(0, i) : txt.replace(/\.$/, "");
-    return cab(deQuem+paraTxt) + `<div class="hero md">${esc(tit)}</div>${i > 0 ? `<p class="meta sub">${esc(txt.slice(i+2))}</p>` : ""}${erro}${parar}`;
+    return cab(deQuem+paraTxt) + `<div class="hero md">${esc(tit)}</div>${i > 0 ? `<p class="meta sub">${esc(txt.slice(i+2))}</p>` : ""}${caixaPe(v)}${erro}${parar}`;
   }
   const h = horasDa(v), espera = Math.max(0, (h.passa - (v.noPonto ? agoraSrv() : h.sair))/60 - h.pe);
   const foi = v.noPonto || (r && ["indo","ponto","chegando"].includes(r.fase));
@@ -1871,7 +1876,7 @@ function enquadrarViagem(){
   const t = v.t, pts = [];
   if (v.estado !== "bordo" && t.pos) pts.push([t.pos.lat,t.pos.lon]);
   if (v.estado === "bordo") pts.push(...(t.rota||[]));
-  else if (t.ponto) pts.push([t.ponto.lat,t.ponto.lon], ...((v.b && v.b.trecho)||[]));
+  else if (t.ponto && (v.b || mostraPe(v))) pts.push([t.ponto.lat,t.ponto.lon], ...((v.b && v.b.trecho)||[]));
   const bus = mkOnibus[v.estado === "bordo" ? idBordo(v.r) : v.bus_id]; if (bus) pts.push([bus.b.lat, bus.b.lon]);
   if (pts.length) requestAnimationFrame(()=>{
     const m = margensMapa(painelPontos());

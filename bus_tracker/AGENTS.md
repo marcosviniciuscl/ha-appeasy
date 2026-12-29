@@ -157,6 +157,11 @@ segundo detecta embarque, passagem no ponto e chegada.
     O serviço aceita 10 pontos por consulta; cada bloco começa preso à pista em que o anterior terminou, senão a linha
     pula entre a avenida e a marginal. A posição que a cidade manda vem grudada nos pontos do traçado dela: não serve
     para dizer em que pista o ônibus está.
+39. Uma linha pode ter mais de 20 itinerários. Nunca corte a lista por número: um limite de 8
+    escondia ônibus que passavam no destino. O traçado e as paradas ficam guardados por um dia. Alguns repetem os pontos do outro sentido; `_lado_certo` troca pelo
+    ponto à direita do rumo.
+40. O caminho a pé sem ônibus (`mostraPe`) vale só no horário do trajeto, nunca o dia inteiro, e nunca perto do destino
+    (pedido do dono). `perto_destino` também vale quando o ponto fica ao lado do destino.
 
 ## Testar
 

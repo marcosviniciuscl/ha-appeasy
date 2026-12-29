@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.542.0
+
+- **Caminho a pé até o ponto, mesmo sem ônibus**: no horário do trajeto, a tela Agora e o mapa mostram o ponto, o
+  caminho e quantos minutos a pé, sem prometer ônibus. Em "Fico livre às", vale da hora marcada, ou de quando você
+  sai do local de saída, até 1 h depois (3 h com local de saída). Perto do destino nada aparece.
+- Correção: ônibus de uma variação da linha além da oitava não contava para o trajeto. A 085 tem mais de 20, e os
+  que seguem até o aeroporto passavam no destino sem aparecer.
+- Correção: nessas variações a cidade cadastra os pontos da calçada contrária. O App indica o do lado em que o ônibus
+  passa, quando outra variação no mesmo sentido tem um.
+- Correção: em casa, com o ponto ao lado do destino um pouco mais perto que o próprio destino, o trajeto sugeria ônibus.
+- Consultas à cidade: a lista de paradas das variações que passam no destino e antes ficavam de fora, uma vez por dia
+  cada, e só se ainda não estiver guardada.
+
 ## 0.541.0
 
 - **O mais recente em cima** também dentro de cada viagem do Histórico (o que aconteceu e os avisos enviados) e nos

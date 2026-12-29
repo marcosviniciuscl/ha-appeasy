@@ -1193,3 +1193,55 @@ def test_a_bordo_num_desvio_a_hora_de_descer_nao_pula(mundo, monkeypatch, tmp_pa
     assert len(horas) > 20 and seta
     pior = max(horas) - min(horas)
     assert pior < 75 if confirmado else pior > 75
+
+
+# ------------------------------------------- caminho até o ponto, mesmo sem ônibus
+def trajeto_no_mapa(m, i=0):
+    return json.loads(json.dumps(m.motor.estado_publico()))["trajetos"][i]
+
+
+def test_sem_onibus_o_caminho_vale_so_no_horario_do_trajeto(mundo):
+    m = livre(mundo, zona_saida="zone.trabalho")        # livre às 17:30; vale até 20:30
+    ida = ida_do_trabalho(m, 95 * 60)
+    m.rodar(hora(16), hora(17, 40), lambda s: (ida(s), m.bus.clear()))
+    t = trajeto_no_mapa(m)
+    assert t["agora"] and t["alvo_min"] <= 0 and not t["onibus"]
+    assert not t["perto_destino"] and not t["longe"] and len(t["caminho"]) > 1
+    m.rodar(hora(20, 25), hora(20, 28), lambda s: None)
+    assert trajeto_no_mapa(m)["agora"]
+    m.rodar(hora(20, 31), hora(20, 33), lambda s: None)
+    t = trajeto_no_mapa(m)
+    assert not t["agora"] and t["fora_do_horario"] and not m.motor.rastreios
+
+
+@pytest.mark.parametrize("onde", [p(10000, 320), p(9700, 100)])
+def test_em_casa_com_outro_ponto_mais_perto_que_o_destino(mundo, onde):
+    """O ponto fica ao lado do destino: não há ônibus a pegar, nem caminho a mostrar."""
+    m = livre(mundo)
+    m.pessoa(onde)
+    m.rodar(hora(17, 30), hora(17, 45), circulando(m))
+    t = trajeto_no_mapa(m)
+    assert t["agora"] and t["perto_destino"] and not t["bus_id"] and m.envios == []
+
+
+# ------------------------------------------------------ variações da mesma linha
+def test_onibus_numa_variacao_alem_da_oitava_conta(mundo, monkeypatch):
+    """O ônibus vinha numa variação que passa no destino e segue adiante, a 12ª da lista."""
+    m = livre(mundo)
+    monkeypatch.setattr(engine.api, "itinerarios_da_linha", lambda *a: list(range(1, 21)))
+    monkeypatch.setattr(engine.api, "veiculos_do_itinerario", lambda c: m._veiculos(c) if c == 12 else [])
+    m.rodar(hora(17, 30), hora(17, 35), lambda s: m.bus.update(b1=s * 5))
+    t = trajeto_no_mapa(m)
+    assert [b["id"] for b in t["onibus"]] == ["b1"] and t["bus_id"] == "b1"
+
+
+def test_variacao_com_o_ponto_da_calcada_contraria():
+    """Rumo norte: a direita é o leste. A variação 2 repete o ponto do outro sentido, a oeste."""
+    rota = geo.Rota([p(x) for x in range(0, 12001, 200)])
+    certo = {"cod": 1, "nome": "leste", "lat": p(4000)[0], "lon": p(0, 15)[1]}
+    errado = {"cod": 2, "nome": "oeste", "lat": p(4010)[0], "lon": p(0, -15)[1]}
+    volta = geo.Rota([p(x) for x in range(12000, -1, -200)])
+    r = engine._lado_certo([(certo, 10, 4000, 9000, rota), (errado, 20, 4010, 9000, rota)])
+    assert [x[0]["nome"] for x in r] == ["leste", "leste"] and r[1][2] == pytest.approx(4000, abs=1)
+    r = engine._lado_certo([(certo, 10, 4000, 9000, rota), (errado, 20, 7990, 9000, volta)])
+    assert [x[0]["nome"] for x in r] == ["leste", "oeste"]      # sentidos diferentes: nada muda

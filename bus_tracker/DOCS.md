@@ -26,6 +26,10 @@ faixa com o tempo a pé, a espera e o ônibus, e o próximo se você perder este
 se você embarcou, ele pergunta ali mesmo. Com mais de um trajeto na mesma hora, os outros ficam numa
 linha embaixo: toque para trocar. Fora de hora, ela mostra os ônibus perto de você e o próximo trajeto.
 
+Se no horário do trajeto não houver ônibus vindo, ela mostra mesmo assim o **caminho a pé até o ponto**, com
+os minutos e a distância. Em "Fico livre às 17:30", isso vale das 17:30, ou de quando você sai do local de
+saída, até 1 h depois; com local de saída, até 3 h depois. Perto do destino o caminho não aparece.
+
 As cores querem dizer sempre a mesma coisa: **laranja** é o seu ônibus, **azul** é você e o trecho a pé,
 **verde** é "dá tempo" ou ao vivo, **vermelho** é "não dá tempo" ou erro. Ônibus **cinza** está sem
 posição nova. Se a cidade parar de responder, o topo mostra **sem dados** e desde quando.
