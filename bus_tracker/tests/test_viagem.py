@@ -412,6 +412,27 @@ def test_mapa_mostra_so_a_rota_do_onibus_da_viagem(mundo):
     assert viagem_["rota"][-1] == pytest.approx(p(10000), abs=1e-4)
 
 
+def test_mapa_nao_mostra_viagem_fora_do_horario(mundo):
+    m = mundo()
+    m.rodar(hora(22), hora(22, 20), circulando(m))
+    (t,) = m.motor.estado_publico()["trajetos"]
+    assert t["fora_do_horario"] and t["onibus"] and not t["bus_id"] and t["rota"] == []
+    m = mundo(horarios=[])           # sem horário: aparece sempre
+    m.rodar(hora(22), hora(22, 20), circulando(m))
+    (t,) = m.motor.estado_publico()["trajetos"]
+    assert t["bus_id"] and len(t["rota"]) > 1
+
+
+def test_em_casa_perto_do_destino_nao_sugere_onibus(mundo):
+    """28/12, 22h47: em casa, a 320 m do destino, o ponto sugerido era o próprio destino."""
+    m = mundo()
+    m.pessoa(p(10000, 320))
+    m.rodar(hora(6), hora(6, 45), circulando(m))
+    (t,) = m.motor.estado_publico()["trajetos"]
+    assert t["agora"] and t["onibus"] and t["perto_destino"]
+    assert not t["chegou"] and not t["bus_id"] and t["rota"] == [] and m.envios == []
+
+
 def test_dia_em_que_nao_foi_trabalhar_nao_avisa(mundo):
     m = livre(mundo, zona_saida="zone.trabalho")
     m.pessoa(p(4000, 300))

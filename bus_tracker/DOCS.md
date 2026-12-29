@@ -59,6 +59,8 @@ Com isso o App calcula e mostra:
 - o **ETA do ônibus** no ponto e o **tempo total** para conseguir pegá-lo;
 - o **risco** de perder o ônibus: *dá tempo*, *corra* ou *pode perder*.
 
+Se o destino está mais perto de você do que o ponto, o App não sugere ônibus.
+
 Os avisos só saem **no horário e nos dias do trajeto**. Um trajeto **sem
 horário** aparece no mapa, mas não avisa. A tolerância é de 30 min:
 
@@ -101,7 +103,7 @@ A saída é percebida pelo GPS do celular, então pode atrasar alguns minutos.
 
 Há um **limite de notificações por dia** por pessoa (padrão 100, em Ajustes).
 
-No mapa, quando o trajeto tem um ônibus chegando: o **ônibus** e o **ponto de
+No mapa, no horário do trajeto e com um ônibus chegando: o **ônibus** e o **ponto de
 embarque** ficam destacados na cor do risco, a **rota** aparece e o **caminho
 até o ponto** ganha animação de deslocamento. Quando a pessoa **chega ao ponto**,
 a animação de caminhada para e ela é marcada em **verde com "no ponto"**.

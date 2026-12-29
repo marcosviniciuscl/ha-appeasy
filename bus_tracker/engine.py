@@ -1308,8 +1308,10 @@ class Motor:
                     },
                 })
         def montar(ponto, linha_principal, onibus, agora_bool, bus_id, bus_ids, longe):
-            if chegou:
-                # viagem finalizada: não destaca ônibus nem rota
+            # ir a pé ao destino é mais curto do que ir até o ponto: não há o que pegar
+            perto = d_dest is not None and d_dest <= (ponto.get("dist_m") or 0)
+            if chegou or perto:
+                # não destaca ônibus nem rota
                 bus_id, bus_ids = None, []
             return {
                 "id": t.get("id"), "pessoa": pessoa["nome"], "pessoa_id": pessoa["id"],
@@ -1321,7 +1323,7 @@ class Motor:
                        else {"lat": ponto["lat"], "lon": ponto["lon"]},
                 "destino": destino,
                 "agora": agora_bool, "longe": longe, "dist_max_m": limite,
-                "chegou": chegou,
+                "chegou": chegou, "perto_destino": perto,
                 "dist_destino_m": round(d_dest) if d_dest is not None else None,
                 "bus_id": bus_id, "bus_ids": bus_ids,
                 "ponto": {k: ponto[k] for k in ("nome", "cod", "lat", "lon", "dist_m", "tempo_min")},
@@ -1436,6 +1438,7 @@ class Motor:
         info["motivo"] = motivo
         # só este ônibus pode gerar aviso: serve para o horário e dá tempo
         info["avisar_id"] = (escolhido["bus"]["id"] if escolhido and not longe and not chegou
+                             and not info["perto_destino"]
                              and escolhido["bus"].get("risco") in ("ok", "correr") else None)
         self._log_trajeto(t, info)
         return info
@@ -1766,6 +1769,8 @@ class Motor:
             self.parar_rastreio(chave, "já estava no destino")
             self.encerrar_viagem(chave, f"{pessoa['nome']} já está no destino")
             return
+        if info["perto_destino"] and not r:
+            return            # sem encerrar: a pessoa ainda pode sair e precisar do ônibus
         if info.get("longe"):
             self.parar_rastreio(chave, "longe do ponto")
             return
@@ -2483,6 +2488,11 @@ class Motor:
             except Exception:
                 info = None
             if info:
+                # com horário cadastrado, o mapa só mostra a viagem no horário dela
+                info["fora_do_horario"] = bool(t.get("horarios")) and not info["agora"] \
+                    and str(t.get("id")) not in self.rastreios
+                if info["fora_do_horario"]:
+                    info["bus_id"], info["bus_ids"] = None, []
                 info["rota"] = self._rota_da_viagem(info)
                 info["a_bordo"] = bool((self.rastreios.get(str(t.get("id"))) or {}).get("a_bordo"))
                 info["encerrada"] = self._viagem_encerrada(t)

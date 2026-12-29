@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.520.1
+
+- **Mapa fora do horário**: um trajeto com horário só mostra ônibus, rota e caminhada no
+  horário dele ou com a viagem em andamento. Antes aparecia a qualquer hora.
+- **Perto do destino**: se ir a pé ao destino é mais curto do que ir até o ponto, o app
+  não sugere ônibus, no mapa nem nos avisos. Antes só valia a menos de 200 m.
+
 ## 0.520.0
 
 - **Aba Memória**: mostra o que o app aprendeu de cada linha e sentido, por tipo de dia e

@@ -928,7 +928,7 @@ function renderTrajetos(){
       } else if (live && live.longe){
         agora = '<span class="pill">ponto longe</span>';
       } else if (live){
-        agora = '<span class="pill">sem ônibus agora</span>';
+        agora = `<span class="pill">${live.fora_do_horario ? "fora do horário" : live.perto_destino ? "perto do destino" : "sem ônibus agora"}</span>`;
       }
       const cls = (rr && rr.a_bordo) ? " encontro risco-ok"
         : (b ? (" encontro risco-"+(b.risco||"ok")) : "");
@@ -1387,7 +1387,7 @@ async function carregarMapa(primeiro){
       return `<div class="item"><div>
         <div class="nome">${esc(t.pessoa)} · ${esc(linhas)}${t.destino && t.destino.nome ? " → "+esc(t.destino.nome) : ""}</div>
         <div class="meta">${esc(tipoTxt)}${fora}</div>
-        <div class="meta">${t.chegou ? "você chegou ao destino 🏁" : esc(textoViagem(t.id) || (t.encerrada ? "viagem deste horário encerrada" : "") || "sem ônibus indo ao destino agora")}</div>
+        <div class="meta">${t.chegou ? "você chegou ao destino 🏁" : esc(textoViagem(t.id) || (t.encerrada ? "viagem deste horário encerrada" : "") || (t.fora_do_horario ? "o ônibus aparece no mapa no horário do trajeto" : "") || (t.perto_destino ? "você já está perto do destino" : "") || "sem ônibus indo ao destino agora")}</div>
       </div></div>`;
     }
     let status;
