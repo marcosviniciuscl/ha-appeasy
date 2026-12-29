@@ -80,6 +80,8 @@ segundo detecta embarque, passagem no ponto e chegada.
     tela nova entra como detalhe de uma delas, não como aba. Cor tem significado fixo (comentário no `:root`);
     use as variáveis, nunca cor solta. O cartão a bordo lê `proximas` de `/api/mapa`: não chame `/api/onibus`
     em laço para isso, porque essa rota consulta a cidade.
+    Quem está a bordo não tem marcador próprio: `onibusComGente()` junta pessoa e ônibus em `bordo_pos`, que
+    `_tick_a_bordo` calcula. Não escolha a posição de novo na tela.
     No cadastro, `tj` é o trajeto aberto e `mudouTrajeto()` redesenha tudo a partir dele. Em Avisos cada toque
     salva só a chave mexida (`ajMudar`). O mapa ao lado de Trajetos usa `/api/aprendizado`, que lê o que está guardado.
 13. O dono prefere tirar função a acumular ajuste. Ajuste novo só vai para o painel se a

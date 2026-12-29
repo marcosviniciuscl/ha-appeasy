@@ -2673,6 +2673,11 @@ class Motor:
         elif idade_min:
             s_ts = fixes[-1].ts
         restante = max(0.0, s_dest - s) if s is not None and s_dest is not None else None
+        if s is not None:
+            r["s_bordo"] = s      # onde a pessoa está na rota, para a tela
+            if r.get("bordo_s") is None:
+                r["bordo_s"], r["bordo_s_ts"] = s, s_ts
+        r["bordo_pos"] = self._pos_a_bordo(bus, rota, s, fixes) or r.get("bordo_pos")
 
         if dest and raio > 0:
             if "dest_0" not in r:
@@ -2713,12 +2718,9 @@ class Motor:
             self._cartao(pessoa, r, "bordo", f"A bordo da {r['linha']}. Aviso quando for descer.",
                          cor="#22c55e", acoes=desci)
             return
-        r["s_bordo"] = s          # onde a pessoa está na rota, para a tela contar as paradas
         # tempo aprendido (ou média de ônibus urbano) corrigido pelo ritmo real desta
         # viagem, que conta as paradas; a velocidade do momento enganava
         base = {"linha": r["linha"], "cod_it": r["cod_it"]}
-        if r.get("bordo_s") is None:
-            r["bordo_s"], r["bordo_s_ts"] = s, s_ts
         # num desvio confirmado: o que já andou dele não é atraso, e o que falta entra na conta
         d = (bus or {}).get("desvio")
         d = d if d and d["resto"] is not None and s <= d["b"] <= s_dest else None
@@ -2778,6 +2780,24 @@ class Motor:
             self.parar_pelo_usuario(partes[4])
 
     # ------------------------------------------------------------------ extra
+    def _pos_a_bordo(self, bus, rota, s, fixes):
+        """Onde desenhar o ônibus com a pessoa dentro: a posição mais avançada dos dois.
+
+        `s` já é a escolhida em `_tick_a_bordo`; `bus` é None quando ele está sem sinal ou
+        fora do mapa, e aí só o celular diz onde a pessoa está."""
+        if bus and (s is None or s == bus.get("s")):
+            return {"lat": bus["lat"], "lon": bus["lon"], "rumo": bus.get("rumo_mapa"),
+                    "fonte": "onibus", "ts": bus.get("pos_ts"), "so_celular": False}
+        if not fixes:
+            return None
+        f = fixes[-1]
+        lat, lon = f.lat, f.lon
+        # o GPS erra alguns metros para o lado; no traçado, o ônibus fica na rua
+        if rota and s is not None and rota.projetar((lat, lon))[1] <= 120:
+            lat, lon = rota.ponto_em(s)
+        return {"lat": lat, "lon": lon, "rumo": rota.rumo_em(s) if rota and s is not None else None,
+                "fonte": "celular", "ts": f.ts, "so_celular": not bus or self._sem_sinal(bus) is not None}
+
     def _paradas_a_bordo(self, r):
         """Paradas que faltam até descer: {"faltam": n, "proximas": [{nome, eta_min}]}."""
         if not r.get("a_bordo") or r.get("s_bordo") is None or not r.get("destino") or not r.get("chega_ts"):
@@ -2801,24 +2821,29 @@ class Motor:
             for x, nome in faltam[:4]]}
 
     def _rota_da_viagem(self, info):
-        """Só o caminho que interessa: o do ônibus da viagem até o destino."""
+        """Só o caminho que interessa: (o que falta até o destino, o que já andou a bordo)."""
         r = self.rastreios.get(str(info.get("id"))) or {}
         bus_id = r.get("bus_id") or info.get("bus_id")
         with self.lock:
             b = dict(self.onibus.get(str(bus_id)) or {})
         d = info.get("destino") or {}
-        if not b or b.get("s") is None or info.get("chegou"):
-            return []
+        linha, cod_it, s, subiu = b.get("linha"), b.get("cod_it"), b.get("s"), None
+        if r.get("a_bordo") and r.get("s_bordo") is not None:
+            # a bordo vale onde a pessoa está, mesmo com o ônibus sem sinal
+            linha, cod_it, s, subiu = r["linha"], r["cod_it"], r["s_bordo"], r.get("bordo_s")
+        if s is None or info.get("chegou"):
+            return [], []
         try:
-            rota = api.rota_do_itinerario(b["cod_it"])
+            rota = api.rota_do_itinerario(cod_it)
         except Exception:
-            return []
+            return [], []
         if not rota:
-            return []
+            return [], []
         fim = rota.comprimento
         if d.get("lat") is not None and d.get("lon") is not None:
             fim = rota.projetar((d["lat"], d["lon"]))[0]
-        return self._trecho(b["linha"], b["cod_it"], rota, b["s"], fim)
+        return (self._trecho(linha, cod_it, rota, s, fim),
+                self._trecho(linha, cod_it, rota, subiu, s) if subiu is not None else [])
 
     def estado_publico(self):
         agora = time.time()
@@ -2868,14 +2893,14 @@ class Motor:
                     and str(t.get("id")) not in self.rastreios
                 if info["fora_do_horario"]:
                     info["bus_id"], info["bus_ids"] = None, []
-                info["rota"] = self._rota_da_viagem(info)
+                info["rota"], info["feito"] = self._rota_da_viagem(info)
                 info["a_bordo"] = bool((self.rastreios.get(str(t.get("id"))) or {}).get("a_bordo"))
                 info["encerrada"] = self._viagem_encerrada(t)
                 if info["a_bordo"] or info["encerrada"]:
                     # já embarcou ou já terminou: não há ponto de embarque a mostrar
                     info["bus_id"], info["bus_ids"] = None, []
                     if not info["a_bordo"]:
-                        info["rota"] = []
+                        info["rota"], info["feito"] = [], []
                 trajetos.append(info)
         return {
             "agora": agora,

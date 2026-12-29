@@ -302,6 +302,11 @@ Vale qualquer ônibus que vá ao destino, não só o que estava sendo acompanhad
 Quando o ônibus passa com você no ponto, o cartão pergunta se você **pegou**. Responder é
 opcional: **Peguei** confirma na hora e **Não peguei** faz o App procurar o próximo.
 
+No mapa, você e o ônibus viram **um marcador só**: o da linha, com a sua inicial na borda (duas
+pessoas no mesmo ônibus, duas iniciais). Ele usa a posição mais avançada entre os dois. O trecho já
+percorrido fica apagado. Se o ônibus ficar sem sinal, o marcador segue **pelo celular** e avisa.
+Ao descer, a bolinha azul volta.
+
 A bordo há dois avisos:
 
 - **Prepare-se para descer**, quando faltam 3 min (mude em **Mais > Avisos**; 0 desliga). A

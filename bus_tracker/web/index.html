@@ -306,6 +306,10 @@
   .busmark text{font-size:14px;font-weight:800;letter-spacing:-.3px;fill:var(--txt);text-anchor:middle}
   .busmark.vivo path,.busmark.vivo circle{fill:var(--acento);stroke:var(--sobre)} .busmark.vivo text{fill:var(--sobre)}
   .busmark.parado path,.busmark.parado circle{fill:#8a919d;stroke:#14171c} .busmark.parado text{fill:#14171c}
+  .selos{position:absolute;right:4px;top:-29px;display:flex;pointer-events:none} .selos.baixo{top:9px}
+  .selos b{width:21px;height:21px;border-radius:50%;background:#2f7bff;border:2px solid #fff;color:#fff;font-size:11.5px;font-weight:800;
+           display:grid;place-items:center;box-shadow:0 1px 4px rgba(0,0,0,.4);box-sizing:border-box} .selos b+b{margin-left:-6px}
+  .busmark .et{transform:translate(-50%,28px)}
   .voce i{position:absolute;width:20px;height:20px;left:-10px;top:-10px;border-radius:50%;background:#2f7bff;border:3px solid #fff;
           box-shadow:0 0 0 9px rgba(47,123,255,.25),0 2px 6px rgba(0,0,0,.4)}
   .lugar i{position:absolute;width:26px;height:26px;left:-13px;top:-13px;border-radius:50%;background:var(--card);border:1px solid var(--linha);
@@ -444,8 +448,8 @@
   .cp-item .meta{line-height:1.45;margin-top:3px}
 
   /* ---------- linhas do mapa ---------- */
-  .leaflet-container .r-bus{stroke:var(--acento)} .leaflet-container .r-bus.fraca{stroke-opacity:.45}
-  .leaflet-container .r-borda{stroke:#14171c;stroke-opacity:.75} .leaflet-container .r-borda.fraca{stroke-opacity:.2}
+  .leaflet-container .r-bus{stroke:var(--acento)} .leaflet-container .r-bus.fraca{stroke-opacity:.45} .leaflet-container .r-bus.feita{stroke-opacity:.3}
+  .leaflet-container .r-borda{stroke:#14171c;stroke-opacity:.75} .leaflet-container .r-borda.fraca,.leaflet-container .r-borda.feita{stroke-opacity:.15}
   .leaflet-container .r-pe{stroke:var(--azul)} .leaflet-container .r-oficial{stroke:var(--txt2)}
   .leaflet-container .r-parada{stroke:var(--acento);fill:var(--card);fill-opacity:1} .leaflet-container .r-parada.foi{stroke:var(--txt2)}
   .leaflet-container .r-foco{stroke:var(--azul);fill:var(--azul);fill-opacity:.15} .leaflet-container .r-pick{stroke:#fff;fill:var(--acento);fill-opacity:1}
@@ -1234,12 +1238,37 @@ function desenharTrajeto(){
 /* ------------------------------------------------ mapa */
 /* o ônibus é uma gota que aponta para onde ele vai, com o número da linha dentro */
 function busIcon(b, meu){
-  const cls = b.sem_sinal || semDados() ? " parado" : meu ? " vivo" : "";
+  // com alguém dentro, o celular segue a viagem quando o ônibus fica sem sinal
+  const cls = (b.sem_sinal && b.fonte !== "celular") || semDados() ? " parado" : meu ? " vivo" : "";
   const forma = b.rumo == null ? '<circle cx="32" cy="32" r="19"/>'
     : `<path transform="rotate(${+b.rumo} 32 32)" d="M32 2L44 16.5A19 19 0 1 1 20 16.5Z"/>`;
   const l = String(b.linha||"");
   return L.divIcon({className:"", iconSize:[0,0], html:`<div class="busmark${cls}"><svg viewBox="0 0 64 64" aria-hidden="true">${forma}
-    <text x="32" y="37"${l.length>3?' style="font-size:11.5px"':""}>${esc(l)}</text></svg></div>`});
+    <text x="32" y="37"${l.length>3?' style="font-size:11.5px"':""}>${esc(l)}</text></svg>${b.gente ? selosDe(b) : ""}</div>`});
+}
+/* quem está dentro: a inicial na borda, longe da ponta da gota */
+function selosDe(b){
+  const r = b.rumo == null ? 90 : ((+b.rumo % 360) + 360) % 360, baixo = r > 265 && r < 360;
+  return `<span class="selos${baixo ? " baixo" : ""}">${b.gente.map(g=>`<b>${esc((g.nome||"?").trim().charAt(0).toUpperCase())}</b>`).join("")}</span>`
+    + (b.so_celular ? etiqueta("pelo celular") : "");
+}
+/* Pessoa e ônibus são um marcador só: quem está a bordo sai do mapa como bolinha e entra
+   no ônibus. A posição (`bordo_pos`) vem do servidor, a mais avançada entre os dois. */
+const idBordo = r => r.bus_id ? String(r.bus_id) : "v:"+r.chave;
+function onibusComGente(d){
+  const g = {};
+  (d.rastreios||[]).forEach(r=>{
+    if (!r.a_bordo) return;
+    const id = idBordo(r), b = (d.onibus||[]).find(x=>String(x.id)===id), pos = r.bordo_pos || b;
+    if (!pos) return;
+    const l = (d.lugares||[]).find(x=>x.id===r.pessoa_id), t = (d.trajetos||[]).find(x=>String(x.id)===String(r.trajeto_id));
+    const eu = {id:r.pessoa_id, nome:(l||{}).nome || (t||{}).pessoa || nomePessoa(r.pessoa_id)}, s = r.s_bordo||0, ja = g[id];
+    if (ja && !ja.gente.some(x=>x.id===eu.id)) ja.gente.push(eu);
+    if (ja && ja.s >= s) return;
+    g[id] = {...(b||{}), id, linha:r.linha, lat:pos.lat, lon:pos.lon, rumo:pos.rumo, fonte:pos.fonte, so_celular:!!pos.so_celular,
+             s, noMapa:!!b, viagem:String(r.trajeto_id), gente:ja ? ja.gente : [eu]};
+  });
+  return g;
 }
 const ehMeu = b => String(b.id)===String(onibusSel) || (!onibusSel && busesDestaque.has(String(b.id)));
 const textoSemSinal = b => "Sem posição nova há " + fmtIdade(b.parado_s);
@@ -1449,20 +1478,25 @@ function desenharMapa(){
   const sel = new Set(((est.mapa||{}).onibus||[]).map(norm));
   const v = viagemAberta(), limpo = vendoPonto() || vendoRota();
   // laranja é só o ônibus da viagem aberta
-  busesDestaque = new Set(v && v.bus_id && !limpo ? [String(v.bus_id)] : []);
+  busesDestaque = new Set(!v || limpo ? [] : v.estado === "bordo" ? [idBordo(v.r)] : v.bus_id ? [String(v.bus_id)] : []);
+  const comGente = onibusComGente(d), aBordo = new Set(Object.values(comGente).flatMap(b=>b.gente.map(g=>g.id)));
   const doTrajeto = new Set(viagens().map(x=>String(x.bus_id||"")));
   // com uma rota aberta, só os ônibus que ela usa
   const daRota = vendoRota() ? new Set(((rotaD||{}).opcoes||[]).flatMap(o=>o.etapas.map(e=>String(e.id||"")))) : null;
-  const exibidos = (d.onibus||[]).filter(b=> daRota ? daRota.has(String(b.id)) :
-    sel.size===0 || sel.has(norm(b.linha)) || doTrajeto.has(String(b.id)) || String(b.id)===String(onibusSel));
+  const exibidos = (d.onibus||[]).filter(b=> comGente[b.id] ? false : daRota ? daRota.has(String(b.id)) :
+    sel.size===0 || sel.has(norm(b.linha)) || doTrajeto.has(String(b.id)) || String(b.id)===String(onibusSel)).concat(Object.values(comGente));
   const vistos = new Set();
   exibidos.forEach(b=>{
     vistos.add(String(b.id));
-    const e = mkOnibus[b.id], z = ehMeu(b) ? 1000 : 0;
+    const e = mkOnibus[b.id], z = ehMeu(b) ? 1000 : b.gente ? 500 : 0;
     if (!e){
       const mk = L.marker([b.lat,b.lon], {icon:busIcon(b, ehMeu(b)), bubblingMouseEvents:false, zIndexOffset:z,
         title:"Linha "+b.linha+", ver a rota"});
-      mk.on("click", ()=>{ if (document.body.dataset.tab !== "mapa") trocarAba("mapa"); selecionarOnibus(b.id); });
+      mk.on("click", ()=>{
+        const x = (mkOnibus[b.id]||{}).b || b;
+        if (document.body.dataset.tab !== "mapa") trocarAba("mapa");
+        if (x.gente && !x.noMapa) abrirViagem(x.viagem); else selecionarOnibus(x.id);   // fora do mapa da cidade não há ônibus a abrir
+      });
       mkOnibus[b.id] = {mk, b};
       camadaOnibus.addLayer(mk);
     } else {
@@ -1477,11 +1511,11 @@ function desenharMapa(){
   });
 
   camadaOutros.clearLayers();
-  const lugares = d.lugares||[];
+  const lugares = (d.lugares||[]).filter(p=>!aBordo.has(p.id));
   lugares.forEach(p=>{
     const idade = p.idade_s!=null ? "Posição de "+(p.idade_s<90 ? "agora" : fmtIdade(p.idade_s)+" atrás") : "";
     L.marker([p.lat,p.lon], {bubblingMouseEvents:false, zIndexOffset:200,
-      icon:icone(`<div class="voce"><i></i>${lugares.length>1 ? etiqueta(p.nome) : ""}</div>`)})
+      icon:icone(`<div class="voce"><i></i>${(d.lugares||[]).length>1 ? etiqueta(p.nome) : ""}</div>`)})
       .bindPopup(popIco(esc(p.nome), idade)).addTo(camadaOutros);
   });
   casaLayer.clearLayers();
@@ -1493,6 +1527,7 @@ function desenharMapa(){
   if (noTrajeto) return desenharTrajeto();
   if (!v || limpo || onibusSel) return;
   const t = v.t, bordo = v.estado === "bordo";
+  if (bordo) linhaRota(t.feito, "r-bus feita", destaqueLayer);
   if ((t.rota||[]).length > 1) linhaRota(t.rota, bordo ? "r-bus" : "r-bus fraca", destaqueLayer);
   if (!bordo && v.b && t.ponto){
     linhaRota(v.b.trecho, "r-bus", destaqueLayer);
@@ -1688,12 +1723,16 @@ function htmlViagem(v){
     const aviso = fim ? fim - 60*(+(est.ajustes||{}).aviso_descer_min||0) : 0;
     const pct = fim && ini && fim > ini ? Math.max(3, Math.min(100, 100*(agoraSrv()-ini)/(fim-ini))) : 0;
     const contato = esc(r.contato_nome||""), nota = !contato ? "" : r.contato==="enviado" ? `${contato} já sabe a hora em que você chega.` : r.contato==="falhou" ? `Não consegui avisar ${contato}.` : "";
+    const bp = r.bordo_pos||{}, idade = bp.ts ? agoraSrv()-bp.ts : 0;
+    const parou = (mapaD.onibus||[]).some(x=>String(x.id)===String(r.bus_id) && x.sem_sinal), de = idade < 90 ? "agora" : fmtIdade(idade)+" atrás";
+    const mudo = bp.so_celular ? `A ${esc(linha)} está sem sinal. O mapa segue pelo ${quem ? "celular de "+esc(quem) : "seu celular"}, com a posição de ${de}.`
+      : parou ? `A ${esc(linha)} está sem sinal. O mapa mostra a última posição dela, de ${de}.` : "";
     return cab(quem ? `${esc(quem)} está no ônibus` : "Você está no ônibus") +
       `<div class="hero">${m==null ? "No ônibus" : m < 1 ? "Desça agora" : m < 60 ? `Desça em ${m} min` : `Desça às ${fmtHora(fim)}`}</div>
       <p class="meta sub">${para ? "Em "+esc(para) : ""}${fim ? `, às ${fmtHora(fim)}` : ""}.${r.faltam ? ` ${r.faltam===1 ? "Falta 1 parada" : `Faltam ${r.faltam} paradas`}.` : ""}</p>
       ${pct ? `<div class="prog"><i style="width:${pct.toFixed(1)}%"></i></div><div class="fita" style="margin:0"><div class="h"><span><b>${fmtHora(ini)}</b> subiu</span>${
         aviso > agoraSrv() && aviso < fim ? `<span>aviso às <b>${fmtHora(aviso)}</b></span>` : ""}<span><b>${fmtHora(fim)}</b> descer</span></div></div>` : ""}
-      ${nota ? caixa("bell", nota) : ""}
+      ${mudo && !semDados() ? caixa("ale", mudo, "am") : ""}${nota ? caixa("bell", nota) : ""}
       <div class="bts">${contato && !r.contato ? botaoResposta(v,"AVISAR","Avisar "+contato) : ""}${botaoResposta(v,"DESCI","Já desci",true)}</div>${erro}
       ${(r.proximas||[]).length ? `<div class="sec">Próximas paradas</div>${r.proximas.map((p,i)=>`<div class="pr"><div class="lh"><span class="c">${esc(ruaComNumero(p.nome))}</span><span class="fim">${
         p.eta_min < 1 ? "agora" : Math.round(p.eta_min)+" min"}</span></div>${i===r.faltam-1 ? '<div class="meta">Desça aqui</div>' : ""}</div>`).join("")}` : ""}`;
@@ -1746,7 +1785,7 @@ function enquadrarViagem(){
   if (v.estado !== "bordo" && t.pos) pts.push([t.pos.lat,t.pos.lon]);
   if (v.estado === "bordo") pts.push(...(t.rota||[]));
   else if (t.ponto) pts.push([t.ponto.lat,t.ponto.lon], ...((v.b && v.b.trecho)||[]));
-  const bus = mkOnibus[v.bus_id]; if (bus) pts.push([bus.b.lat, bus.b.lon]);
+  const bus = mkOnibus[v.estado === "bordo" ? idBordo(v.r) : v.bus_id]; if (bus) pts.push([bus.b.lat, bus.b.lon]);
   if (pts.length) requestAnimationFrame(()=>mapa.fitBounds(L.latLngBounds(pts), {...margensMapa(painelPontos()), maxZoom:16}));
 }
 
@@ -1849,7 +1888,8 @@ function ondeEstou(){
   pontosPertoDeMim();
   if (mapaD) desenharMapa();
   const l = ((mapaD||{}).lugares||[]).find(p=>p.nome===(pontosD||{}).pessoa) || ((mapaD||{}).lugares||[])[0];
-  const pos = l ? [l.lat,l.lon] : (pontosD||{}).pos;
+  const bus = l && Object.values(onibusComGente(mapaD)).find(b=>b.gente.some(g=>g.id===l.id)), onde = bus || l;
+  const pos = onde ? [onde.lat,onde.lon] : (pontosD||{}).pos;
   if (pos) mapa.fitBounds(L.latLngBounds([pos]), {...margensMapa(painelPontos()), maxZoom:16});
 }
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.537.0
+
+- **Você dentro do ônibus**: quando o App percebe que você embarcou, a bolinha azul e o ônibus viram um marcador só,
+  o da linha com a sua inicial na borda. Ele fica na posição mais avançada entre o ônibus e o celular.
+- O trecho já percorrido fica apagado e o que falta até descer fica forte.
+- Duas pessoas no mesmo ônibus aparecem no mesmo marcador, com as duas iniciais.
+- Se o ônibus ficar sem sinal, o marcador segue pelo celular, com o aviso "pelo celular" no mapa e no cartão. Ao
+  descer, a bolinha azul volta.
+- Nenhuma consulta a mais à cidade.
+
 ## 0.535.0
 
 - **Quatro abas com nome**: Agora, Trajetos, Linhas e Mais, no lugar de seis ícones. Linhas junta Ônibus e Memória.

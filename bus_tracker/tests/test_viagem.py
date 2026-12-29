@@ -1061,6 +1061,36 @@ def test_painel_conta_as_paradas_ate_descer(mundo):
             assert abs(etas[-1] - max(chega, 0)) <= 1
 
 
+@pytest.mark.parametrize("trava", [None, 4900])
+def test_mapa_a_bordo_tem_uma_posicao_so(mundo, trava):
+    """Pessoa e ônibus num marcador só: não volta para trás e segue pelo celular sem sinal."""
+    m = mundo()
+    base, vistos = viagem_completa(m, 60), []
+    rota = api.rota_do_itinerario(7)
+
+    def passo(s):
+        base(s)
+        if trava and "b1" in m.bus:
+            m.bus["b1"] = min(m.bus["b1"], trava)
+        r = m.motor.rastreios.get("t1")
+        if s and r and r.get("bordo_pos"):
+            pub = m.motor.estado_publico()
+            t = next(x for x in pub["trajetos"] if x["id"] == "t1")
+            pos = r["bordo_pos"]
+            vistos.append((pos["so_celular"], rota.projetar((pos["lat"], pos["lon"]))[0], 1000 + s * 25 / 3.6))
+            json.dumps(pub)
+            if t["rota"] and t["feito"]:
+                assert t["feito"][-1] == t["rota"][0]        # os dois trechos se encontram no marcador
+                assert geo.haversine(t["rota"][0], (pos["lat"], pos["lon"])) < 60
+    m.rodar(hora(6, 20), hora(6, 45), passo)
+    assert len(vistos) > 10
+    s = [x for _, x, _ in vistos]
+    assert all(b >= a - 60 for a, b in zip(s, s[1:]))
+    assert any(c for c, _, _ in vistos) == bool(trava)
+    # mesmo com o ônibus travado no mapa, o marcador chega perto do destino
+    assert max(s) > 9000
+
+
 def test_ja_desci_encerra_ou_anota_no_diario(mundo):
     m = mundo()
     base = viagem_completa(m, 60)
