@@ -25,6 +25,8 @@ import aprendizado
 import avisos
 import diario
 import geo
+import lugares
+import planejador
 import pontos
 import saidas
 import siumobile as api
@@ -291,8 +293,17 @@ class Handler(BaseHTTPRequestHandler):
                     continue
             paradas.sort(key=lambda x: x["dist"])
             return self._json({"ok": True, "raio": raio, "paradas": paradas})
-        if caminho in ("/api/pontos", "/api/ponto"):
+        if caminho in ("/api/pontos", "/api/ponto", "/api/paradas_area", "/api/rota"):
             return self._pontos(caminho, parse_qs(urlparse(self.path).query))
+        if caminho == "/api/lugares":
+            q = parse_qs(urlparse(self.path).query)
+            texto = (q.get("q") or [""])[0].strip()
+            if not texto:
+                return self._json({"ok": True, "lugares": lugares.salvos(motor)})
+            if not q.get("buscar"):
+                return self._json({"ok": True, "lugares": lugares.conhecidos(motor, texto)})
+            achados, falhou = lugares.buscar(texto, lugares.centro(motor, pontos._pessoa(motor, None)[0]))
+            return self._json({"ok": not falhou, "lugares": achados})
         if caminho == "/api/log":
             return self._json({"log": list(motor.log), "diag": list(motor.log_diag)})
         if caminho == "/api/diario":
@@ -311,8 +322,16 @@ class Handler(BaseHTTPRequestHandler):
             return self._erro("informe lat/lon")
         if caminho == "/api/pontos":
             return self._json(pontos.proximos(self.motor, um("pessoa"), lugar))
+        if not lugar:
+            return self._erro("informe o lugar")
+        if caminho == "/api/paradas_area":
+            raio = int(um("raio")) if um("raio").isdigit() else 1000
+            return self._json(pontos.na_area(self.motor, *lugar, max(200, min(raio, 6000))))
+        if caminho == "/api/rota":
+            sair = float(um("sair")) if re.fullmatch(r"\d{9,11}", um("sair")) else None
+            return self._json(planejador.planejar(self.motor, lugar, pid=um("pessoa"), sair=sair))
         cods = [c for c in um("cods").split(",") if c.isdigit()][:4]
-        if not cods or not lugar:
+        if not cods:
             return self._erro("informe o ponto")
         return self._json(pontos.ponto(self.motor, cods, *lugar, um("nome"), um("pessoa")))
 

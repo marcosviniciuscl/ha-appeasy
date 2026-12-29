@@ -35,6 +35,25 @@ No ponto escolhido:
 
 Feriados nacionais, e os locais de Feira de Santana, contam como domingo.
 
+## Rota até um lugar
+
+Toque em **Para onde você vai?** no alto do **Mapa**. Dá para escolher uma zona do Home
+Assistant, um ponto, um endereço ou um lugar no mapa. O endereço só sai do App quando você
+toca em buscar: ele vai para a busca do OpenStreetMap (Nominatim). Muitos números de casa não
+estão no mapa; nesse caso a lista avisa, e a rota vai até a rua.
+
+O App sugere até 5 opções, diretas ou com uma troca, e ir a pé quando é perto. Toque em uma
+para ver cada etapa. A confiança vem de onde saiu o número:
+
+- **Espera**: alta com o ônibus visto ao vivo ou com um horário que quase sempre se repete;
+  média com a previsão da cidade; baixa com hora só anunciada, pouco aprendizado ou troca
+  apertada.
+- **Tempo no ônibus**: alta com 3 ou mais viagens medidas naquele horário; baixa quando é só
+  uma conta pela distância.
+
+Linhas não marcadas em **Ônibus** só entram com a previsão da cidade, que cobre os próximos
+minutos. Para sair mais tarde, valem só as linhas marcadas, pelo que o App aprendeu.
+
 ## Trajetos e caminhada
 
 Na aba **Trajetos** você cadastra **quais ônibus cada pessoa pega**, em **quais

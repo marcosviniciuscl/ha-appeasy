@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.525.0
+## 0.526.0
 
 - **Hora de sair com antecedência**: "Saia às 17:34 (em 5 min) para pegar a 059", contando a
   caminhada. Pode chegar um pouco antes de você ficar livre. O "Saia agora" continua. O
@@ -18,6 +18,18 @@
 - **Últimos 7 dias**: espera média, viagem mais rápida e quanto a previsão errou, em Ajustes
   e num resumo sem som no sábado de manhã.
 - O último ônibus e a linha sem ônibus precisam de 3 dias parecidos gravados.
+
+## 0.525.0
+
+- **Para onde você vai?**: digite um endereço, escolha um lugar salvo ou toque no mapa. O
+  App monta a rota: quando sair, até qual ponto andar, quanto esperar, qual ônibus pegar,
+  onde descer e a hora de chegar, com até uma troca de ônibus. Dá para escolher outra hora.
+- **Confiança de cada parte**: a espera e o tempo no ônibus mostram confiança alta, média ou
+  baixa, e o motivo. A da rota é a da parte menos certa.
+- **Pontos no mapa**: de longe aparecem só os mais perto de você. Aproximando, entram os das
+  suas linhas e depois os outros, sem um cobrir o outro. Com uma rota, um ônibus ou um ponto
+  aberto, os demais somem.
+- O endereço digitado só é enviado, ao OpenStreetMap, quando você toca em buscar.
 
 ## 0.524.0
 
