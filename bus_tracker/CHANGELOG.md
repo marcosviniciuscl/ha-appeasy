@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.525.1
+
+- **Mapa mais limpo**: só os pontos onde dá para pegar um ônibus que está na lista têm
+  etiqueta, com o número das linhas. Os demais são pontinhos discretos, só bem de perto.
+- **Lista por ônibus**: cada linha e destino aparece uma vez, no ponto mais perto a pé, com
+  o próximo horário e o seguinte. Os pontos ficam em "Ver os pontos perto".
+- A lista procura também o ponto mais perto de cada sentido das suas linhas, mesmo quando
+  há outros pontos no caminho.
+
 ## 0.525.0
 
 - **Para onde você vai?**: digite um endereço, escolha um lugar salvo ou toque no mapa. O

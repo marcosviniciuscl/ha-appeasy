@@ -334,18 +334,25 @@
   #pontos-sheet .topo{display:flex;align-items:center;gap:10px}
   #pontos-sheet .topo>div{flex:1;min-width:0}
   #pontos-sheet .topo .meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .pt-card,.pt-row{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;color:inherit;
+  .pt-row{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;color:inherit;
                    font:inherit;text-align:left;padding:0}
-  .pt-card{background:var(--card2);border-radius:16px;padding:12px;margin-top:9px;cursor:pointer}
-  .pt-card.um{background:rgba(245,165,36,.13);box-shadow:inset 0 0 0 1.5px var(--acento)}
-  .pt-card:active,button.pt-row:active{opacity:.7}
-  .pt-pe{flex:0 0 48px;text-align:center;font-weight:700;font-size:19px;line-height:1.05}
-  .pt-pe small{display:block;font-size:11px;font-weight:500;color:var(--txt2);margin-top:2px}
+  button.pt-row:active{opacity:.7}
+  .pt-lin{padding:13px 0}
+  .pt-lin .pt-l{min-width:50px;text-align:center}
+  .pt-lin .pt-n,.pt-lin .pt-m .meta{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pt-lin .pt-m .meta{margin-top:2px}
+  .pt-vivo{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);margin-right:5px;vertical-align:2px}
+  .pt-mais{display:flex;align-items:center;justify-content:space-between;width:100%;border:0;border-top:1px solid var(--linha);
+           background:none;color:var(--txt2);font:inherit;font-size:14px;font-weight:600;padding:13px 0;cursor:pointer}
+  .pt-mais .ic{width:18px;height:18px;transform:rotate(-90deg)}
+  .pt-mais.on .ic{transform:rotate(90deg)}
+  .pt-out{display:flex;justify-content:space-between;gap:12px;width:100%;border:0;background:none;color:inherit;font:inherit;
+          font-size:14.5px;text-align:left;padding:9px 0;cursor:pointer}
+  .pt-out span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pt-out .meta{flex:0 0 auto}
   .pt-m{flex:1;min-width:0}
   .pt-n{font-weight:650;font-size:15px;line-height:1.25;overflow:hidden;display:-webkit-box;
         -webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
-  .pt-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-  .pt-tag{font-size:12.5px;background:var(--card);border:1px solid var(--linha);border-radius:8px;padding:2px 7px}
   .pt-l{background:#12151a;color:#fff;font-weight:700;font-size:15px;border-radius:9px;padding:5px 9px;flex:0 0 auto;
         border:1px solid rgba(255,255,255,.16)}
   .pt-row{padding:11px 0;border-top:1px solid var(--linha)}
@@ -369,12 +376,11 @@
   .pt-pes{display:flex;gap:6px;overflow:auto;margin-top:10px}
   .pt-pes .chip{padding:6px 11px;font-size:12.5px;flex:0 0 auto}
   .pontomark{position:relative;width:0;height:0}
-  .pontomark i{position:absolute;left:-8px;top:-8px;width:16px;height:16px;border-radius:50%;background:#fff;
-               border:3px solid #12151a;box-shadow:0 2px 6px rgba(0,0,0,.4)}
+  .pontomark i{position:absolute;left:-3.5px;top:-3.5px;width:7px;height:7px;border-radius:50%;background:#5b6472;opacity:.55}
+  .pontomark b{position:absolute;transform:translate(-50%,-50%);background:#12151a;color:#fff;font-size:12px;font-weight:700;
+               line-height:1;padding:6px 9px;border-radius:999px;white-space:nowrap;box-shadow:0 2px 8px rgba(0,0,0,.28),0 0 0 1.5px rgba(255,255,255,.85)}
   .pontomark::before{content:"";position:absolute;left:-17px;top:-17px;width:34px;height:34px}   /* área do toque */
-  .pontomark.mini i{left:-5px;top:-5px;width:10px;height:10px;border-width:2px}
-  .pontomark.outra i{border-color:#6b7280}
-  .pontomark.sel i{left:-13px;top:-13px;width:26px;height:26px;background:#12151a;border:7px solid var(--acento);
+  .pontomark.sel i{left:-13px;top:-13px;width:26px;height:26px;background:#12151a;border:7px solid var(--acento);opacity:1;
                    outline:2px solid #fff}
 
   /* ---------- rota até um lugar ---------- */
@@ -838,7 +844,7 @@ let paradasSelList = [], paradasSelLinha = "";
 let rotaSelMarkers = [], focoParadaMk = null;
 let pontosLayer, pontosD = null, pontoSel = null, pontoD = null;   // lista, ponto aberto e o que vem nele
 let pontosCentro = null, pontosFechado = false, pontosMin = false, pontosSeq = 0, pontosVez = 0;
-let pontosPessoa = "", pontosErro = false;
+let pontosPessoa = "", pontosErro = false, pontosTodos = false, pontosOutros = [];
 let paradasLayer, areaD = [], areaChave = null, areaTimer = null, mapaMexido = false;
 let rotaLayer, rotaDest = null, rotaD = null, rotaSel = null, rotaSair = null, rotaSeq = 0, rotaErro = false;
 let marcandoRota = false;
@@ -1842,31 +1848,44 @@ function desenharPontos(){
   }
   if (pontoSel) marcaPonto(pontoSel, " sel", pontosLayer);
 }
-function marcaPonto(p, cls, camada){
+function marcaPonto(p, cls, camada, etiqueta){
   return L.marker([p.lat,p.lon], {bubblingMouseEvents:false, title:nomeBonito(p.nome), zIndexOffset: cls===" sel" ? 500 : -500,
-    icon:L.divIcon({className:"", iconSize:[0,0], html:`<div class="pontomark${cls}"><i></i></div>`})}).addTo(camada);
+    icon:L.divIcon({className:"", iconSize:[0,0], html:`<div class="pontomark${cls}">${etiqueta ? `<b>${etiqueta}</b>` : "<i></i>"}</div>`})}).addTo(camada);
 }
-/* pontos no mapa sem poluir: de longe só os mais perto da pessoa; aproximando entram os das
-   linhas dela e depois os outros, nunca um em cima do outro. Com ônibus, ponto ou rota
-   abertos, some tudo o que não é deles. */
+/* no mapa, só os pontos onde pegar o que está na lista, com o número das linhas. Os demais são
+   pontinhos discretos e só aparecem bem de perto. Com ônibus, ponto ou rota abertos, somem. */
+const Z_PONTINHOS = 16;
+function pontosDaLista(){
+  if (!pontosD || !pontosD.ok) return [];
+  const usados = {};
+  pontosD.por_linha.forEach(g=>{ (usados[g.ponto] = usados[g.ponto] || new Set()).add(g.linha); });
+  return Object.entries(usados).map(([i, ls])=>({...pontosD.pontos[i], linhas:[...ls]}));
+}
 function desenharParadas(){
   if (!paradasLayer) return;
   paradasLayer.clearLayers();
   if (onibusSel || rotaDest || marcandoDestino || marcandoRota || vendoPonto()) return;
   const z = mapa.getZoom(), vis = mapa.getBounds().pad(.05), postos = [];
-  const folga = z >= 15.5 ? 26 : 32;
-  const perto = z >= 13 && pontosD && pontosD.ok ? pontosD.pontos.map(p=>({...p, minha:true, perto:true})) : [];
-  const area = z >= 14 ? areaD.filter(p=>p.minha || z >= 15.5) : [];
-  [...perto, ...area.filter(p=>p.minha), ...area.filter(p=>!p.minha)].forEach(p=>{
-    if (!vis.contains([p.lat,p.lon])) return;
+  const cabe = (p, dx, dy)=>{
+    if (!vis.contains([p.lat,p.lon])) return false;
     const q = mapa.latLngToContainerPoint([p.lat,p.lon]);
-    if (postos.some(o=>o.distanceTo(q) < folga)) return;
-    postos.push(q);
-    marcaPonto(p, (z < 15.5 && !p.perto ? " mini" : "") + (p.minha ? "" : " outra"), paradasLayer).on("click", ()=>abrirPonto(p));
+    if (postos.some(o=>Math.abs(o.x-q.x) < dx && Math.abs(o.y-q.y) < dy)) return false;
+    return postos.push(q);
+  };
+  // dois lados da rua viram uma etiqueta só, com as linhas dos dois
+  const juntos = [];
+  pontosDaLista().forEach(p=>{
+    const j = juntos.find(x=>distM([x.lat,x.lon],[p.lat,p.lon]) < 60);
+    if (j) j.linhas = [...new Set([...j.linhas, ...p.linhas])]; else juntos.push(p);
   });
+  if (z >= 12) juntos.forEach(p=>{
+    if (cabe(p, 64, 28)) marcaPonto(p, "", paradasLayer, p.linhas.slice(0,3).map(esc).join(" · ")+(p.linhas.length > 3 ? " +" : ""))
+      .on("click", ()=>abrirPonto(p));
+  });
+  if (z >= Z_PONTINHOS) areaD.forEach(p=>{ if (cabe(p, 22, 22)) marcaPonto(p, "", paradasLayer).on("click", ()=>abrirPonto(p)); });
 }
 async function carregarArea(){
-  if (!mapa || mapa.getZoom() < 14 || document.hidden || rotaDest || document.body.dataset.tab !== "mapa") return;
+  if (!mapa || mapa.getZoom() < Z_PONTINHOS || document.hidden || rotaDest || document.body.dataset.tab !== "mapa") return;
   const c = mapa.getCenter(), raio = Math.min(6000, Math.round(c.distanceTo(mapa.getBounds().getNorthEast())*1.2));
   // a área já carregada ainda cobre a tela
   if (areaChave && raio <= areaChave.raio && c.distanceTo(areaChave.c) < areaChave.raio*.15 && raio > areaChave.raio*.4) return;
@@ -1878,7 +1897,7 @@ async function carregarArea(){
 /* ao abrir, mostra a pessoa e os pontos dela em vez da cidade inteira */
 function enquadrarPerto(){
   if (mapaMexido || onibusSel || rotaDest || rastreiosLive.length || !pontosD || !pontosD.ok || !pontosD.pos) return;
-  const pts = [pontosD.pos, ...pontosD.pontos.slice(0,3).map(p=>[p.lat,p.lon])];
+  const pts = [pontosD.pos, ...(pontosDaLista().length ? pontosDaLista() : pontosD.pontos).slice(0,3).map(p=>[p.lat,p.lon])];
   mapa.fitBounds(L.latLngBounds(pts), {...margensMapa(painelPontos()), maxZoom:16});
 }
 function margensMapa(painel){
@@ -1886,10 +1905,10 @@ function margensMapa(painel){
   return {paddingTopLeft:[cel ? 40 : 130, 124],
           paddingBottomRight:[cel ? 70 : 470, (cel && aberto ? innerHeight - painel.getBoundingClientRect().top : 0) + 30]};
 }
-function ptPe(pe, longe){
-  if (!pe) return `${fmtDist(longe).replace(" ", "<small>")}</small>`;
-  return pe.no_ponto ? "0<small>você está aqui</small>" : `${Math.max(1, Math.round(pe.min))}<small>min a pé</small>`;
-}
+const pePerto = p => p.pe ? (p.pe.no_ponto ? "você está aqui" : Math.max(1, Math.round(p.pe.min))+" min a pé")
+  : "a "+fmtDist(pontosD.pos ? distM(pontosD.pos,[p.lat,p.lon]) : p.alvo_m);
+/* "Av. Tal, 939-961 - Bairro" vira "Av. Tal" */
+const ruaDoPonto = s => nomeBonito(s).replace(/\s+-\s+[^-]*$/, "").replace(/,\s*\d.*$/, "") || nomeBonito(s);
 function ptIdade(d){
   if (d.pos == null) return "Sem a sua posição";
   return d.idade_s != null && d.idade_s >= 90 ? "Sua posição é de "+fmtIdade(d.idade_s)+" atrás" : "Sua posição é de agora";
@@ -1901,28 +1920,49 @@ function renderPontos(){
 function htmlPontos(){
   const d = pontosD;
   const topo = (t, sub, bt="") => `<div class="topo"><div><h2><span class="t">${t}</span></h2><div class="meta">${sub}</div></div>${bt}</div>`;
-  if (!d) return topo("Pontos perto de você", pontosErro ? "Não deu para carregar. Tento de novo em instantes." : "Procurando…");
+  if (!d) return topo("Ônibus perto de você", pontosErro ? "Não deu para carregar. Tento de novo em instantes." : "Procurando…");
   const area = '<button class="bt sec sm" type="button" onclick="pontosNaArea()">Buscar nesta área do mapa</button>';
   if (!d.ok) return topo("Pontos perto", d.sem_posicao ? "Sem a sua posição no Home Assistant" : "Não deu para carregar agora") +
     `<div class="corpo"><div class="row">${area}</div></div>`;
-  const p0 = d.pontos[0], b0 = p0 && p0.vindo[0];
+  const g0 = d.por_linha[0];
   // é o que se lê com a gaveta recolhida
-  const resumo = b0 ? `${esc(b0.linha)} em ${ptTexto(b0.eta_min)} no ponto mais perto` : "Nada vindo no ponto mais perto";
-  const cards = d.pontos.map((p, i)=>{
-    const tags = p.vindo.map(o=>`<span class="pt-tag"><b>${esc(o.linha)}</b> ${ptTexto(o.eta_min)}</span>`).join("")
-      || (p.depois[0] ? `<span class="pt-tag">Nada vindo. <b>${esc(p.depois[0].linha)}</b> costuma passar ~${ptHora(p.depois[0].min)}</span>`
-                      : '<span class="meta">Nada vindo agora</span>');
-    return `<button type="button" class="pt-card${i?"":" um"}" onclick="abrirPonto(pontosD.pontos[${i}])">
-      <span class="pt-pe">${ptPe(p.pe, d.pos ? distM(d.pos,[p.lat,p.lon]) : p.alvo_m)}</span>
-      <span class="pt-m"><span class="pt-n">${esc(nomeBonito(p.nome))}</span><span class="pt-tags">${tags}</span></span></button>`;
-  }).join("") || '<div class="vazio">Nenhum ponto a menos de 3 km daqui.</div>';
+  const resumo = !g0 ? "Nenhum ônibus previsto agora" : g0.vindo[0] ? `${esc(g0.linha)} em ${ptTexto(g0.vindo[0].eta_min)}`
+    : `${esc(g0.linha)} costuma passar ~${ptHora(g0.depois.min)}`;
+  const lin = d.por_linha.slice(0, pontosTodos ? 99 : 4).map(ptLinha).join("")
+    || `<div class="vazio">${d.pontos.length ? "Nada vindo nos pontos perto daqui." : "Nenhum ponto a menos de 3 km daqui."}</div>`;
+  // os dois lados da rua são uma linha só
+  const outros = [];
+  d.pontos.forEach(p=>{
+    const nome = ruaDoPonto(p.nome), j = outros.find(x=>x.rua === nome && distM([x.lat,x.lon],[p.lat,p.lon]) < 60);
+    if (j) j.cods = [...j.cods, ...p.cods]; else outros.push({...p, rua:nome});
+  });
+  // a mesma rua duas vezes: aí o número ajuda
+  const vezes = {};
+  outros.forEach(p=>{ vezes[p.rua] = (vezes[p.rua]||0)+1; });
+  outros.forEach(p=>{ if (vezes[p.rua] > 1) p.rua = nomeBonito(p.nome).replace(/\s+-\s+[^-]*$/, ""); });
+  pontosOutros = outros;
+  const cards = lin + (outros.length ? `<button type="button" class="pt-mais${pontosTodos?" on":""}" onclick="pontosTodos=!pontosTodos; renderPontos()">
+      <span>${pontosTodos ? "Mostrar menos" : d.por_linha.length > 4 ? "Ver tudo e os pontos perto" : "Ver os pontos perto"}</span><svg class="ic" viewBox="0 0 24 24"><use href="#ic-back"/></svg></button>` : "")
+    + (pontosTodos ? outros.map((p,i)=>`<button type="button" class="pt-out" onclick="abrirPonto(pontosOutros[${i}])">
+      <span>${esc(p.rua)}</span><span class="meta">${pePerto(p)}</span></button>`).join("") : "");
   const pes = (est.pessoas||[]).filter(p=>p.ativo!==false);
   const quem = pes.length > 1 && !d.centro ? `<div class="pt-pes">${pes.map((p,i)=>
     `<span class="chip${p.nome===d.pessoa?" on":""}" onclick="trocarPessoaPontos(est.pessoas.filter(p=>p.ativo!==false)[${i}].id)">${esc(p.nome)}</span>`).join("")}</div>` : "";
-  return topo(d.centro ? "Pontos nesta área" : "Pontos perto de você", resumo) + `<div class="corpo">
+  return topo(d.centro ? "Ônibus nesta área" : "Ônibus perto de você", resumo) + `<div class="corpo">
     ${quem}${d.aviso ? `<div class="pt-aviso">${esc(d.aviso)}</div>` : ""}${cards}
-    <div class="row">${area}${d.centro ? '<button class="bt sm" type="button" onclick="pontosPertoDeMim()">Perto de mim</button>' : ""}</div>
-    <p class="hint" style="margin-top:10px">${ptIdade(d)}.</p></div>`;
+    <div class="row">${pontosTodos || d.centro ? area : ""}${d.centro ? '<button class="bt sm" type="button" onclick="pontosPertoDeMim()">Perto de mim</button>' : ""}</div>
+    ${d.idade_s == null || d.idade_s >= 300 ? `<p class="hint" style="margin-top:4px">${ptIdade(d)}.</p>` : ""}</div>`;
+}
+function ptLinha(g){
+  const p = pontosD.pontos[g.ponto], o = g.vindo[0], seg = g.vindo[1];
+  const hora = o ? ptMin(o.eta_min) : "~"+ptHora(g.depois.min);
+  const sub = !o ? {alta:"chance alta", as_vezes:"às vezes", aprendendo:"aprendendo"}[g.depois.situacao]
+    : seg ? `depois ${ptTexto(seg.eta_min)}` : o.ao_vivo ? "ao vivo" : o.hora_saida ? "sai "+o.hora_saida : "previsto";
+  return `<button type="button" class="pt-row pt-lin" onclick="abrirPonto(pontosD.pontos[${g.ponto}])">
+    <span class="pt-l">${esc(g.linha)}</span>
+    <span class="pt-m"><span class="pt-n">${esc(nomeBonito(g.destino)||"Linha "+g.linha)}</span>
+      <span class="meta">${pePerto(p)} · ${esc(ruaDoPonto(p.nome))}</span></span>
+    <span class="pt-t">${hora}<span class="meta">${o && o.ao_vivo ? '<i class="pt-vivo"></i>' : ""}${sub}</span></span></button>`;
 }
 function ptSub(o){
   const t = o.tempo||{};

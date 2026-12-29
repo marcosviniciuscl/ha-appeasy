@@ -80,6 +80,8 @@ segundo detecta embarque, passagem no ponto e chegada.
     ponto não prova nada. A tela mostra a contagem de dias, nunca só um rótulo.
 19. O Nominatim aceita no máximo 1 consulta por segundo e proíbe busca a cada letra. Só
     `buscar=1` em `/api/lugares` sai do App.
+20. O mapa não mostra todos os pontos: o dono achou poluído. Etiqueta só onde pegar o que está
+    na lista (`por_linha`); o resto só aparece bem de perto.
 
 ## Testar
 

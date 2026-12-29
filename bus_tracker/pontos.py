@@ -19,8 +19,9 @@ from siumobile import norm_sigla
 
 log = logging.getLogger("bus_tracker.pontos")
 
-NA_LISTA = 5            # pontos detalhados na lista
-NO_MAPA = 40            # pontos que aparecem no mapa
+NA_LISTA = 5            # pontos mais perto detalhados
+POR_SENTIDO = 1         # e os mais perto de cada sentido das linhas marcadas
+MAX_LISTA = 10
 RAIO_M = 3000
 FIM_M = 150             # a menos que isso do fim, a linha termina ali
 MESMO_LUGAR_M = 60      # chegada e saída do mesmo terminal
@@ -262,6 +263,31 @@ def _situacao_leitura(motor, falhou):
     return ""
 
 
+def _por_linha(lugares):
+    """O que dá para pegar, uma vez por linha e destino, no ponto mais perto a pé.
+
+    [{linha, destino, ponto: índice em `lugares`, vindo: [até 3], depois}]; quem lê quer o
+    ônibus, e o mesmo ônibus passa em vários dos pontos perto.
+    """
+    grupos = {}
+    for i, x in enumerate(lugares):
+        pe = (x["pe"] or {}).get("min", 0)
+        for o in x["vindo"]:
+            if o["eta_min"] < pe - 1:
+                continue                    # não dá tempo de chegar a pé
+            g = grupos.setdefault((o["linha"], o["destino"]), {
+                "linha": o["linha"], "destino": o["destino"], "ponto": i, "vindo": [], "depois": None})
+            if g["ponto"] == i and len(g["vindo"]) < 3:
+                g["vindo"].append(o)
+    for i, x in enumerate(lugares):
+        for h in x["depois"]:
+            if h["em_min"] >= (x["pe"] or {}).get("min", 0):
+                grupos.setdefault((h["linha"], h["destino"]), {
+                    "linha": h["linha"], "destino": h["destino"], "ponto": i, "vindo": [], "depois": h})
+    return sorted(grupos.values(), key=lambda g: g["vindo"][0]["eta_min"] if g["vindo"]
+                  else g["depois"]["em_min"])
+
+
 def proximos(motor, pid=None, centro=None):
     """Pontos mais perto da pessoa ou, com `centro`, de um lugar do mapa."""
     pos, idade, nome = _pessoa(motor, pid)
@@ -280,6 +306,10 @@ def proximos(motor, pid=None, centro=None):
     agora, falhas = _agora(motor), []
 
     lista = lugares[:NA_LISTA]
+    for li in linhas:           # o ponto mais perto de cada sentido pode não estar entre eles
+        cods = {str(p["cod"]) for p in li["paradas"] if p["s"] <= li["rota"].comprimento - FIM_M}
+        serve = [x for x in lugares if cods & set(x["cods"])][:POR_SENTIDO]
+        lista += [x for x in serve if x not in lista and len(lista) < MAX_LISTA]
     andando = list(_pool.map(lambda x: _a_pe(motor, pos, x), lista))
     for x, pe in zip(lista, andando):
         passam = _passam(linhas, x["cods"])
@@ -287,13 +317,14 @@ def proximos(motor, pid=None, centro=None):
         falhas.append(falhou)
         x["pe"] = {k: v for k, v in pe.items() if k != "caminho"} if pe else None
         x["vindo"] = [o for o in vindo if not o["termina"] and not o["no_terminal"]
-                      and o["eta_min"] is not None][:3]
-        x["depois"] = _depois(motor, passam, vindo, agora)[:1] if not x["vindo"] else []
+                      and o["eta_min"] is not None][:6]
+        x["depois"] = _depois(motor, passam, vindo, agora)
     if not centro:
         lista.sort(key=lambda x: x["pe"]["dist_m"] if x["pe"] else x["alvo_m"] * 2)
     return {"ok": True, "pessoa": nome, "idade_s": None if idade is None else round(idade),
-            "pos": pos, "centro": centro, "pontos": lista, "aviso": _situacao_leitura(motor, any(falhas)),
-            "mapa": [{k: x[k] for k in ("cods", "nome", "lat", "lon")} for x in lugares[:NO_MAPA]]}
+            "pos": pos, "centro": centro, "pontos": lista,
+            "por_linha": _por_linha(lista),
+            "aviso": _situacao_leitura(motor, any(falhas))}
 
 
 def na_area(motor, lat, lon, raio):

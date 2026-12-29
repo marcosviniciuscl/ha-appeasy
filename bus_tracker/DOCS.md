@@ -19,9 +19,13 @@ qualquer outra cidade que use o mesmo sistema por configuração manual.
 
 ## Pontos perto de você
 
-A gaveta de baixo do **Mapa** lista os pontos mais próximos da sua posição no Home
-Assistant. Arraste para baixo para recolher; o botão do alfinete fecha e reabre. **Buscar
-nesta área do mapa** procura em outro lugar, e tocar num ponto do mapa também o abre.
+A gaveta de baixo do **Mapa** lista os ônibus que dá para pegar perto de você, um por linha e
+destino, no ponto mais perto a pé. O que passa antes de dar tempo de chegar fica de fora.
+**Ver os pontos perto** abre a lista de pontos e a busca em outra área do mapa. Arraste para
+baixo para recolher; o botão do alfinete fecha e reabre.
+
+No mapa, só esses pontos têm etiqueta, com o número das linhas. Os demais são pontinhos
+discretos, que aparecem bem de perto. Tocar em qualquer um abre o ponto.
 
 No ponto escolhido:
 

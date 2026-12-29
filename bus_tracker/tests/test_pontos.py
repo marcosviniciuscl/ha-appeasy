@@ -191,3 +191,25 @@ def test_feriado_conta_como_domingo():
     assert [saidas.tipo_do_dia(date(2027, 1, 1) + timedelta(days=i)) for i in range(4)] == [2, 1, 2, 0]
     assert feriados.eh_feriado(date(2027, 3, 26)) and not feriados.eh_feriado(date(2027, 3, 25))
     assert feriados.eh_feriado(date(2026, 4, 3))         # sexta-feira santa
+
+
+def test_por_linha_mostra_cada_onibus_uma_vez_no_ponto_mais_perto(m):
+    """Os mesmos ônibus passam em todos os pontos da rua: vale o ponto mais perto a pé."""
+    m.bus = {"perto": 3700, "longe": 1000, "atras": 200}
+    m.motor.ciclo()
+    r = pontos.proximos(m.motor)
+    assert len(r["pontos"]) >= 5
+    (g,) = [g for g in r["por_linha"] if g["linha"] == "001"]
+    assert r["pontos"][g["ponto"]]["nome"] == "P4000"
+    assert g["vindo"][0]["id"] == "longe"       # o "perto" passa antes de dar tempo de chegar
+
+
+def test_por_linha_sem_nada_vindo_usa_o_aprendido(m):
+    dias = dias_uteis(4)
+    olhar(dias)
+    for d in dias:
+        viagem_as(d, 13, 20)
+    m.motor.ciclo()
+    r = pontos.proximos(m.motor)
+    (g,) = r["por_linha"]
+    assert g["vindo"] == [] and g["depois"]["situacao"] == "alta"
