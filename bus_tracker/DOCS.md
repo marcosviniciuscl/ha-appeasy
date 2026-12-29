@@ -130,17 +130,20 @@ Cada trajeto tem um **tipo de horário** (padrão *fico livre*):
 | **Fico livre** | a hora que você fica disponível | pega o **próximo ônibus** no ponto mais próximo depois disso |
 | **Quero chegar** | a hora que você quer chegar | acha o **melhor horário para sair** e o ônibus que ainda chega a tempo |
 
-O ponto de embarque é sempre o **ponto mais próximo que o ônibus (indo ao
-destino) atende** — a **parada oficial** mais perto ou, quando não há parada
-oficial por perto, o **ponto do traçado onde o ônibus passa**. Ele não muda
-enquanto você espera; quando o ônibus passa, o próximo que vier assume o
-destaque. A parada oficial é preferida quando não fica muito mais longe que o
-ponto do traçado.
+O ponto de embarque é escolhido **para cada ônibus**, entre as paradas mais perto de
+você por onde ele ainda vai passar: ganha a que dá mais folga entre você chegar e ele
+passar. Se várias dão tempo de sobra, fica a que pede menos caminhada. O **mapa e o
+aviso usam sempre o mesmo ponto**, que só muda se outro ficar claramente melhor. Um
+ponto escolhido por você no trajeto é sempre respeitado.
+
+Às vezes falta no mapa de ruas a travessia de uma avenida, e um ponto do outro lado
+parece longe. Quando você está na rua do ônibus e a volta é absurda, o App usa a linha
+reta com folga, mais 1,5 min para atravessar. Em **via expressa** vale sempre a rota do mapa.
+O tipo da rua vem do OpenStreetMap, só com a posição do ponto.
 
 Com isso o App calcula e mostra:
 
-- o **ponto de embarque** (o ponto mais próximo **que fica no sentido do seu
-  destino** — só entram itinerários que passam no destino e pontos antes dele,
+- o **ponto de embarque** (sempre **no sentido do seu destino** — só entram itinerários que passam no destino e pontos antes dele,
   sejam paradas oficiais ou o ponto do traçado onde o ônibus passa) e a
   **distância** até ele;
 - o **tempo a pé** calculado por **ruas** (OSRM) e a **linha da caminhada** no

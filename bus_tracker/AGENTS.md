@@ -30,6 +30,7 @@ guia a pessoa até descer. O comportamento para o usuário está em `DOCS.md`.
 | `guardado.py` | Cache em disco do que quase não muda (`/data/guardado/`) |
 | `consultas.py` | Conta as consultas por tipo e hora (`/data/consultas.json`) |
 | `compartilhar.py` | Exporta e importa o que foi visto dos ônibus (`/data/importados/`) |
+| `vias.py` | Se o ponto fica numa via expressa (Nominatim, só a posição do ponto) |
 | `rotas.py`, `geo.py` | Caminhada por ruas (OSRM) e geometria |
 | `ha.py` | REST e eventos do Home Assistant |
 | `store.py` | Configuração e padrões (`/data/bus_tracker.json`) |
@@ -133,6 +134,13 @@ segundo detecta embarque, passagem no ponto e chegada.
     se trouxer `x`. A previsão usa só as deste app. `rotas.pelas_ruas` recebe só posição de ônibus.
 33. `api.linhas_da_parada` diz a linha, não o itinerário nem o sentido: serve para mostrar e para ordenar a fila
     de `cidade`, nunca para montar rota. O símbolo de acessível é `api.acessivel` (tpAcess 4 ou 10; 0 é saída sem ônibus).
+34. A caminhada até um ponto de embarque sai só de `rotas.ate_parada` (por `Motor._a_pe`), que desconfia de volta
+    absurda: falta travessia no OpenStreetMap. Só usa a linha reta na mesma rua do ônibus e fora de via expressa
+    (`vias.expressa`, em segundo plano, guardada 90 dias por ponto). Sem resposta, vale a rota do mapa. A calçada
+    fica na marginal: por isso `vias` olha a rua de lado a lado, e não só o tipo da mais perto.
+35. O ponto é escolhido por ônibus (`_melhor_parada`: folga, depois menos caminhada) e só em `calcular_trajeto`. O
+    cartão copia o ponto do mapa, nunca escolhe outro, e o mapa destaca o ônibus do cartão. A previsão da cidade é
+    perguntada em uma parada só por linha.
 
 ## Testar
 

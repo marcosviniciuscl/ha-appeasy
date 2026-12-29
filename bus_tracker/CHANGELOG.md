@@ -10,6 +10,20 @@
   descer, a bolinha azul volta.
 - Nenhuma consulta a mais à cidade.
 
+## 0.536.0
+
+- **Ponto de embarque certo**: o mapa de ruas às vezes não conhece a travessia de uma avenida, e um ponto do outro
+  lado, a 40 m, virava mais de 600 m de caminhada. O App mandava andar até outro e podia desistir do ônibus. Quando
+  você está na rua do ônibus e a volta é absurda, vale a linha reta com folga, mais 1,5 min para atravessar.
+  Com via expressa no meio, vale a rota do mapa.
+- **O ponto é escolhido para cada ônibus**, pela folga entre você chegar e ele passar. Com tempo de sobra, fica o
+  que pede menos caminhada.
+- **Margem do GPS**: a menos de 20 m do ponto (até 50 m com GPS ruim), o App não conclui que você está do lado
+  errado, a não ser em via expressa.
+- **O mapa e o aviso usam o mesmo ponto e o mesmo ônibus**, e só trocam se o outro for claramente melhor.
+- Nenhuma consulta a mais à cidade. O tipo da rua vem do OpenStreetMap, até 7 consultas por ponto a cada 90 dias, só
+  com a posição do ponto e só quando a caminhada até ele parece absurda.
+
 ## 0.535.0
 
 - **Quatro abas com nome**: Agora, Trajetos, Linhas e Mais, no lugar de seis ícones. Linhas junta Ônibus e Memória.
