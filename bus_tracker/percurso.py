@@ -22,6 +22,7 @@ import threading
 import time
 
 import geo
+import tracado
 
 log = logging.getLogger("bus_tracker.percurso")
 
@@ -285,20 +286,25 @@ def _desvio(fora, ini, fim, tipico):
 
 
 def trecho(info, rota, s_ini, s_fim):
-    """[[lat, lon]] do percurso real (ou do oficial, sem `info`) entre dois pontos."""
+    """[[lat, lon]] do percurso real (ou do oficial, sem `info`) entre dois pontos, para
+    desenhar: fora dos desvios, a linha vai pelas ruas (`tracado.forma`)."""
     if rota is None or s_ini is None or s_fim is None:
         return []
     a, b = max(0.0, float(s_ini)), min(rota.comprimento, float(s_fim))
     if b <= a:
         return []
-    pontos = info["pontos"] if info else [(s, p[0], p[1]) for s, p in zip(rota.acum, rota.pts)]
+    linha = tracado.forma(rota)
+    pontos, desvios = linha.pontos, info["desvios"] if info else []
+    if desvios:
+        dentro = lambda s: any(x <= s <= y for x, y in desvios)         # noqa: E731
+        pontos = sorted([p for p in pontos if not dentro(p[0])]
+                        + [p for p in info["pontos"] if dentro(p[0])], key=lambda p: p[0])
     meio = [(p[1], p[2]) for p in pontos if a < p[0] < b]
-    desvios = info["desvios"] if info else []
-    # as pontas saem do traçado oficial, menos dentro de um desvio
+    # as pontas saem da rota, menos dentro de um desvio
     if not any(x <= a <= y for x, y in desvios):
-        meio.insert(0, rota.ponto_em(a))
+        meio.insert(0, linha.ponto_em(a))
     if not any(x <= b <= y for x, y in desvios):
-        meio.append(rota.ponto_em(b))
+        meio.append(linha.ponto_em(b))
     return [[round(p[0], 5), round(p[1], 5)] for p in meio]
 
 

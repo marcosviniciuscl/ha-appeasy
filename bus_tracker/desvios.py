@@ -26,6 +26,7 @@ import rotas
 import saidas
 import store
 import tempos
+import tracado
 import voltas
 
 log = logging.getLogger("bus_tracker.desvios")
@@ -48,6 +49,7 @@ SAI_PCT = 0.60          # só deixa de usar abaixo disto, para não ficar trocan
 MEDIDAS = 20            # viagens recentes que valem para o tempo
 TENTAR_S = 12 * 3600    # encaixe que falhou
 CONFERIR_S = 6 * 3600
+EMENDA_M = 80           # até aqui a forma é ligada à linha da rota
 
 _lock = threading.RLock()
 _grupos = {}            # chave -> [desvio]
@@ -324,22 +326,55 @@ def _conta(obs, tz):
             "pct": round(100 * foi / len(obs)) if obs else 0}
 
 
-def _publico(g):
-    """`mais_s`: tempo a mais que o mesmo trecho em linha reta pela rota, por alto."""
+def _emendar(pts, a, b, rota):
+    """(forma ligada à linha desenhada da rota, s de onde sai, s de onde volta)"""
+    linha = tracado.forma(rota)
+    def perto(p, de, ate):
+        ss = [de + 2 * i for i in range(int((ate - de) // 2) + 1)] + [q[0] for q in linha.pontos if de <= q[0] <= ate]
+        return min((geo.haversine(linha.ponto_em(s), p), s) for s in ss)
+    d0, s0 = perto(pts[0], max(0.0, a - 150), min(rota.comprimento, b + 150))
+    d1, s1 = perto(pts[-1], s0, max(s0, min(rota.comprimento, b + 150)))
+    if max(d0, d1) > EMENDA_M:
+        return pts, None, None
+    p0, p1 = ([round(c, 6) for c in linha.ponto_em(s)] for s in (s0, s1))
+    return [p0, *pts, p1], s0, s1
+
+
+def _publico(g, rota):
+    """`liga`: metros da rota entre a saída e a volta, na linha desenhada. `mais_s`: tempo a mais que o mesmo trecho em linha reta pela rota, por alto."""
     mais = g["seg"] - (g["b"] - g["a"]) / VEL_MS if g["seg"] else None
-    return {"pts": g["pts"], "a": round(g["a"]), "b": round(g["b"]), "m": round(g["forma"].comprimento),
+    pts, s0, s1 = _emendar(g["pts"], g["a"], g["b"], rota)
+    return {"pts": pts, "liga": None if s0 is None else [s0, s1], "a": round(g["a"]), "b": round(g["b"]), "m": round(g["forma"].comprimento),
             "mais_s": round(mais) if mais and mais > 0 else None, "uso": g["uso"]}
 
 
-def do_mapa(k, tz):
+def do_mapa(k, tz, rota):
     """Os desvios que valem a pena mostrar no ônibus escolhido."""
     with _lock:
-        lista = [{**_publico(g), **_conta(g["obs"], tz)} for g in _grupos.get(k, [])
+        lista = [{**_publico(g, rota), **_conta(g["obs"], tz)} for g in _grupos.get(k, [])
                  if g["foi"] >= MOSTRAR_VIAGENS]
     return [x for x in lista if x["pct"] >= 100 * MOSTRAR_PCT]
 
 
-def da_memoria(k, tipo, tz, faixa_h):
+def partir(caminhos, comprimento):
+    """([(s, s)] da rota que os ônibus fazem, [(s, s)] que quase ninguém faz mais)
+
+    Só um desvio confirmado (`DIAS_MIN` dias e `USO_PCT` das viagens) apaga o trecho oficial.
+    """
+    fora = sorted(x["liga"] for x in caminhos
+                  if x["liga"] and not x["aprendendo"] and x["pct"] >= 100 * USO_PCT)
+    usa, pula, onde = [], [], 0.0
+    for a, b in fora:
+        a = max(a, onde)
+        if b <= a:
+            continue
+        usa.append((onde, a))
+        pula.append((a, b))
+        onde = b
+    return [x for x in usa + [(onde, comprimento)] if x[1] > x[0]], pula
+
+
+def da_memoria(k, tipo, tz, faixa_h, rota):
     """Todos os desvios vistos num tipo de dia, com a conta de cada faixa de horário."""
     saida = []
     with _lock:
@@ -353,7 +388,7 @@ def da_memoria(k, tipo, tz, faixa_h):
                 faixas.setdefault(str(dt.hour // faixa_h), []).append(o)
         conta = {f: _conta(o, tz) for f, o in faixas.items() if o}
         if conta.get("", {}).get("foi"):
-            saida.append({**_publico(g), "faixas": conta})
+            saida.append({**_publico(g, rota), "faixas": conta})
     return sorted(saida, key=lambda x: (-x["faixas"][""]["pct"], -x["faixas"][""]["foi"]))
 
 

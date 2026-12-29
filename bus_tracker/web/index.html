@@ -1301,35 +1301,36 @@ function htmlMarca(b, cls, desenho){
 /* O GPS do ônibus erra alguns metros para o lado. Quando a rota dele está desenhada, ele fica
    preso ao traço e aponta pela rua em que está. A mais de 60 m, está mesmo fora da rota. */
 const PRESO_M = 60;
-function noTraco(b, pts){
-  if (!pts || pts.length < 2) return b;
+function noTraco(b, linhas){
+  if (!linhas || !linhas.length) return b;
   const my = 110540, mx = 111320*Math.cos(b.lat*Math.PI/180), xy = p => [(p[1]-b.lon)*mx, (p[0]-b.lat)*my];
   const ang = (p, q) => (Math.atan2(q[0]-p[0], q[1]-p[1])*180/Math.PI + 360) % 360;
-  const P = pts.map(xy); let m = null;
-  for (let i = 1; i < P.length; i++){
+  let m = null;
+  for (const P of linhas.map(l=>l.map(xy))) for (let i = 1; i < P.length; i++){
     const [x, y] = P[i-1], dx = P[i][0]-x, dy = P[i][1]-y, c = dx*dx+dy*dy;
     if (c < 1) continue;
     const f = Math.max(0, Math.min(1, -(x*dx+y*dy)/c)), q = [x+f*dx, y+f*dy], dist = Math.hypot(q[0], q[1]);
     // na rua de ida e volta, vale o lado que segue no rumo dele
     if (dist > PRESO_M || (m && dist >= m.dist) || (b.rumo != null && Math.abs(((ang(P[i-1], P[i])-b.rumo) % 360 + 540) % 360 - 180) > 100)) continue;
-    m = {i, q, dist, rumo:ang(P[i-1], P[i])};
+    m = {P, i, q, dist, rumo:ang(P[i-1], P[i])};
   }
   if (!m) return b;
   let resta = 40, de = m.q, fim = m.q;             // 40 m à frente: segue a curva sem tremer
+  const P = m.P;
   for (let i = m.i; i < P.length && resta > 0; i++){
     const c = Math.hypot(P[i][0]-de[0], P[i][1]-de[1]), f = c > resta ? resta/c : 1;
     fim = [de[0]+(P[i][0]-de[0])*f, de[1]+(P[i][1]-de[1])*f]; resta -= c; de = P[i];
   }
   return {...b, lat:b.lat+m.q[1]/my, lon:b.lon+m.q[0]/mx, rumo:Math.round(Math.hypot(fim[0]-m.q[0], fim[1]-m.q[1]) > 5 ? ang(m.q, fim) : m.rumo)};
 }
-/* a rota que está desenhada para este ônibus, se houver */
+/* as linhas que estão desenhadas para este ônibus: a rota e os desvios dele */
 function tracoDe(b){
   const id = String(b.id);
-  if (onibusSel){ const d = onibusSelD; return id !== String(onibusSel) || !d ? null : (d.rota_real||[]).length > 1 ? d.rota_real : d.rota; }
-  if (vendoPonto()) return pontoD && pontoD.destaque && String(pontoD.destaque.id) === id ? pontoD.trecho : null;
+  if (onibusSel){ const d = onibusSelD; return id !== String(onibusSel) || !d ? null : [...(d.linhas||[]), ...(d.caminhos||[]).map(x=>x.pts)]; }
+  if (vendoPonto()) return pontoD && pontoD.destaque && String(pontoD.destaque.id) === id ? [pontoD.trecho||[]] : null;
   if (!busesDestaque.has(id)) return null;
   const v = viagemAberta(); if (!v) return null;
-  return v.estado === "bordo" ? [...(v.t.feito||[]), ...(v.t.rota||[])] : (v.t.rota||[]).length > 1 ? v.t.rota : (v.b||{}).trecho;
+  return [v.estado === "bordo" ? [...(v.t.feito||[]), ...(v.t.rota||[])] : (v.t.rota||[]).length > 1 ? v.t.rota : (v.b||{}).trecho||[]];
 }
 function porMarca(e){
   const p = noTraco(e.b, tracoDe(e.b));
@@ -1657,11 +1658,10 @@ async function desenharRotaSel(){
   rotaSelLayer.clearLayers();
   let bounds = null;
   // caminho que os ônibus fazem de verdade; o oficial só aparece se for diferente
-  const caminho = (d.rota_real||[]).length > 1 ? d.rota_real : (d.rota||[]);
-  if (caminho.length > 1){
-    if (d.desvios) L.polyline(d.rota, {weight:3, dashArray:"2 7", className:"r-oficial", interactive:false}).addTo(rotaSelLayer);
-    bounds = linhaRota(caminho, "r-bus", rotaSelLayer).getBounds();
-  }
+  const pontilhada = pts => L.polyline(pts, {weight:3, dashArray:"2 7", className:"r-oficial", interactive:false}).addTo(rotaSelLayer);
+  if (d.desvios) pontilhada(d.rota);
+  (d.apagadas||[]).forEach(pontilhada);           // trecho oficial que quase nenhum ônibus faz
+  (d.linhas||[]).forEach(pts=>{ const l = linhaRota(pts, "r-bus", rotaSelLayer); if (l) bounds = bounds ? bounds.extend(l.getBounds()) : l.getBounds(); });
   (d.caminhos||[]).forEach((x,i)=>{ desenharDesvio(x, x, rotaSelLayer, i < 3); if (bounds) bounds.extend(x.pts); });
   rotaSelMarkers = paradas.map((p, idx)=>L.circleMarker([p.lat,p.lon], {radius:5, weight:3, className:"r-parada"+(p.passou?" foi":""), bubblingMouseEvents:false})
     .bindPopup(popIco(esc(nomeBonito(p.nome)), p.passou ? "Já passou" : p.eta_min!=null || p.prev ? "Passa em "+textoEta(p) : "")
@@ -2781,7 +2781,7 @@ async function ajEnviar(){
 
 /* ------------------------------------------------ consultas à cidade */
 const CONSULTA = {posicao:"Posição", previsao:"Previsões", linhas:"Linhas", tracado:"Rotas", paradas:"Pontos", outras:"Outras"};
-const CONSULTA_FORA = {caminhada:"Caminho a pé", desenho:"Desenho dos desvios", endereco:"Endereços", vias:"Tipo da rua dos pontos"};
+const CONSULTA_FORA = {caminhada:"Caminho a pé", desenho:"Desenho da rota nas ruas", endereco:"Endereços", vias:"Tipo da rua dos pontos"};
 const barra = (nome, pct, valor, on, cls="") => `<div class="ba${on?" on":""} ${cls}"><span class="meta">${nome}</span><i><u style="width:${Math.max(0,Math.min(100,pct)).toFixed(0)}%"></u></i><b>${valor}</b></div>`;
 async function carregarConsultas(){
   const el = document.getElementById("consultas");

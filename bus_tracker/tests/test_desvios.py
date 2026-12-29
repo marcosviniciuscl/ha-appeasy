@@ -97,7 +97,7 @@ def test_percentual_conta_so_quem_foi_visto_ali():
     voltas.fechar_todas()
     assert len(voltas.listar(K)) == 6
     desvios.atualizar(K, ROTA, TZ)
-    (d,) = desvios.do_mapa(K, TZ)
+    (d,) = desvios.do_mapa(K, TZ, ROTA)
     assert (d["foi"], d["total"], d["pct"]) == (3, 4, 75)
     assert not d["uso"] and tempos._dados.get(K) is None
     assert d["a"] == pytest.approx(4000, abs=30) and d["b"] == pytest.approx(4028, abs=30)
@@ -110,14 +110,14 @@ def test_viagem_gravada_antes_da_versao_entra_na_conta():
         del v["x"], v["g"]
         assert v["d"]
     desvios.atualizar(K, ROTA, TZ)
-    (d,) = desvios.do_mapa(K, TZ)
+    (d,) = desvios.do_mapa(K, TZ, ROTA)
     assert (d["foi"], d["total"]) == (3, 3) and d["mais_s"] is None
 
 
 def test_duas_viagens_ainda_nao_aparecem():
     semana(2)
     desvios.atualizar(K, ROTA, TZ)
-    assert desvios.do_mapa(K, TZ) == []
+    assert desvios.do_mapa(K, TZ, ROTA) == []
 
 
 def test_depois_do_ponto_final_nao_e_desvio():
@@ -127,7 +127,7 @@ def test_depois_do_ponto_final_nao_e_desvio():
             voltas.registrar(str(i), "85", 7, ROTA, pos, t + 30 * j)
     voltas.fechar_todas()
     desvios.atualizar(K, ROTA, TZ)
-    assert desvios.do_mapa(K, TZ) == []
+    assert desvios.do_mapa(K, TZ, ROTA) == []
     assert desvios.depois_do_fim(voltas.listar(K), ROTA) == (4, 4)
 
 
@@ -141,7 +141,7 @@ def test_forma_das_ruas_e_pedida_uma_vez_e_recusada_se_nao_combina(monkeypatch):
     resposta = [p(3500), p(3500, 3000), p(4000, -28), p(3700, -28)]       # outro bairro
     semana(3)
     desvios.atualizar(K, ROTA, TZ)
-    assert len(pedidos) == 1 and len(desvios.do_mapa(K, TZ)) == 1
+    assert len(pedidos) == 1 and len(desvios.do_mapa(K, TZ, ROTA)) == 1
     assert not desvios._grupos[K][0]["ruas"]
     resposta = [p(3400), *RETORNO, p(3600, -28)]
     RELOGIO[0] += desvios.TENTAR_S + 60
@@ -155,7 +155,7 @@ def test_forma_das_ruas_e_pedida_uma_vez_e_recusada_se_nao_combina(monkeypatch):
     desvios.limpar()
     desvios.carregar()
     desvios.atualizar(K, ROTA, TZ)
-    assert len(pedidos) == 2 and desvios.do_mapa(K, TZ)[0]["foi"] == 4
+    assert len(pedidos) == 2 and desvios.do_mapa(K, TZ, ROTA)[0]["foi"] == 4
 
 
 def confirmado(monkeypatch):
@@ -260,7 +260,7 @@ def test_viagem_real_de_29_12(monkeypatch):
             voltas.registrar("13042", "85", 7, rota, tuple(pos), quando(9 + i) + dt)
         voltas.fechar_todas()
     desvios.atualizar(K, rota, TZ)
-    (d,) = desvios.do_mapa(K, TZ)
+    (d,) = desvios.do_mapa(K, TZ, ROTA)
     assert (d["foi"], d["total"]) == (3, 3) and 90 < d["mais_s"] < 160
     setas = {}
     for dt, *pos in lidas[:7]:

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.540.0
+
+- **Rota em cima da rua**: a linha era o traçado da cidade, que tem poucos pontos, corta esquinas e passa ao lado da
+  via. Agora ela é encaixada nas ruas do OpenStreetMap, uma vez por itinerário, e guardada. No Viaduto Francisco
+  Pinto, a ida passa por cima dele. Onde o encaixe se afasta demais ou dá uma volta, fica o traçado da cidade.
+- **Trecho roxo ligado à rota**: ele começa e termina na linha laranja, sem vão. Com o desvio confirmado (3 dias e
+  80% das viagens), o pedaço oficial que os ônibus não fazem fica só pontilhado.
+- **Ônibus preso à linha nova**, também dentro do trecho roxo.
+- Distâncias, previsão e avisos continuam no traçado da cidade: nada do que foi aprendido se perde.
+- Correção: trecho fora da rota com mais de 8 posições nunca era encaixado nas ruas, porque o serviço só aceita 10.
+- Nenhuma consulta a mais à cidade. O serviço de rotas do OpenStreetMap recebe só o traçado da linha, em cerca de
+  15 consultas por itinerário, na primeira vez que ele é desenhado e a cada 180 dias.
+
 ## 0.539.0
 
 - **Quatro desenhos para o ônibus no mapa**, à escolha em **Mais > Ônibus no mapa**: seta de navegação (o padrão),

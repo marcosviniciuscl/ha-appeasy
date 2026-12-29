@@ -17,6 +17,7 @@ guia a pessoa até descer. O comportamento para o usuário está em `DOCS.md`.
 | `tempos.py` | Tempo real por trecho (`/data/tempos.json`) |
 | `voltas.py` | Cada viagem dos ônibus: passou, pulou ou sem leitura (`/data/voltas.jsonl`) |
 | `desvios.py` | Caminho real fora do traçado: agrupa as saídas da rota, percentual, forma e tempo (`/data/desvios.json`) |
+| `tracado.py` | A rota encaixada nas ruas, só para o desenho (`/data/guardado/ruas`) |
 | `aprendizado.py` | Junta tudo para Linhas > Memória; só lê |
 | `pontos.py` | Pontos perto da pessoa e o que vem em cada um; não avisa nada |
 | `planejador.py` | Rota até um lugar, com a confiança de cada parte; não avisa nem cria viagem |
@@ -150,6 +151,10 @@ segundo detecta embarque, passagem no ponto e chegada.
 37. `request_location_update` não passa por `_notificar`: o servidor do HA não o conta na cota. Só vai para
     `mobile_app_*`; em outro serviço o texto apareceria. No máximo 3 por hora por pessoa, limite recomendado pela Apple.
     Viagem real nunca vira teste no repositório, que é público: use rota inventada.
+38. `tracado.forma` é só desenho: cada ponto leva o `s` do traçado da cidade, e nenhuma conta usa a geometria dela.
+    O serviço aceita 10 pontos por consulta; cada bloco começa preso à pista em que o anterior terminou, senão a linha
+    pula entre a avenida e a marginal. A posição que a cidade manda vem grudada nos pontos do traçado dela: não serve
+    para dizer em que pista o ônibus está.
 
 ## Testar
 

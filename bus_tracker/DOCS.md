@@ -225,7 +225,7 @@ O App grava por onde os ônibus passam e quanto tempo levam. Usa isso para:
 
 - **prever a chegada** com o tempo real de cada trecho naquela faixa de horário.
   Enquanto há pouca medição, usa a previsão da cidade e, sem ela, a velocidade;
-- **desenhar a rota real**: o traçado oficial, trocado só onde os ônibus desviam;
+- **desenhar a rota real**: o traçado oficial encaixado nas ruas, trocado só onde os ônibus desviam;
 - **não sugerir paradas** que ficam num trecho que os ônibus pulam;
 - **dizer a próxima saída do terminal** quando não há ônibus vindo, só com saídas que
   costumam acontecer mesmo.

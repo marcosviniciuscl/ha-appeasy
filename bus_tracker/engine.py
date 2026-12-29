@@ -610,11 +610,6 @@ class Motor:
         except Exception as e:
             log.debug(f"rota {cod_it}: {e}")
 
-        pontos = []
-        if rota:
-            passo = max(1, len(rota.pts) // 700)
-            pontos = [[round(p[0], 5), round(p[1], 5)] for p in rota.pts[::passo]]
-
         real = percurso.percurso_real(rota, b.get("linha"), cod_it)
         s_bus = b.get("s")
         paradas = []
@@ -657,6 +652,8 @@ class Motor:
             except Exception as e:
                 log.debug(f"previsão da parada {p.get('cod')}: {e}")
 
+        caminhos = desvios.do_mapa(voltas.chave(b.get("linha"), cod_it), self.fuso(), rota) if rota else []
+        usa, pula = desvios.partir(caminhos, rota.comprimento) if rota else ([], [])
         return {
             "ok": True,
             "onibus": {
@@ -668,10 +665,12 @@ class Motor:
                 "destino": paradas[-1]["nome"] if paradas else None,
                 "sentido": sentido, "previsao": previsao, "acessivel": acessivel,
             },
-            "rota": pontos,
-            "rota_real": percurso.trecho(real, rota, 0, rota.comprimento) if real else [],
+            # a rota do itinerário, os pedaços que os ônibus fazem e os que quase ninguém faz
+            "rota": percurso.trecho(None, rota, 0, rota.comprimento) if rota else [],
+            "linhas": [percurso.trecho(real, rota, a, b) for a, b in usa],
+            "apagadas": [percurso.trecho(real, rota, a, b) for a, b in pula],
             "desvios": len(real["desvios"]) if real else 0,
-            "caminhos": desvios.do_mapa(voltas.chave(b.get("linha"), cod_it), self.fuso()) if rota else [],
+            "caminhos": caminhos,
             "paradas": paradas,
         }
 
@@ -1023,7 +1022,7 @@ class Motor:
         except Exception as e:
             log.debug(f"trecho {sigla}/{cod_it}: {e}")
             return []
-        passo = max(1, len(pts) // 400)
+        passo = max(1, len(pts) // 1500)
         return pts[::passo] + (pts[-1:] if passo > 1 else [])
 
     def _dist_destino(self, pessoa, destino):

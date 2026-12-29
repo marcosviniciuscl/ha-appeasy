@@ -157,7 +157,7 @@ def detalhe(k, tipo, tz):
         "desvios": len(real["desvios"]) if real else 0,
         "caminhos": [{**x, "perto": next((p["nome"] for p in reversed(paradas) if p["s"] <= x["a"] + 100),
                                          paradas[0]["nome"] if paradas else "")}
-                     for x in desvios.da_memoria(k, tipo, tz, FAIXA_H)],
+                     for x in desvios.da_memoria(k, tipo, tz, FAIXA_H, rota)],
         "alem_do_fim": desvios.depois_do_fim(viagens, rota),
         "posicoes": percurso.resumo().get(k, {}).get("amostras", 0),
         "tempo_total": total,
