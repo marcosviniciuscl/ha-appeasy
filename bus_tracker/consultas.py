@@ -18,7 +18,7 @@ ARQ = os.path.join(os.environ.get("DIR_DADOS", "/data"), "consultas.json")
 GUARDAR_DIAS = 30
 SALVAR_S = 300
 # servidores que não são o da cidade
-FORA = {"caminhada", "desenho", "endereco"}
+FORA = {"caminhada", "desenho", "endereco", "vias"}
 # caminho da API -> tipo
 TIPOS = {
     "retornaVeiculosMapa": "posicao",

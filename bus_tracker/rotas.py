@@ -12,6 +12,7 @@ import requests
 import consultas
 import geo
 import guardado
+import vias
 
 log = logging.getLogger("bus_tracker.rotas")
 
@@ -20,6 +21,11 @@ TIMEOUT = 8
 FATOR_FALLBACK = 1.3
 TTL = 30 * guardado.DIA_S
 PERTO_M = 150           # daqui em diante, cada passo conta
+DESVIO_M = 150          # rota absurda: passa da linha reta por mais que isso
+DESVIO_X = 2.5          # ... e por mais que este fator
+LADO_M, LADO_MAX_M = 25, 60     # até aqui da rota do ônibus, a pessoa está na mesma rua
+TRAVESSIA_MIN = 1.5     # esperar e atravessar a avenida
+GPS_MIN_M, GPS_MAX_M = 20, 50   # margem do GPS: nem o melhor acerta o lado da rua
 
 _base = OSRM_BASE
 
@@ -100,3 +106,41 @@ def caminhada(origem, destino):
         return info
     return {"dist_m": geo.haversine(origem, destino) * FATOR_FALLBACK,
             "pontos": [list(origem), list(destino)], "fonte": "reta"}
+
+
+def _mesma_rua(a, b, tracados, lado, reta):
+    """A pessoa está na rua por onde o ônibus passa, no trecho da parada?"""
+    for t in tracados:
+        for s_a, _ in t.projecoes(a, lado):
+            if any(abs(s_a - s_b) <= reta * 1.5 + 50 for s_b, _ in t.projecoes(b, 100)):
+                return True
+    return False
+
+
+def ate_parada(origem, parada, tracados=(), precisao=None):
+    """`caminhada` até uma parada, desconfiando do mapa: {..., extra_min}.
+
+    Falta muita travessia no OpenStreetMap, e o roteador então manda dar a volta no
+    quarteirão para chegar ao outro lado da avenida. Dois casos usam a linha reta com folga:
+    - a parada está dentro da margem do GPS: não dá para saber de que lado a pessoa está;
+    - a volta é absurda e a pessoa está na mesma rua do ônibus (soma o tempo de atravessar).
+    Com via expressa junto ao ponto, ou sem saber se há uma, vale a rota do mapa.
+    """
+    info = caminhada(origem, parada)
+    if not info:
+        return None
+    info = {**info, "extra_min": 0.0}
+    reta = geo.haversine(origem, parada)
+    if info["fonte"] == "reta" or info["dist_m"] <= reta * FATOR_FALLBACK + 10:
+        return info
+    margem = min(max(precisao or 0, GPS_MIN_M), GPS_MAX_M)
+    no_gps = reta <= margem
+    volta = info["dist_m"] - reta > DESVIO_M and info["dist_m"] > DESVIO_X * reta
+    if not no_gps and not (volta and _mesma_rua(
+            origem, parada, tracados, min(LADO_M + margem, LADO_MAX_M), reta)):
+        return info
+    # nem a 17 m: no Contorno há pontos assim em lados opostos
+    if vias.expressa(parada, tracados) is not False:
+        return info
+    return {"dist_m": reta * FATOR_FALLBACK, "pontos": [list(origem), list(parada)],
+            "fonte": "travessia", "extra_min": 0.0 if no_gps else TRAVESSIA_MIN}

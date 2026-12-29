@@ -46,6 +46,8 @@ TENTAR_ENVIO_S = 600        # HA fora do ar: insiste no mesmo aviso por este tem
 DESTINO_TOL_M = 500         # a linha atende o destino se passar a menos que isso
 CHEGADA_M = 200
 PASSOU_M = 60
+FOLGA_BOA_MIN = 5           # chegar ao ponto com mais folga que isso não vale andar mais
+TROCAR_PONTO_MIN = 1.5      # ganho para trocar o ponto de um ônibus já acompanhado
 SEM_SINAL_S = 180           # fora do terminal, posição repetida por isso não é parada
 SEM_SINAL_FOLGA_MIN = 5     # sem sinal: até quanto depois da hora prevista ainda espera
 ITINERARIO_S = 3600         # sentido da linha que não apareceu na última consulta
@@ -1104,29 +1106,29 @@ class Motor:
                 melhor = (d, p)
         return melhor
 
-    def _montar_ponto(self, ref, destino, nome, parada=None):
-        """Monta o ponto de embarque (coordenadas e caminhada por ruas)."""
-        destino = (float(destino[0]), float(destino[1]))
-        info = None
-        try:
-            info = rotas_ruas.caminhada(ref, destino)
-        except Exception:
-            info = None
-        if info:
-            dist, caminho, fonte = info["dist_m"], info["pontos"], info["fonte"]
-        else:
-            fator = float(self.cfg["ajustes"].get("fator_rota", 1.3))
-            dist = geo.haversine(ref, destino) * fator
-            caminho, fonte = [list(ref), list(destino)], "reta"
-        return {"nome": nome, "lat": destino[0], "lon": destino[1],
-                "dist_m": round(dist), "tempo_min": round(self._tempo_pe_min(dist), 1),
-                "cod": (parada or {}).get("cod"),
-                "caminho": caminho, "fonte": fonte}
+    def _precisao(self, pessoa):
+        """Margem de erro do GPS da pessoa em metros, ou None."""
+        a = (ha.estado(pessoa.get("entidade")) or {}).get("attributes") or {}
+        return viagem.numero(a.get("gps_accuracy"))
 
-    def _ponto_trajeto(self, pessoa, sigla, ref_pos=None):
+    def _a_pe(self, ref, parada, tracados=(), precisao=None):
+        """Caminhada até a parada, com `min`. Toda escolha de ponto usa esta conta."""
+        parada = (float(parada[0]), float(parada[1]))
+        info = rotas_ruas.ate_parada(ref, parada, tracados, precisao)
+        return {**info, "min": self._tempo_pe_min(info["dist_m"]) + info["extra_min"]}
+
+    def _montar_ponto(self, ref, parada, tracados=(), precisao=None):
+        """Ponto de embarque: a parada e a caminhada até ela."""
+        pe = self._a_pe(ref, (parada["lat"], parada["lon"]), tracados, precisao)
+        return {"nome": parada["nome"], "lat": float(parada["lat"]), "lon": float(parada["lon"]),
+                "dist_m": round(pe["dist_m"]), "tempo_min": round(pe["min"], 1),
+                "cod": parada.get("cod"), "caminho": pe["pontos"], "fonte": pe["fonte"]}
+
+    def _ponto_trajeto(self, pessoa, sigla, ref_pos=None, atual=None, precisao=None):
         """Ponto de embarque (parada mais próxima) a partir de uma referência.
 
-        Devolve ponto, distância/tempo a pé (por ruas) e o traçado da caminhada.
+        Devolve ponto, distância/tempo a pé (por ruas) e o traçado da caminhada. O ponto
+        `atual`, de um ônibus já acompanhado, só muda se o novo for bem mais perto.
         """
         ref = ref_pos or self.posicao(pessoa.get("entidade"))
         if not ref:
@@ -1145,18 +1147,24 @@ class Motor:
             mp = self._parada_mais_proxima(ref, api.linha_por_sigla(sigla))
             if mp:
                 parada = mp[1]
-        if parada:
-            return self._montar_ponto(ref, (parada["lat"], parada["lon"]), parada["nome"],
-                                      parada=parada)
-        # sem parada oficial: usa o ponto do traçado mais próximo
-        melhor = None
-        for rota in self._rotas_da_linha(sigla):
-            s, off = rota.projetar(ref)
-            if melhor is None or off < melhor[1]:
-                melhor = (s, off, rota)
-        if not melhor or melhor[1] > 3000:
-            return None
-        return self._montar_ponto(ref, melhor[2].ponto_em(melhor[0]), "onde o ônibus passa")
+        tracados = self._rotas_da_linha(sigla)
+        if not parada:
+            # sem parada oficial: usa o ponto do traçado mais próximo
+            melhor = None
+            for rota in tracados:
+                s, off = rota.projetar(ref)
+                if melhor is None or off < melhor[1]:
+                    melhor = (s, off, rota)
+            if not melhor or melhor[1] > 3000:
+                return None
+            lat, lon = melhor[2].ponto_em(melhor[0])
+            parada = {"nome": "onde o ônibus passa", "lat": lat, "lon": lon}
+        novo = self._montar_ponto(ref, parada, tracados, precisao)
+        if atual and (atual["lat"], atual["lon"]) != (novo["lat"], novo["lon"]):
+            velho = self._montar_ponto(ref, atual, tracados, precisao)
+            if velho["tempo_min"] - novo["tempo_min"] < TROCAR_PONTO_MIN:
+                return velho
+        return novo
 
     def _candidatos_linha(self, sigla, destino, ref):
         """Paradas OFICIAIS da linha, no sentido do destino (antes dele).
@@ -1213,15 +1221,33 @@ class Motor:
             e["its"][cod_it] = (s_p, s_dest, rota)
         return validas, sorted(validas.values(), key=lambda e: e["dist"])
 
-    def _embarque_destino(self, sigla, destino, ref, t=None, ponto_fixo=None):
-        """Ponto de embarque no sentido do destino + ônibus que vão passar nele.
+    def _melhor_parada(self, opcoes, atual=None):
+        """A parada onde pegar um ônibus, de `opcoes` = [(folga, min a pé, parada)].
 
-        Só considera **paradas oficiais** de itinerários que **passam no destino**
-        e que estejam **antes** dele (onde o ônibus realmente para). Escolhe a
-        parada **mais próxima da pessoa pela caminhada a pé** (entre as mais
-        próximas em linha reta). Casa o ônibus pela **mesma parada (itinerário)**,
-        não por projeção geométrica. Se `ponto_fixo` for informado, usa esse ponto
-        (quando ele for uma parada válida para a linha).
+        Folga é quanto a pessoa espera lá: a hora do ônibus menos a caminhada. Entre as que
+        dão tempo de sobra, ganha a mais perto. `atual`, já dita à pessoa, só muda se a
+        outra for claramente melhor.
+        """
+        util = lambda o: min(o[0], FOLGA_BOA_MIN)            # noqa: E731
+        margem = float(self.cfg["ajustes"].get("margem_embarque_min", 2))
+        topo = max(map(util, opcoes))
+        # 1 min de folga a mais não vale andar até outra, mas não deixa de dar tempo por isso
+        piso = max([topo - 1] + [x for x in (0, margem) if topo >= x])
+        melhor = min((o for o in opcoes if util(o) >= piso), key=lambda o: o[1])
+        velha = next((o for o in opcoes if o[2] is atual), None)
+        if velha and util(melhor) - util(velha) < TROCAR_PONTO_MIN and (
+                velha[0] < 0 or velha[1] - melhor[1] < TROCAR_PONTO_MIN):
+            return velha
+        return melhor
+
+    def _embarque_destino(self, sigla, destino, ref, t=None, ponto_fixo=None, atual=None,
+                          precisao=None):
+        """Onde pegar cada ônibus que vai ao destino: (parada sem ônibus, [ônibus]).
+
+        Só considera **paradas oficiais** de itinerários que **passam no destino** e que
+        estejam **antes** dele. Cada ônibus vem com a sua `parada`, a de melhor folga entre
+        a chegada dele e a da pessoa (`_melhor_parada`). `ponto_fixo` é o ponto escolhido à
+        mão. `atual` é (id do ônibus, ponto) do cartão no celular.
         """
         with self.lock:
             buses = [dict(b) for b in self.onibus.values()
@@ -1231,78 +1257,84 @@ class Motor:
         if not validas:
             return None, []
 
-        def cands_da(e):
-            """Ônibus que ainda vão passar na parada, sem a previsão."""
-            saida = []
-            for b in buses:
-                cod_it = b.get("cod_it")
-                if cod_it not in e["its"] or b.get("s") is None:
-                    continue
-                s_p, s_dest, rota = e["its"][cod_it]
-                if b["s"] > s_p + 30:
-                    continue  # já passou da parada (tolerância p/ GPS)
-                d = max(0.0, s_p - b["s"])
-                saida.append({**b, "dist_ponto": d, "_it": (s_p, s_dest, rota)})
-            saida.sort(key=lambda x: x["dist_ponto"])
-            return saida
+        def perto_de(ponto, tol_m):
+            """A parada válida mais perto de um ponto já escolhido."""
+            d, i = min((geo.haversine((ponto["lat"], ponto["lon"]),
+                                      (e["parada"]["lat"], e["parada"]["lon"])), i)
+                       for i, e in enumerate(ordenadas))
+            return ordenadas[i] if d <= tol_m else None
 
-        def prever(e, cands):
-            """Completa com a previsão no ponto e até o destino."""
-            saida = []
-            for b in cands:
-                s_p, s_dest, rota = b.pop("_it")
-                eta, b["fonte"] = self._eta(b, s_p, e["parada"].get("cod"))
-                if eta < -SEM_SINAL_FOLGA_MIN:
-                    continue          # sem sinal e já devia ter passado
-                b["eta_min"], b["atraso_min"] = round(max(0.0, eta), 1), max(0.0, -eta)
-                b["trecho"] = self._trecho(sigla, b["cod_it"], rota, b["s"], s_p)
-                b["tempo_viagem_min"] = round(self._minutos(b, s_p, max(s_p, s_dest)), 1)
-                resto = geo.haversine(rota.ponto_em(s_dest), destino)
-                b["pe_final_min"] = round(self._tempo_pe_min(
-                    resto * float(self.cfg["ajustes"].get("fator_rota", 1.3))), 1) \
-                    if resto > NO_PONTO_M else 0
-                saida.append(b)
-            return e["parada"], saida
-
-        # ponto escolhido à mão pelo usuário: usa se for válido para a linha
-        if ponto_fixo and ponto_fixo.get("lat") is not None:
-            alvo_fixo = (ponto_fixo["lat"], ponto_fixo["lon"])
-            melhor = None
-            for c in ordenadas:
-                d = geo.haversine(alvo_fixo, (c["parada"]["lat"], c["parada"]["lon"]))
-                if melhor is None or d < melhor[1]:
-                    melhor = (c, d)
-            if melhor and melhor[1] <= 80:
-                return prever(melhor[0], cands_da(melhor[0]))
-        # escolhe a parada mais próxima pela caminhada REAL (a pé). Em linha reta
-        # duas paradas podem parecer equivalentes, mas uma exigir atravessar a
-        # avenida; consulta o roteador para as até 6 mais próximas em linha reta.
-        perto = [c for c in ordenadas if c["dist"] - ordenadas[0]["dist"] <= 500][:6] or ordenadas[:1]
-        if ref and len(perto) > 1:
-            for c in perto:
-                try:
-                    info = rotas_ruas.caminhada(ref, (c["parada"]["lat"], c["parada"]["lon"]))
-                    c["dist_pe"] = info["dist_m"] if info else c["dist"]
-                except Exception:
-                    c["dist_pe"] = c["dist"]
-        perto.sort(key=lambda x: x.get("dist_pe", x["dist"]))
-        _pe = lambda c: c.get("dist_pe", c["dist"])
-        # PREFERE a parada mais próxima (a pé) que tenha ônibus indo ao destino —
-        # senão o ponto não bate com o ônibus que aparece no mapa (e ele não é
-        # destacado). Se nenhuma tiver, usa a mais próxima mesmo.
-        escolhida, cands = perto[0], None
+        fixa = perto_de(ponto_fixo, 80) if ponto_fixo and ponto_fixo.get("lat") is not None \
+            else None
+        do_cartao = perto_de(atual[1], 5) if atual else None
+        # o roteador só é consultado para as até 6 mais próximas em linha reta
+        perto = [fixa] if fixa else \
+            [c for c in ordenadas if c["dist"] - ordenadas[0]["dist"] <= 500][:6]
+        if do_cartao and not fixa and do_cartao not in perto:
+            perto.append(do_cartao)
         for c in perto:
-            cs = cands_da(c)
-            if cs:
-                escolhida, cands = c, cs
-                break
-        if cands is None:
-            cands = cands_da(escolhida)
+            c["pe"] = self._a_pe(ref, (c["parada"]["lat"], c["parada"]["lon"]),
+                                 [r for _, _, r in c["its"].values()], precisao)["min"]
+        perto.sort(key=lambda c: c["pe"])
         if t is not None:
-            amostra = ", ".join(f"{c['parada']['nome'][:26]} {round(_pe(c))}m"
-                                for c in ordenadas[:4])
+            amostra = ", ".join(f"{c['parada']['nome'][:26]} {c['pe']:.1f} min a pé"
+                                for c in perto[:4])
             self._diag(t, f"linha {self.sigla_exib(sigla)}: paradas: {amostra}")
-        return prever(escolhida, cands)
+
+        def vai_passar(b, c):
+            return b.get("cod_it") in c["its"] and b.get("s") is not None and \
+                b["s"] <= c["its"][b["cod_it"]][0] + 30       # tolerância do GPS
+
+        # a previsão da cidade é uma consulta por parada: só uma parada por linha pergunta
+        consultada, servem, passaram = None, [], []
+        for b in buses:
+            marcada = do_cartao if atual and b["id"] == atual[0] else None
+            suas = [c for c in perto if vai_passar(b, c)]
+            if marcada and marcada not in suas and b.get("cod_it") in marcada["its"] \
+                    and b.get("s") is not None:
+                suas = [marcada]    # acabou de passar: o tick anota e só então larga o ônibus
+            if not suas:
+                continue
+            base = marcada if marcada in suas else suas[0]
+            consultada = consultada or base
+            cod = base["parada"].get("cod") if base is consultada else None
+            s_base = base["its"][b["cod_it"]][0]
+            eta, b["fonte"] = self._eta(b, s_base, cod)
+            vel = VEL_MEDIA_KMH if b["fonte"] == "saida" else None
+
+            def na(c, b=b, base=base, s_base=s_base, eta=eta, vel=vel):
+                """Minutos até o ônibus passar na parada `c`."""
+                s = c["its"][b["cod_it"]][0]
+                if c is base:
+                    return eta
+                if b["fonte"] in ("cidade", "saida"):    # a da consultada, mais o trecho entre elas
+                    return eta + (1 if s > s_base else -1) * self._minutos(
+                        b, min(s, s_base), max(s, s_base), vel)
+                return self._eta(b, s)[0]
+            opcoes = [(e - c["pe"], c["pe"], c, e) for c in suas for e in [na(c)]
+                      if e >= -SEM_SINAL_FOLGA_MIN]      # sem sinal e já devia ter passado
+            if not opcoes:
+                continue
+            folga, _, c, eta = self._melhor_parada(opcoes, marcada)
+            s_p, s_dest, rota = c["its"][b["cod_it"]]
+            b["parada"], b["dist_ponto"] = c["parada"], max(0.0, s_p - b["s"])
+            b["tracados"] = [r for _, _, r in c["its"].values()]
+            b["eta_min"], b["atraso_min"] = round(max(0.0, eta), 1), max(0.0, -eta)
+            b["trecho"] = self._trecho(sigla, b["cod_it"], rota, b["s"], s_p)
+            b["tempo_viagem_min"] = round(self._minutos(b, s_p, max(s_p, s_dest)), 1)
+            resto = geo.haversine(rota.ponto_em(s_dest), destino)
+            b["pe_final_min"] = round(self._tempo_pe_min(
+                resto * float(self.cfg["ajustes"].get("fator_rota", 1.3))), 1) \
+                if resto > NO_PONTO_M else 0
+            # já passou da parada mais perto e não dá tempo na seguinte: só interessa se
+            # não houver outro
+            ja_foi = folga < 0 and not marcada and any(
+                b["cod_it"] in x["its"] and not vai_passar(b, x) and x["pe"] < c["pe"]
+                for x in perto)
+            (passaram if ja_foi else servem).append(b)
+        saida = sorted(servem or passaram, key=lambda b: b["dist_ponto"])
+        parada = {**perto[0]["parada"], "tracados": [r for _, _, r in perto[0]["its"].values()]}
+        return parada, saida
 
     def candidatos_embarque(self, t):
         """Pontos de embarque possíveis do trajeto, para o usuário escolher.
@@ -1323,6 +1355,7 @@ class Motor:
         if not destino or destino.get("lat") is None or destino.get("lon") is None:
             return []
         destino_pos = (destino["lat"], destino["lon"])
+        precisao = self._precisao(pessoa)
         saida, vistos = [], set()
         for sigla in linhas:
             try:
@@ -1335,8 +1368,8 @@ class Motor:
                     continue
                 vistos.add(chave)
                 try:
-                    info = rotas_ruas.caminhada(pos, (c["parada"]["lat"], c["parada"]["lon"]))
-                    dist_pe = info["dist_m"] if info else c["dist"]
+                    dist_pe = self._a_pe(pos, (c["parada"]["lat"], c["parada"]["lon"]),
+                                         [r for _, _, r in c["its"].values()], precisao)["dist_m"]
                 except Exception:
                     dist_pe = c["dist"]
                 saida.append({
@@ -1458,45 +1491,48 @@ class Motor:
             self._diag(t, f"já está a {_fmt_dist(d_dest)} do destino "
                           f"(limite {_fmt_dist(raio_chegada)}) — viagem finalizada")
 
-        # ponto de embarque é o MESMO para todos os ônibus da linha (estável)
+        # o ônibus do cartão no celular: o mapa mostra ele, no mesmo ponto
+        r = self.rastreios.get(str(t.get("id"))) or {}
+        do_cartao = (r["bus_id"], r["ponto"]) if r.get("bus_id") and r.get("ponto") \
+            and not r.get("a_bordo") else None
+        precisao = self._precisao(pessoa) if pos_pessoa else None
         coletados = []
         pontos_linha = []   # pontos válidos mesmo quando não há ônibus indo ao destino
         origem = ref
         for sigla in linhas:
             if destino_pos:
                 try:
-                    parada, candidatos = self._embarque_destino(sigla, destino_pos, ref, t=t,
-                                                                ponto_fixo=t.get("ponto"))
+                    parada, candidatos = self._embarque_destino(
+                        sigla, destino_pos, ref, t=t, ponto_fixo=t.get("ponto"),
+                        atual=do_cartao, precisao=precisao)
                 except Exception as e:
                     log.debug(f"trajeto {t.get('id')} linha {sigla} (destino): {e}")
                     parada, candidatos = None, []
                 if not parada:
                     self._diag(t, f"linha {self.sigla_exib(sigla)}: nenhum ponto no sentido do destino")
                     continue
-                ponto = self._montar_ponto(ref, (parada["lat"], parada["lon"]),
-                                           parada["nome"], parada=parada)
-                if not origem:
-                    origem = (ponto["lat"], ponto["lon"])
-                pontos_linha.append((self.sigla_exib(sigla), ponto))
-                self._diag(t, f"linha {self.sigla_exib(sigla)}: ponto '{ponto['nome']}' "
-                              f"({ponto['dist_m']} m a pé) · {len(candidatos)} ônibus indo ao destino")
+                ponto = self._montar_ponto(ref, parada, parada["tracados"], precisao)
+                for b in candidatos:
+                    b["ponto"] = self._montar_ponto(ref, b["parada"], b["tracados"], precisao)
             else:
+                meu = do_cartao[1] if do_cartao and r["linha"] == self.sigla_exib(sigla) else None
                 try:
-                    ponto = self._ponto_trajeto(pessoa, sigla, ref_pos=ref)
+                    ponto = self._ponto_trajeto(pessoa, sigla, ref_pos=ref, atual=meu,
+                                                precisao=precisao)
                 except Exception as e:
                     log.debug(f"trajeto {t.get('id')} linha {sigla}: {e}")
                     ponto = None
                 if not ponto:
                     self._diag(t, f"linha {self.sigla_exib(sigla)}: nenhuma parada no traçado")
                     continue
-                if not origem:
-                    origem = (ponto["lat"], ponto["lon"])
-                pontos_linha.append((self.sigla_exib(sigla), ponto))
-                candidatos = self.candidatos(sigla, ponto)
-                self._diag(t, f"linha {self.sigla_exib(sigla)}: ponto '{ponto['nome']}' "
-                              f"({ponto['dist_m']} m a pé) · {len(candidatos)} ônibus")
+                candidatos = [{**b, "ponto": ponto} for b in self.candidatos(sigla, ponto)]
+            if not origem:
+                origem = (ponto["lat"], ponto["lon"])
+            pontos_linha.append((self.sigla_exib(sigla), ponto))
+            self._diag(t, f"linha {self.sigla_exib(sigla)}: ponto '{ponto['nome']}' "
+                          f"({ponto['dist_m']} m a pé) · {len(candidatos)} ônibus")
             for b in candidatos:
-                eta = b.get("eta_min")
+                eta, ponto = b.get("eta_min"), b["ponto"]
                 risco = self._risco(ponto["tempo_min"], eta, margem)
                 no_onibus = b.get("tempo_viagem_min")
                 coletados.append({
@@ -1620,7 +1656,10 @@ class Motor:
         # ordem dos ônibus: o escolhido primeiro; depois os que dão tempo, e só
         # então os que "perdeu". O primeiro define o ponto mostrado (mesma linha),
         # para o ponto/rota e o ônibus destacado não ficarem de linhas diferentes.
-        ordem = ([escolhido] if escolhido else []) + sorted(
+        # O ônibus do cartão vem antes de todos: o mapa e o aviso falam do mesmo.
+        do_mapa = next((c for c in coletados if do_cartao and c["bus"]["id"] == do_cartao[0]),
+                       escolhido)
+        ordem = ([do_mapa] if do_mapa else []) + sorted(
             coletados, key=lambda c: (c["bus"].get("risco") == "perdeu",
                                       c["bus"]["eta_min"] is None, _eta(c)))
         principal = ordem[0]
@@ -1637,8 +1676,8 @@ class Motor:
                 break
 
         bus_id, bus_ids = None, []
-        if escolhido and not longe:
-            bus_id = escolhido["bus"]["id"]
+        if do_mapa and not longe:
+            bus_id = do_mapa["bus"]["id"]
             bus_ids = [bus_id]
         elif not longe and principal["bus"].get("risco") == "perdeu":
             # nenhum ônibus dá tempo: destaca mesmo assim (em vermelho) o mais
@@ -1652,8 +1691,8 @@ class Motor:
         info["avisar_id"] = (escolhido["bus"]["id"] if escolhido and not longe and not chegou
                              and not info["perto_destino"]
                              and escolhido["bus"].get("risco") in ("ok", "correr") else None)
-        if bus_id and escolhido:
-            info["comparacao"] = avisos.comparar(info, escolhido["bus"], self._hhmm)
+        if bus_id and do_mapa:
+            info["comparacao"] = avisos.comparar(info, do_mapa["bus"], self._hhmm)
         self._log_trajeto(t, info)
         return info
 
@@ -2051,7 +2090,7 @@ class Motor:
         if r["bus_id"] and not atual:
             return            # sumiu ou acabou de passar: o tick resolve
         if atual:
-            self._acompanhar_ponto(r, atual["ponto"], info["pos"])
+            self._acompanhar_ponto(r, atual["ponto"])
             # a posição da pessoa pode estar atrasada: só desiste com folga e
             # em duas leituras seguidas
             if novo and novo["id"] != atual["id"] and info.get("destino") \
@@ -2084,20 +2123,13 @@ class Motor:
                        f"~{novo['eta_min']:.0f} min até {novo['ponto']['nome']}, "
                        f"previsão por {novo.get('fonte') or '?'}")
 
-    def _acompanhar_ponto(self, r, novo, pos):
-        """Atualiza a caminhada e troca de ponto se a pessoa foi para perto de outro."""
+    def _acompanhar_ponto(self, r, novo):
+        """O ponto do cartão é sempre o do mapa: quem decide trocar é `calcular_trajeto`."""
         velho = r["ponto"]
-        if (velho["lat"], velho["lon"]) == (novo["lat"], novo["lon"]):
-            r["ponto"] = novo
-            return
-        m = geo.haversine((pos["lat"], pos["lon"]), (velho["lat"], velho["lon"])) \
-            * float(self.cfg["ajustes"].get("fator_rota", 1.3))
-        if novo["dist_m"] < m - 100:      # com folga, para não ficar alternando
+        if (velho["lat"], velho["lon"]) != (novo["lat"], novo["lon"]):
             self.registrar(f"Ponto mudou para {novo['nome']} ({_fmt_dist(novo['dist_m'])})")
-            r.update(ponto=novo, avisou_chegou=False, perdeu_n=0)
-        else:
-            r["ponto"] = {**velho, "dist_m": round(m),
-                          "tempo_min": round(self._tempo_pe_min(m), 1)}
+            r.update(avisou_chegou=False, perdeu_n=0)
+        r["ponto"] = novo
 
     def _largar_onibus(self, r, pular=False):
         with self.lock:

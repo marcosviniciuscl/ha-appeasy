@@ -19,6 +19,7 @@ import guardado
 import ha
 import pontos
 import siumobile as api
+import vias
 
 log = logging.getLogger("bus_tracker.lugares")
 
@@ -30,7 +31,6 @@ CIDADE_M = 13000
 _NUMERO = re.compile(r"\d+\s*$")
 TTL = 30 * guardado.DIA_S
 _lock = threading.Lock()
-_ultima = 0.0
 
 
 def _simples(s):
@@ -87,7 +87,6 @@ def conhecidos(motor, q):
 
 def buscar(q, centro):
     """Endereços no OpenStreetMap perto de `centro`. (lista, falhou?)"""
-    global _ultima
     q = " ".join(str(q or "").split())[:200]
     if len(q) < 3 or not centro:
         return [], False
@@ -103,8 +102,8 @@ def buscar(q, centro):
             f"{lon - AREA_GRAUS},{lat + AREA_GRAUS},{lon + AREA_GRAUS},{lat - AREA_GRAUS}"}
         try:
             for tentativa in (0, 1):
-                time.sleep(max(0.0, min(1.0, _ultima + 1.0 - time.time())) + 2 * tentativa)
-                _ultima = time.time()
+                time.sleep(2 * tentativa)
+                vias.esperar_vez()
                 consultas.contar("endereco")
                 r = requests.get(URL, timeout=TIMEOUT, headers={"User-Agent": UA}, params=params)
                 # às vezes responde 629 sem motivo; recusa de verdade (4xx) não se repete

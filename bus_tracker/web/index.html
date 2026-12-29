@@ -2640,7 +2640,7 @@ async function ajEnviar(){
 
 /* ------------------------------------------------ consultas à cidade */
 const CONSULTA = {posicao:"Posição", previsao:"Previsões", linhas:"Linhas", tracado:"Rotas", paradas:"Pontos", outras:"Outras"};
-const CONSULTA_FORA = {caminhada:"Caminho a pé", desenho:"Desenho dos desvios", endereco:"Endereços"};
+const CONSULTA_FORA = {caminhada:"Caminho a pé", desenho:"Desenho dos desvios", endereco:"Endereços", vias:"Tipo da rua dos pontos"};
 const barra = (nome, pct, valor, on, cls="") => `<div class="ba${on?" on":""} ${cls}"><span class="meta">${nome}</span><i><u style="width:${Math.max(0,Math.min(100,pct)).toFixed(0)}%"></u></i><b>${valor}</b></div>`;
 async function carregarConsultas(){
   const el = document.getElementById("consultas");
