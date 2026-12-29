@@ -1048,3 +1048,22 @@ def test_ja_desci_encerra_ou_anota_no_diario(mundo):
     assert not m.motor.rastreios and not diario.listar()[0].get("desceu")
     tocar(m, "DESCI|t1")
     assert diario.listar()[0]["desceu"]
+
+
+def test_resposta_pelo_mapa_vale_como_a_da_notificacao(mundo):
+    import json
+    import threading
+    import urllib.request
+    import webapp
+    m = mundo()
+    m.rodar(hora(6, 20), hora(6, 28), so_ate_passar(m))
+    httpd = webapp.criar(m.motor, 0)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        urllib.request.urlopen(urllib.request.Request(
+            f"http://127.0.0.1:{httpd.server_address[1]}/api/responder/t1",
+            json.dumps({"acao": "PEGUEI"}).encode(), {"Content-Type": "application/json"}))
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+    assert m.motor.rastreios["t1"]["a_bordo"]

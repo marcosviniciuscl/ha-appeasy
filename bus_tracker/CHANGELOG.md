@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.523.0
+
+- **Responder pelo mapa**: "Peguei", "Não peguei" e "Já desci" também aparecem no mapa
+  durante a viagem. No iPhone, os botões da notificação só aparecem com o dedo pressionado
+  nela. Agora a pergunta diz para tocar, e o toque abre o App.
+
 ## 0.522.0
 
 - **Seta nos ônibus do mapa**: cada ônibus tem uma seta grande apontando para onde ele

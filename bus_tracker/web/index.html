@@ -85,6 +85,9 @@
   .meta{font-size:12.5px;color:var(--txt2)}
 
   /* ---------- painel lateral de detalhes (mapa) ---------- */
+  .resposta{z-index:29;flex-direction:column;align-items:stretch}
+  .resposta .r{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+  .resposta .r span{flex:1 1 130px}
   .detail{position:absolute;z-index:25;left:0;right:0;
           bottom:calc(var(--nav) + var(--sab));background:var(--dock);
           border:1px solid var(--linha);border-width:1px 0 0;
@@ -447,6 +450,7 @@
     <span id="mapa-modo-txt"></span>
     <button class="bt sec sm" type="button" onclick="cancelarModoMapa()">Cancelar</button>
   </div>
+  <div id="mapa-resposta" class="modo-banner resposta glass" style="display:none"></div>
   <aside class="detail" id="rota-info" style="display:none"></aside>
   <aside class="detail" id="trajetos-sheet" style="display:none">
     <div class="grab" aria-hidden="true"></div>
@@ -1264,6 +1268,7 @@ async function carregarMapa(primeiro){
   if (d.ultimo_ciclo) document.getElementById("hdr-ciclo").textContent = fmtHora(d.ultimo_ciclo);
   trajetosLive = d.trajetos||[];
   rastreiosLive = d.rastreios||[];
+  renderResposta();
   const norm = s => String(s||"").replace(/^0+/,"") || "0";
   const sel = new Set((est.mapa.onibus||[]).map(norm));
 
@@ -2021,6 +2026,23 @@ function renderRastreios(d){
       <div class="meta">veículo ${esc(x.bus_id||"não identificado")} · desde ${fmtHora(x.inicio)} · início ${fmtDist(x.d0)}</div></div>
       <div class="dir"><button class="bt del" onclick="pararRastreio('${esc(chave)}')">Parar</button></div></div>`;
   }).join("") : '<div class="vazio">Nenhuma viagem em andamento. Ela começa sozinha quando um trajeto entra no horário.</div>';
+}
+// mesmas perguntas da notificação: no iPhone os botões dela ficam escondidos
+function renderResposta(){
+  const linhas = rastreiosLive.map(x=>{
+    const bt = (acao, txt, sec) => `<button class="bt sm${sec?" sec":""}" type="button" data-chave="${esc(x.chave)}" onclick="responder(this,'${acao}')">${txt}</button>`;
+    if (x.a_bordo) return `<div class="r"><span>A bordo da ${esc(x.linha)}</span>${bt("DESCI","Já desci",true)}</div>`;
+    if (x.passou && !x.bus_id) return `<div class="r"><span style="flex-basis:100%">A ${esc(x.passou.linha)} passou. Você pegou?</span>${bt("PEGUEI","Peguei")}${bt("NAOPEGUEI","Não peguei",true)}</div>`;
+    return "";
+  }).join("");
+  const el = document.getElementById("mapa-resposta");
+  el.innerHTML = linhas;
+  el.style.display = linhas ? "" : "none";
+}
+async function responder(bt, acao){
+  bt.closest(".r").querySelectorAll("button").forEach(b=>b.disabled = true);
+  await api("/api/responder/"+encodeURIComponent(bt.dataset.chave), {acao});
+  carregarMapa();
 }
 async function pararRastreio(chave){ await api("/api/parar/"+encodeURIComponent(chave), {}); carregarMapa(); }
 function renderLog(d){

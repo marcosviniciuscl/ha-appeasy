@@ -440,6 +440,13 @@ class Handler(BaseHTTPRequestHandler):
             chave = caminho.rsplit("/", 1)[-1]
             return self._json({"ok": motor.parar_pelo_usuario(chave)})
 
+        if caminho.startswith("/api/responder/"):
+            acao = str(corpo.get("acao") or "")
+            if acao not in ("PEGUEI", "NAOPEGUEI", "DESCI"):
+                return self._erro("resposta desconhecida")
+            motor.tratar_acao(f"{acao}|{caminho.rsplit('/', 1)[-1]}")
+            return self._json({"ok": True})
+
         if caminho.startswith("/api/teste/"):
             pid = caminho.rsplit("/", 1)[-1]
             pessoas = {p["id"]: p for p in cfg.get("pessoas", [])}

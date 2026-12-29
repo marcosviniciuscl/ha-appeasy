@@ -2340,7 +2340,7 @@ class Motor:
         """"Você pegou?" no cartão. Responder é opcional: o GPS continua valendo."""
         k = r["chave"]
         self._cartao(pessoa, r, "pergunta" if som else "passou",
-                     f"A {r['passou']['linha']} passou no ponto. Você pegou?", som=som,
+                     f"A {r['passou']['linha']} passou no ponto. Você pegou? Toque para responder.", som=som,
                      acoes=[(f"PEGUEI|{k}", "Peguei"), (f"NAOPEGUEI|{k}", "Não peguei")])
 
     def responder_embarque(self, chave, pegou):
@@ -2506,7 +2506,11 @@ class Motor:
     def tratar_evento(self, evento):
         if evento.get("event_type") != "mobile_app_notification_action":
             return
-        acao = (evento.get("data") or {}).get("action") or ""
+        self.tratar_acao((evento.get("data") or {}).get("action") or "")
+
+    def tratar_acao(self, acao):
+        """Botão da notificação ou do mapa. No iPhone, o da notificação só aparece
+        com o dedo pressionado nela, por isso o mapa tem os mesmos botões."""
         partes = acao.split("|")
         if partes[0] == "PARAR" and len(partes) >= 2:
             self.parar_pelo_usuario(partes[1])

@@ -164,6 +164,9 @@ A bordo há dois avisos:
   o App soma o que ele anda até a próxima leitura, para não avisar tarde. Depois disso o
   rastreio termina e não recomeça naquele horário.
 
+No iPhone, os botões da notificação só aparecem com o dedo pressionado nela. Os mesmos
+botões ficam no **mapa** durante a viagem: toque na notificação para abrir o App.
+
 **Já desci** encerra a viagem antes da hora ou, depois do último aviso, anota no diário
 quando você desceu de verdade.
 
