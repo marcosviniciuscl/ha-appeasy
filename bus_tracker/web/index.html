@@ -1831,8 +1831,8 @@ function htmlDesci(v, contato){
     <div class="bts">${botaoResposta(v,"DESCI","Sim, já desci")}<button class="bt sec" type="button" onclick="pedirDesci(null)">Ainda não</button></div></div>`;
 }
 const htmlVoltar = () => (mapaD.encerrou||[]).filter(e=>e.ate > agoraSrv()).map(e=>`<div class="conf volta" role="status"><b>Viagem da ${esc(e.linha)} encerrada</b>
-    <span class="meta">Você avisou que desceu às ${fmtHora(e.ts)}. Dá para voltar até ${fmtHora(e.ate)}.</span>
-    <div class="bts"><button class="bt" type="button" onclick="responder('${esc(e.chave)}','VOLTAR')">Voltar à viagem</button><button class="bt sec" type="button" onclick="responder('${esc(e.chave)}','DESCIMESMO')">Desci mesmo</button></div></div>`).join("");
+    <span class="meta">${(est.pessoas||[]).length > 1 && (pontosD||{}).pessoa !== e.pessoa && e.pessoa ? esc(e.pessoa) : "Você"} avisou que desceu às ${fmtHora(e.ts)}. Dá para voltar até ${fmtHora(e.ate)}.</span>
+    <div class="bts">${botaoResposta({r:e},"VOLTAR","Voltar à viagem")}${botaoResposta({r:e},"DESCIMESMO","Desci mesmo",true)}</div></div>`).join("");
 const caixa = (icone, txt, cls="") => `<div class="no ${cls}">${ic(icone)}<span>${txt}</span></div>`;
 function botaoResposta(v, acao, txt, sec){
   const k = v.r.chave;
@@ -3499,7 +3499,7 @@ async function responder(chave, acao){
   respondendo[chave] = acao; renderPontos();
   try { await api("/api/responder/"+encodeURIComponent(chave), {acao}); await carregarMapa(); }
   catch(e){}
-  delete respondendo[chave]; renderPontos();
+  delete respondendo[chave]; if (acao==="DESCI") confirmaDesci = null; renderPontos();
 }
 async function pararViagem(chave){
   if (!confirm("Parar de acompanhar esta viagem? Os avisos dela param por hoje.")) return;

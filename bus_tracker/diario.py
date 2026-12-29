@@ -135,6 +135,14 @@ def desceu(trajeto_id):
             _salvar()
 
 
+def reabrir(d):
+    """A viagem encerrada sem querer continua: sai do diário até terminar de novo."""
+    with _lock:
+        _viagens[:] = [v for v in _viagens
+                       if (v.get("inicio"), v.get("trajeto")) != (d["inicio"], d["trajeto"])]
+        _salvar()
+
+
 def fechar(d, resultado):
     sinal(d, None)
     d.update(fim=time.time(), resultado=resultado)
