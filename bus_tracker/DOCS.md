@@ -152,10 +152,20 @@ lugar onde cada ônibus do trajeto estava **no mesmo instante**. O iPhone manda 
 localização a cada 1 a 5 min em movimento, então a confirmação leva uns minutos.
 Vale qualquer ônibus que vá ao destino, não só o que estava sendo acompanhado.
 
-A bordo, o aviso de **descer** sai quando **você ou o ônibus** chega perto do
-destino (200 m). Pelo ônibus, o
-App soma o que ele anda até a próxima leitura, para não avisar tarde. Depois
-disso o rastreio termina e não recomeça naquele horário.
+Quando o ônibus passa com você no ponto, o cartão pergunta se você **pegou**. Responder é
+opcional: **Peguei** confirma na hora e **Não peguei** faz o App procurar o próximo.
+
+A bordo há dois avisos:
+
+- **Prepare-se para descer**, quando faltam 3 min (mude em **Ajustes**; 0 desliga). A
+  previsão usa a velocidade média da sua viagem, com as paradas, e a posição mais
+  avançada entre o GPS do ônibus e o do celular.
+- **Chegando ao destino**, quando **você ou o ônibus** chega perto (200 m). Pelo ônibus,
+  o App soma o que ele anda até a próxima leitura, para não avisar tarde. Depois disso o
+  rastreio termina e não recomeça naquele horário.
+
+**Já desci** encerra a viagem antes da hora ou, depois do último aviso, anota no diário
+quando você desceu de verdade.
 
 Cada trajeto pode ter uma **hora limite** (opcional) para parar de avisar.
 
@@ -190,6 +200,7 @@ No painel, escolha **Outra cidade…** e preencha URL base, praça e pacote.
 tem mais opções na tela de configuração do Home Assistant. Em **Ajustes** ficam:
 
 - velocidade a pé e folga para chegar ao ponto;
+- quantos minutos antes avisar para descer;
 - distância máxima até o ponto de embarque (mais longe aparece em cinza e não avisa);
 - máximo de notificações por dia;
 - modo simulação (não envia nada) e log detalhado.

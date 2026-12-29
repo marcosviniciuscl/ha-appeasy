@@ -119,6 +119,15 @@ def passagem(trilha, rota, s_ponto):
     return achou
 
 
+def desceu(trajeto_id):
+    """A pessoa tocou em "Já desci" depois do fim da viagem: anota a hora real."""
+    with _lock:
+        v = next((v for v in reversed(_viagens) if v.get("trajeto") == str(trajeto_id)), None)
+        if v and not v.get("desceu") and time.time() - (v.get("fim") or 0) < 1800:
+            v["desceu"] = time.time()
+            _salvar()
+
+
 def fechar(d, resultado):
     sinal(d, None)
     d.update(fim=time.time(), resultado=resultado)

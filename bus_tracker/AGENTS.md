@@ -47,7 +47,8 @@ segundo detecta embarque, passagem no ponto e chegada.
    ligado. Posição repetida não prova que a pessoa desceu (`viagem.onibus_sem_sinal`)
    nem que o ônibus parou: `_eta()` desconta esse tempo (`_sem_sinal`). A lista de
    itinerários também volta incompleta; `_itinerarios` junta, não substitui.
-6. Previsão de chegada sai só de `_eta()` e `_minutos()`.
+6. Previsão de chegada sai só de `_eta()` e `_minutos()`. A bordo ela é corrigida por
+   `viagem.fator_ritmo`: a velocidade do momento errou 12 min numa viagem real de 24.
 7. Campo novo no trajeto precisa entrar em `_limpa_trajeto` (`webapp.py`), senão é
    descartado ao salvar. Ajuste novo precisa de padrão em `store.py`.
 8. A viagem sobrevive a reinícios: `guardar_viagens` grava `/data/viagens.json` a cada

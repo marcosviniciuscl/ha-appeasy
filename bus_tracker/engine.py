@@ -30,6 +30,7 @@ SUMIDO_S = 180              # ônibus fora da API por menos que isso continua va
 CARTOES_POR_HORARIO = 4     # vezes que o cartão pode recomeçar no mesmo horário
 ALERTAS_POR_HORARIO = 4     # "saia agora" no mesmo horário
 ESPERA_EMBARQUE_S = 360     # ônibus passou com a pessoa no ponto: espera confirmar
+PERGUNTAR_S = 120           # sem confirmação depois disso, a pergunta toca
 SAIR_ANTES_MIN = 10         # começa a acompanhar quando faltar isso para sair
 NO_PONTO_M = 100
 MUDOU_S = 90                # previsão mudou menos que isso: não reenvia o cartão
@@ -2051,7 +2052,8 @@ class Motor:
         if r.pop("alerta", None):
             self.limpar(pessoa, f"onibus_alerta_{r['chave']}")
 
-    def _cartao(self, pessoa, r, fase, texto, ref=None, som=None, cor="#FFB300", sinal=0):
+    def _cartao(self, pessoa, r, fase, texto, ref=None, som=None, cor="#FFB300", sinal=0,
+                acoes=None):
         """Cartão único da viagem, da espera até descer.
 
         É uma notificação comum, trocada pela tag. Live Activity não serve: no iPhone
@@ -2094,7 +2096,8 @@ class Motor:
             "notification_icon": "mdi:walk" if fase in ("sair", "indo", "correr") else "mdi:bus",
             "notification_icon_color": cor,    # iOS
             "color": cor,                      # Android
-            "actions": [{"action": f"PARAR|{r['chave']}", "title": "Parar"}],
+            "actions": [{"action": a, "title": n} for a, n in
+                        acoes or [(f"PARAR|{r['chave']}", "Parar")]],
         }
         dados["push"] = {"interruption-level": "time-sensitive"} if som else \
             {"interruption-level": "passive", "sound": "none"}
@@ -2116,7 +2119,7 @@ class Motor:
         ok = self._alerta(pessoa, r["chave"], "🏁 Chegando ao destino",
                           f"Desça em {r.get('destino_nome') or 'seu destino'}.",
                           "mdi:flag-checkered", "#22c55e",
-                          {"action": f"PARAR|{r['chave']}", "title": "Ok"}, r=r, essencial=True)
+                          {"action": f"DESCI|{r['chave']}", "title": "Já desci"}, r=r, essencial=True)
         if ok is not None:
             r.pop("alerta", None)       # não limpar: este aviso fica na tela
         return ok
@@ -2261,6 +2264,10 @@ class Motor:
             self._tick_a_bordo(pessoa, r)
             return
         if not r["bus_id"]:
+            p = r.get("passou")
+            if p and r.get("espera_ate", 0) > time.time() and \
+                    time.time() - p["ts"] - 60 >= PERGUNTAR_S:
+                self._perguntar_embarque(pessoa, r, som=True)
             return            # procurando: quem escolhe o ônibus é avaliar_trajetos
         if time.time() - r["bus_ts"] > RASTREIO_MAX_MIN * 60:
             self.registrar(f"Veículo {r['bus_id']} demorou demais ({RASTREIO_MAX_MIN} min)")
@@ -2293,9 +2300,9 @@ class Motor:
             if perto:
                 r["espera_ate"] = time.time() + ESPERA_EMBARQUE_S
                 r["passou"] = {"bus_id": bus["id"], "ts": time.time() - 60,
-                               "lat": ponto["lat"], "lon": ponto["lon"]}
-                self._cartao(pessoa, r, "passou",
-                             f"A {bus['linha']} passou no ponto. Vendo se você embarcou…")
+                               "lat": ponto["lat"], "lon": ponto["lon"],
+                               "linha": bus["linha"], "cod_it": bus["cod_it"]}
+                self._perguntar_embarque(pessoa, r)
         elif falta <= CHEGADA_M and perto and not r.get("avisou_chegou"):
             ok = self._cartao(pessoa, r, "chegando", f"A {bus['linha']} está chegando ao "
                               f"ponto, a {_fmt_dist(max(falta, 0))}.", som=True)
@@ -2306,6 +2313,43 @@ class Motor:
                            f"{self._hhmm(bus['pos_ts'])} e já devia ter passado")
             r["perdido"] = {"linha": bus["linha"], "desde": bus["pos_ts"]}
             self._largar_onibus(r)
+
+    def _perguntar_embarque(self, pessoa, r, som=False):
+        """"Você pegou?" no cartão. Responder é opcional: o GPS continua valendo."""
+        k = r["chave"]
+        self._cartao(pessoa, r, "pergunta" if som else "passou",
+                     f"A {r['passou']['linha']} passou no ponto. Você pegou?", som=som,
+                     acoes=[(f"PEGUEI|{k}", "Peguei"), (f"NAOPEGUEI|{k}", "Não peguei")])
+
+    def responder_embarque(self, chave, pegou):
+        """Resposta da pessoa à pergunta do cartão."""
+        r = self.rastreios.get(str(chave))
+        p = (r or {}).get("passou")
+        if not p or r.get("a_bordo") or r["bus_id"]:
+            return            # resposta atrasada: a viagem já seguiu
+        pessoa, t = self._pessoa(r["pessoa_id"]), self._trajeto(r["trajeto_id"])
+        if not pessoa or not t:
+            return
+        if pegou:
+            self.registrar(f"{pessoa['nome']} confirmou que pegou a {p['linha']}")
+            self.marcar_embarque(t, pessoa, {
+                "linha": p["linha"], "bus_id": p["bus_id"], "cod_it": p["cod_it"],
+                "destino": self._itinerarios_destino(t)[1]})
+        else:
+            self.registrar(f"{pessoa['nome']} não pegou a {p['linha']}; procurando o próximo")
+            with self.lock:
+                r["pulados"].append(p["bus_id"])
+                r.update(espera_ate=0, passou=None)
+
+    def responder_desceu(self, chave):
+        """Botão "Já desci": encerra a viagem ou, se ela já acabou, anota a hora real."""
+        r = self.rastreios.get(str(chave))
+        if not r:
+            diario.desceu(chave)
+            return
+        self._diario(r)["desceu"] = time.time()
+        self.parar_rastreio(chave, "você avisou que desceu")
+        self.encerrar_viagem(r["trajeto_id"], "você avisou que desceu")
 
     def _tick_a_bordo(self, pessoa, r):
         """Dentro do ônibus: mostra quanto falta e avisa a hora de descer.
@@ -2358,6 +2402,16 @@ class Motor:
             idade_min = max(0.0, agora - fixes[-1].ts) / 60
             if off > 500:
                 s = None
+        s_ts = agora
+        if bus and s is not None and rota and fixes:
+            # o ônibus chega a cada 30 s, mas repete posição: vale quem está mais à frente
+            s_cel = viagem.posicao_mais_nova(s, bus.get("pos_ts") or agora,
+                                             (bus["lat"], bus["lon"]), fixes[-1], rota)
+            if s_cel is not None:
+                s, s_ts = s_cel, fixes[-1].ts
+                idade_min = max(0.0, agora - s_ts) / 60
+        elif idade_min:
+            s_ts = fixes[-1].ts
         restante = max(0.0, s_dest - s) if s is not None and s_dest is not None else None
 
         if dest and raio > 0:
@@ -2394,26 +2448,37 @@ class Motor:
             self.parar_rastreio(chave, "desceu antes do destino")
             return
 
+        desci = [(f"DESCI|{chave}", "Já desci")]
         if restante is None:
             self._cartao(pessoa, r, "bordo", f"A bordo da {r['linha']}. Aviso quando for descer.",
-                         cor="#22c55e")
+                         cor="#22c55e", acoes=desci)
             return
-        base = {"linha": r["linha"], "cod_it": r["cod_it"], "vel_kmh": (bus or {}).get("vel_kmh")}
+        # tempo aprendido (ou média de ônibus urbano) corrigido pelo ritmo real desta
+        # viagem, que conta as paradas; a velocidade do momento enganava
+        base = {"linha": r["linha"], "cod_it": r["cod_it"]}
+        if r.get("bordo_s") is None:
+            r["bordo_s"], r["bordo_s_ts"] = s, s_ts
+        ritmo = viagem.fator_ritmo(s_ts - r["bordo_s_ts"], 60 * self._minutos(
+            base, r["bordo_s"], max(s, r["bordo_s"]), VEL_MEDIA_KMH))
         # pelo celular: desconta o tempo desde a última posição dele
-        eta = max(0.0, self._minutos(base, s, s + restante) - idade_min)
-        if not bus and eta <= 2 and not r.get("avisou_preparar"):
-            # o próximo GPS do celular pode chegar só depois do ponto
-            if self._alerta(pessoa, chave, "🔔 Prepare-se para descer",
-                            f"{r.get('destino_nome') or 'Seu destino'} deve estar perto. "
-                            "O ônibus está sem sinal, então confira pela janela.",
+        eta = max(0.0, self._minutos(base, s, s + restante, VEL_MEDIA_KMH) * ritmo - idade_min)
+        antes = float(aj.get("aviso_descer_min", 3) or 0)
+        if not bus:
+            antes = max(antes, 2)     # o próximo GPS do celular pode chegar só depois do ponto
+        if antes and eta <= antes and not r.get("avisou_preparar"):
+            nome = r.get("destino_nome") or "seu destino"
+            msg = (f"Falta ~{max(1, round(eta))} min para {nome}." if bus else
+                   f"{nome[:1].upper() + nome[1:]} deve estar perto. "
+                   "O ônibus está sem sinal, então confira pela janela.")
+            if self._alerta(pessoa, chave, "🔔 Prepare-se para descer", msg,
                             "mdi:bell-ring", "#f59e0b",
-                            {"action": f"PARAR|{chave}", "title": "Já desci"}, r=r,
+                            {"action": f"DESCI|{chave}", "title": "Já desci"}, r=r,
                             essencial=True):
                 r["avisou_preparar"] = True
         self._cartao(pessoa, r, "bordo",
                      f"A bordo da {r['linha']}. Desça ~{self._hhmm(agora + eta * 60)}{{em}} em "
                      f"{self._curto(r.get('destino_nome'))}.",
-                     ref=agora + eta * 60, cor="#22c55e")
+                     ref=agora + eta * 60, cor="#22c55e", acoes=desci)
 
     # --------------------------------------------------------------- eventos
     def tratar_evento(self, evento):
@@ -2423,6 +2488,10 @@ class Motor:
         partes = acao.split("|")
         if partes[0] == "PARAR" and len(partes) >= 2:
             self.parar_pelo_usuario(partes[1])
+        elif partes[0] in ("PEGUEI", "NAOPEGUEI") and len(partes) >= 2:
+            self.responder_embarque(partes[1], partes[0] == "PEGUEI")
+        elif partes[0] == "DESCI" and len(partes) >= 2:
+            self.responder_desceu(partes[1])
         elif partes[0] == "RECUSAR" and len(partes) >= 5:
             self.parar_pelo_usuario(partes[4])
 

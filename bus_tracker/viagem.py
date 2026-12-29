@@ -175,6 +175,32 @@ def onibus_sem_sinal(trilha, fix, rota):
             and andou / (fix.ts - desde) * 3.6 >= 9)
 
 
+def posicao_mais_nova(s_bus, pos_ts, pos_bus, fix, rota):
+    """Metros já percorridos pelo celular, se ele está à frente da última posição do ônibus.
+
+    None quando não ajuda: fora do traçado, mais velho, ou um salto que só pode ser a
+    volta da mesma rua confundindo o traçado.
+    """
+    if fix.ts <= pos_ts:
+        return None
+    s_f, off = rota.projetar((fix.lat, fix.lon))
+    andou = s_f - s_bus
+    if off > 60 + min(fix.acc or 0, 60) or not 50 < andou <= 20 * (fix.ts - pos_ts + 30):
+        return None
+    if geo.haversine((fix.lat, fix.lon), pos_bus) < 0.4 * andou:
+        return None
+    return s_f
+
+
+def fator_ritmo(real_s, esperado_s):
+    """Quanto esta viagem está mais lenta (>1) ou rápida (<1) que o esperado.
+
+    Conta o tempo parado. Os 5 min somados aos dois lados evitam que o começo da viagem,
+    com um semáforo só, distorça a previsão.
+    """
+    return min(2.0, max(0.7, (max(real_s, 0) + 300) / (max(esperado_s, 0) + 300)))
+
+
 def trecho_junto(fixes, trilha):
     """Metros que a pessoa percorreu junto do ônibus até o último fix (0 = não)."""
     if len(fixes) < 2 or not junto(trilha, fixes[-1]):

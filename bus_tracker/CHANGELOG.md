@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.521.0
+
+- **Aviso para descer com antecedência**: "Prepare-se para descer" toca quando faltam
+  3 min. O tempo muda em Ajustes, e 0 desliga. Perto do ponto continua tocando "Chegando
+  ao destino". Antes, só este existia, cerca de 1 min antes.
+- **Previsão a bordo pelo ritmo da viagem**: usa a velocidade média desde o embarque,
+  contando as paradas, em vez da velocidade do momento.
+- **GPS do ônibus e do celular juntos**: vale o que mostrar a posição mais avançada no
+  caminho da linha.
+- **Perguntas opcionais**: quando o ônibus passa com você no ponto, o cartão pergunta se
+  você pegou. Sem confirmação em 2 min, toca uma vez. A bordo e no aviso de descer há o
+  botão "Já desci", e a hora fica no diário.
+
 ## 0.520.1
 
 - **Mapa fora do horário**: um trajeto com horário só mostra ônibus, rota e caminhada no

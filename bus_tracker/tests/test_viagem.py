@@ -935,3 +935,116 @@ def test_config_antiga_perde_o_que_saiu(monkeypatch, tmp_path):
     cfg = store.carregar()
     assert "regras" not in cfg and "cartao_ao_vivo" not in cfg["ajustes"]
     assert cfg["ajustes"]["margem_embarque_min"] == 5 and cfg["mapa"]["onibus"] == ["085"]
+
+
+# ------------------------------------------------- aviso de descer e perguntas
+def tocar(m, acao):
+    m.motor.tratar_evento({"event_type": "mobile_app_notification_action",
+                           "data": {"action": acao}})
+
+
+def quando(m, titulo):
+    return [a for a, d in m.avisos() if titulo in d["title"]]
+
+
+@pytest.mark.parametrize("antes", [0, 3, 6])
+def test_antecedencia_do_aviso_de_descer(mundo, antes):
+    m = mundo()
+    m.cfg["ajustes"]["aviso_descer_min"] = antes
+    m.rodar(hora(6, 20), hora(7, 10), viagem_completa(m, 150))
+    real = hora(6, 20) + timedelta(seconds=1296)
+    prep = quando(m, "Prepare-se")
+    assert len(quando(m, "Chegando ao destino")) == 1
+    if not antes:
+        assert not prep
+    else:
+        assert len(prep) == 1
+        assert abs((real - prep[0]).total_seconds() / 60 - antes) <= 1.5
+
+
+def test_previsao_a_bordo_conta_as_paradas(mundo):
+    """Ônibus a 30 km/h que para metade do tempo: a média é 15."""
+    m = mundo()
+    x, ult = [3000.0], [None]
+
+    def passo(s):
+        if s % 120 < 60:
+            x[0] += 15 * 30 / 3.6
+        m.bus = {"b1": x[0]}
+        if x[0] >= 4000 and s % 60 == 0:
+            m.pessoa(p(min(x[0], 10000), 10))
+        elif x[0] < 4000:
+            m.pessoa(p(4000, 10 + s % 2))
+        if x[0] >= 10000 and not ult[0]:
+            ult[0] = m.agora
+    m.rodar(hora(6, 20), hora(7, 10), passo)
+    (prep,) = quando(m, "Prepare-se")
+    assert 2 <= (ult[0] - prep).total_seconds() / 60 <= 5
+
+
+def test_celular_a_frente_do_onibus_adianta_a_posicao():
+    rota = geo.Rota([p(x) for x in range(0, 12001, 200)])
+
+    def f(x, ts, lado=0):
+        return viagem.posicao_mais_nova(5000, 1000, p(5000), viagem.Fix(ts, *p(x, lado), 10, 0),
+                                        rota)
+    assert f(5600, 1060) == pytest.approx(5600, abs=5)
+    assert f(5600, 990) is None             # mais velho que o ônibus
+    assert f(4500, 1060) is None            # atrás
+    assert f(5600, 1060, lado=400) is None  # fora da linha
+    assert f(9900, 1060) is None            # salto impossível
+
+
+def so_ate_passar(m):
+    """Pessoa parada no ponto, sem GPS novo; o ônibus passa aos 432 s."""
+    def passo(s):
+        m.bus = {"b1": 1000 + s * 25 / 3.6, "b2": max(0.0, s * 25 / 3.6 - 3000)}
+    m.agora = hora(6, 20)
+    m.pessoa(p(4000, 10))
+    return passo
+
+
+def test_pergunta_se_pegou_e_toca_uma_vez(mundo):
+    m = mundo()
+    m.rodar(hora(6, 20), hora(6, 32), so_ate_passar(m))
+    perg = [d for _, d in m.avisos() if "Você pegou?" in d["message"]]
+    assert [a["title"] for a in perg[0]["data"]["actions"]] == ["Peguei", "Não peguei"]
+    assert [d["data"]["push"].get("sound") != "none" for d in perg] == [False, True]
+
+
+def test_peguei_confirma_na_hora(mundo):
+    m = mundo()
+    passo = so_ate_passar(m)
+    m.rodar(hora(6, 20), hora(6, 28), passo)
+    assert not m.motor.rastreios["t1"]["a_bordo"]
+    tocar(m, "PEGUEI|t1")
+    r = m.motor.rastreios["t1"]
+    assert r["a_bordo"] and r["bus_id"] == "b1"
+    tocar(m, "NAOPEGUEI|t1")                # resposta atrasada não desfaz
+    assert m.motor.rastreios["t1"]["a_bordo"]
+    ini = hora(6, 28)
+    m.rodar(ini, hora(6, 50), lambda s: passo(s + 480))
+    assert len(quando(m, "Chegando ao destino")) == 1
+
+
+def test_nao_peguei_procura_o_proximo(mundo):
+    m = mundo()
+    passo = so_ate_passar(m)
+    m.rodar(hora(6, 20), hora(6, 28), passo)
+    tocar(m, "NAOPEGUEI|t1")
+    m.rodar(hora(6, 28), hora(6, 32), lambda s: passo(s + 480))
+    assert m.motor.rastreios["t1"]["bus_id"] == "b2"
+
+
+def test_ja_desci_encerra_ou_anota_no_diario(mundo):
+    m = mundo()
+    base = viagem_completa(m, 60)
+    m.rodar(hora(6, 20), hora(6, 35), base)
+    assert m.motor.rastreios["t1"]["a_bordo"]
+    tocar(m, "DESCI|t1")
+    assert not m.motor.rastreios and diario.listar()[0]["desceu"]
+    m = mundo()
+    m.rodar(hora(6, 20), hora(6, 42), viagem_completa(m, 60))
+    assert not m.motor.rastreios and not diario.listar()[0].get("desceu")
+    tocar(m, "DESCI|t1")
+    assert diario.listar()[0]["desceu"]

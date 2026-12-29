@@ -628,6 +628,9 @@
       <label class="f">Folga para chegar ao ponto (min)</label>
       <input type="number" id="aj-margem" step="1" min="0">
       <p class="hint">Quantos minutos antes do ônibus você quer estar no ponto.</p>
+      <label class="f">Avisar para descer quantos minutos antes</label>
+      <input type="number" id="aj-descer" step="1" min="0" max="15">
+      <p class="hint">É o "prepare-se". Perto do ponto toca de novo. Com 0, só toca perto do ponto.</p>
       <label class="f">Distância máxima até o ponto de embarque (m)</label>
       <input type="number" id="aj-dist-max" step="100" min="100">
       <p class="hint">Mais longe que isso, o trajeto aparece em <b>cinza</b> e não avisa.</p>
@@ -1745,6 +1748,7 @@ async function alternarPessoa(id){
 
 /* ------------------------------------------------ ajustes */
 const AJ_NUM = {"aj-caminhada":"velocidade_caminhada_kmh", "aj-margem":"margem_embarque_min",
+                "aj-descer":"aviso_descer_min",
                 "aj-dist-max":"dist_max_embarque_m", "aj-max-notif":"max_notificacoes_dia"};
 function renderAjustes(){
   const a = est.ajustes||{};
@@ -1791,6 +1795,7 @@ async function carregarDiario(){
     const dia = new Date(v.inicio*1000).toLocaleDateString("pt-BR",{weekday:"short",day:"2-digit",month:"2-digit"});
     const l = (v.onibus||[]).map(linhaOnibusDiario);
     if (v.embarque) l.push(`Embarque percebido às ${fmtHora(v.embarque[0])}, na linha ${esc(v.embarque[2])}${v.embarque[1] ? " (veículo "+esc(v.embarque[1])+")" : ""}.`);
+    if (v.desceu) l.push(`Você avisou que desceu às ${fmtHora(v.desceu)}.`);
     (v.sem_sinal||[]).forEach(x=>l.push(`Ônibus sem posição nova de ${fmtHora(x[0])} a ${fmtHora(x[1])}.`));
     const av = v.avisos||[];
     const id = String(v.inicio);
