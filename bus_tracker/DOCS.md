@@ -221,7 +221,8 @@ Os dois usam só o que o App gravou e precisam de 3 dias parecidos. Os dois desl
 Há um **limite de notificações por dia** por pessoa (padrão 100, em Mais > Avisos).
 
 No mapa aparece só a viagem aberta em **Agora**: o ônibus e a rota dele em laranja, o seu caminho até
-o ponto pontilhado em azul e o destino.
+o ponto pontilhado em azul e o destino. Quando não dá mais tempo de pegar o ônibus, ele, a rota e o
+ponto ficam vermelhos.
 
 ## O que o App aprende
 

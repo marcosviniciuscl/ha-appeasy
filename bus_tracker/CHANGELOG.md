@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.543.0
+
+- **Vermelho no mapa quando não dá tempo**: se você leva mais tempo a pé até o ponto do que o ônibus para passar lá, o
+  ônibus, a rota dele e o ponto ficam vermelhos, junto com o "não dá tempo" do cartão. O seu caminho a pé continua
+  azul. Já no ponto, ou com a cidade fora do ar, o mapa não fica vermelho.
+- Nenhuma consulta a mais à cidade.
+
 ## 0.542.0
 
 - **Caminho a pé até o ponto, mesmo sem ônibus**: no horário do trajeto, a tela Agora e o mapa mostram o ponto, o

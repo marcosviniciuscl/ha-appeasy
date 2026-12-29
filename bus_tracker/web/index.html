@@ -18,6 +18,7 @@
     --acento:#ffb224; --sobre:#1b1200; --acento-t:#ffc04d; --acento-f:rgba(255,178,36,.14);
     --azul:#5b9dff; --azul-f:rgba(91,157,255,.16);
     --ok:#41d08a; --ok-f:rgba(65,208,138,.14); --erro:#ff7074; --erro-f:rgba(255,112,116,.14);
+    --perdeu:#e5383e; --perdeu-m:#d92d33;      /* no mapa, a rota e as marcas do ônibus que não dá mais tempo de pegar */
     --hdr:44px; --nav:62px; --r:18px; --folha:0px;
     /* margens do iPhone (relógio em cima, barra de gesto embaixo) */
     --sat:env(safe-area-inset-top); --sab:env(safe-area-inset-bottom);
@@ -303,6 +304,7 @@
   .busmark,.voce,.pto,.dst{position:relative;width:0;height:0}
   .busmark{--b:#23272f;--t:#fff}
   .busmark.vivo{--b:var(--acento);--t:var(--sobre)} .busmark.parado{--b:#8a919d;--t:#14171c}
+  #mapa.perdeu:not(.outro){--acento:var(--perdeu)} #mapa.perdeu .busmark.vivo{--b:var(--perdeu-m);--t:#fff} #mapa.perdeu .busmark.vivo .vi{fill:#fff}
   .busmark svg{position:absolute;left:-50px;top:-50px;width:100px;height:100px;overflow:visible;filter:drop-shadow(0 1.5px 3px rgba(0,0,0,.5));pointer-events:none}
   .busmark .co{fill:var(--b);stroke:#fff;stroke-width:2.6;stroke-linejoin:round;pointer-events:auto;cursor:pointer}
   .busmark .de{fill:var(--t)} .busmark .vi{fill:#cfe0ff} .busmark .ja{fill:rgba(255,255,255,.22)}
@@ -327,6 +329,7 @@
   .lugar i{position:absolute;width:26px;height:26px;left:-13px;top:-13px;border-radius:50%;background:var(--card);border:1px solid var(--linha);
            display:grid;place-items:center;box-shadow:0 2px 6px rgba(0,0,0,.35)} .lugar .ic{width:15px;height:15px;color:var(--txt2)}
   .pto i{position:absolute;width:18px;height:18px;left:-9px;top:-9px;border-radius:50%;background:#fff;border:5px solid #14171c;box-shadow:0 0 0 2px #fff}
+  #mapa.perdeu .pto:not(.mini) i{border-color:var(--perdeu-m)}
   .pto.mini i{width:8px;height:8px;left:-4px;top:-4px;border:0;background:var(--txt2);box-shadow:none;opacity:.7}
   .pto::before{content:"";position:absolute;left:-17px;top:-17px;width:34px;height:34px}   /* área do toque */
   .dst svg{position:absolute;left:-15px;top:-34px;width:30px;height:36px;color:var(--txt)} .dst circle{fill:var(--card)}
@@ -1565,6 +1568,10 @@ function desenharMapa(){
   const v = viagemAberta(), limpo = vendoPonto() || vendoRota();
   // laranja é só o ônibus da viagem aberta
   busesDestaque = new Set(!v || limpo ? [] : v.estado === "bordo" ? [idBordo(v.r)] : v.bus_id ? [String(v.bus_id)] : []);
+  // não dá tempo: o ônibus, a rota dele e o ponto ficam vermelhos. A rota de outro ônibus aberto no mapa continua laranja
+  const cx = mapa.getContainer().classList;
+  cx.toggle("outro", !!onibusSel && !(v && String(onibusSel) === String(v.bus_id)));
+  cx.toggle("perdeu", !!(v && v.b) && v.b.risco === "perdeu" && !v.noPonto && !limpo && !noTrajeto && !semDados());
   outrosApagados = !!v && v.estado === "bordo" && !limpo && !onibusSel;
   const comGente = onibusComGente(d), aBordo = new Set(Object.values(comGente).flatMap(b=>b.gente.map(g=>g.id)));
   const doTrajeto = new Set(viagens().map(x=>String(x.bus_id||"")));
