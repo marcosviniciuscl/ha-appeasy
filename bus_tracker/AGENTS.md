@@ -9,6 +9,7 @@ guia a pessoa até descer. O comportamento para o usuário está em `DOCS.md`.
 | --- | --- |
 | `engine.py` | `Motor`: lê a API, escolhe ponto e ônibus, conduz a viagem, notifica |
 | `viagem.py` | Regras puras: janela do horário, zona de saída, embarque |
+| `avisos.py` | Último ônibus, linha parada, comparação de linhas, contato e resumo |
 | `percurso.py` | Caminho real aprendido (`/data/percursos.json`) |
 | `saidas.py` | Saídas reais do terminal (`/data/saidas.json`) |
 | `diario.py` | Previsto e real de cada viagem (`/data/diario.json`) |
@@ -35,7 +36,8 @@ segundo detecta embarque, passagem no ponto e chegada.
    seguidas em poucos segundos; compare cada posição com a do ônibus **naquele
    instante**.
 2. O app do HA aceita 500 notificações por dia por celular, somando tudo. Todo
-   envio passa por `_notificar`. Fora da janela do trajeto, nenhum envio.
+   envio passa por `_notificar`. Fora da janela do trajeto, nenhum envio, com duas exceções em
+   `avisos.py`: o último ônibus (uma vez por noite) e o resumo de sábado (sem som).
 3. Toda decisão de horário passa por `situacao()`. Não compare horas em outro lugar.
 4. Uma viagem tem um cartão (`_cartao`, tag `onibus_viagem_<id>`), que é uma
    notificação comum trocada pela tag. Live Activity foi removida: no iPhone ela pode
@@ -69,13 +71,17 @@ segundo detecta embarque, passagem no ponto e chegada.
 14. Fato novo da viagem (aviso, passagem, embarque, sinal) vai para o diário, que é como
     se confere se uma mudança melhorou algo numa viagem real.
 15. Em `voltas.py`, "pulou" exige prova. Na dúvida (posição congelada, ônibus que sumiu)
-    fica sem leitura. Os avisos ainda não usam `voltas`; ligar isso depende do dono.
+    fica sem leitura. Dos avisos, só os de
+    `avisos.py` usam `voltas`; ligar nos outros depende do dono.
 16. A `direcao` da cidade é um índice de 8 direções, não graus. A seta do mapa usa `rumo` de
     `/api/mapa`, que sai do traçado (`_rumo_mapa`).
 17. A busca de paradas próximas da cidade volta vazia em alguns lugares. `pontos` junta as
     paradas dos itinerários das linhas marcadas.
 18. Em `chance.py`, um dia só conta se o app olhava naquela hora, e sinal perdido antes do
     ponto não prova nada. A tela mostra a contagem de dias, nunca só um rótulo.
+19. Aviso que sai uma vez só usa `motor.feitos`, gravado com as viagens. As horas em que
+    nenhuma linha tinha ônibus não ficam em `saidas.horas_olhadas`.
+20. O contato do trajeto (`avisar`) é outra pessoa: só recebe o que o dono ligou ou pediu.
 
 ## Testar
 

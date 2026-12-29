@@ -119,6 +119,26 @@ trabalho. O horário vira referência e vale a saída de verdade:
 
 A saída é percebida pelo GPS do celular, então pode atrasar alguns minutos.
 
+### Hora de sair e qual linha pegar
+
+O cartão toca uns minutos antes da hora de sair ("Saia às 17:34 (em 5 min) para pegar a
+059") e de novo na hora. A conta usa a caminhada até o ponto e a folga de Ajustes.
+
+Em **Fico livre**, o App compara as linhas do trajeto e escolhe a que deve chegar antes ao
+destino, mesmo que passe depois. Se o ganho for menor que 3 min, fica com a primeira. A
+comparação usa só ônibus que já estão na rua ou com saída marcada pela cidade.
+
+### Último ônibus e linha sem ônibus
+
+- **Último ônibus provável**: em trajetos com **Saio de**, avisa quando resta só mais um
+  ônibus até o destino, até 2 h antes de ele passar. Sai uma vez por noite, e só se você
+  esteve no local de saída e ainda não chegou.
+- **Linha sem ônibus na rua**: no horário do trajeto, avisa se a linha está há 20 min sem
+  nenhum ônibus e teve em pelo menos 80% dos dias parecidos nessa hora.
+
+Os dois usam só o que o App gravou e precisam de 3 dias parecidos. Os dois desligam em
+**Ajustes**.
+
 Há um **limite de notificações por dia** por pessoa (padrão 100, em Ajustes).
 
 No mapa, no horário do trajeto e com um ônibus chegando: o **ônibus** e o **ponto de
@@ -150,7 +170,8 @@ O App lê os ônibus a cada 30 segundos, mesmo sem você viajar, mas só das lin
 monitoradas. Ele conclui depois de 3 dias parecidos (úteis, sábados ou domingos e feriados): *vai* se
 passou em 80% das viagens ou mais, *não costuma ir* em 20% ou menos. Se a posição congelou
 ou o ônibus sumiu do mapa, a parada fica *sem leitura* e não conta. As viagens ficam
-guardadas por 45 dias. Nada disso muda os avisos por enquanto.
+guardadas por 45 dias. Dos avisos, só o último ônibus e a linha sem ônibus
+usam as viagens gravadas.
 
 O mapa mostra só a rota do ônibus da sua viagem, até o destino. Toque em outro
 ônibus para ver a dele; o traçado oficial aparece pontilhado quando é diferente.
@@ -162,6 +183,9 @@ em que o ônibus passou no ponto, quando o embarque foi percebido, os períodos 
 e cada aviso enviado (🔔 = com som). A hora prevista é a de pelo menos 5 min antes. Se o
 ônibus estava sem sinal, a passagem aparece como um intervalo. Nenhuma posição sua é
 guardada no diário.
+
+Acima do diário, **Últimos 7 dias** mostra a espera média no ponto, a viagem mais rápida e o
+erro médio da previsão. No sábado, a partir das 9h, o mesmo resumo chega no celular sem som.
 
 ## A bordo e chegada ao destino
 
@@ -187,6 +211,14 @@ botões ficam no **mapa** durante a viagem: toque na notificação para abrir o 
 
 **Já desci** encerra a viagem antes da hora ou, depois do último aviso, anota no diário
 quando você desceu de verdade.
+
+### Avisar alguém
+
+No trajeto, **Avisar alguém quando eu embarcar** escolhe um celular do Home Assistant. A
+pessoa recebe a linha em que você está e a hora prevista de chegada, uma vez por viagem:
+
+- **Só quando eu tocar em Avisar**: o cartão pergunta e o botão fica no mapa;
+- **Em toda viagem deste trajeto**: vai sozinho quando o App percebe o embarque.
 
 Cada trajeto pode ter uma **hora limite** (opcional) para parar de avisar.
 
@@ -221,7 +253,8 @@ No painel, escolha **Outra cidade…** e preencha URL base, praça e pacote.
 tem mais opções na tela de configuração do Home Assistant. Em **Ajustes** ficam:
 
 - velocidade a pé e folga para chegar ao ponto;
-- quantos minutos antes avisar para descer;
+- quantos minutos antes avisar a hora de sair e a de descer;
+- avisos de último ônibus e de linha sem ônibus, e o resumo da semana;
 - distância máxima até o ponto de embarque (mais longe aparece em cinza e não avisa);
 - máximo de notificações por dia;
 - modo simulação (não envia nada) e log detalhado.

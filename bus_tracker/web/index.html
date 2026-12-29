@@ -434,6 +434,9 @@
             bottom:auto;width:370px;max-height:calc(100vh - 110px)}
     .leaflet-bottom{bottom:10px}
   }
+  .rs-cx{display:grid;grid-template-columns:1fr 1fr;gap:14px 16px}
+  .rs b{display:block;font-size:22px;line-height:1.2;font-variant-numeric:tabular-nums}
+  .rs span{font-size:12.5px;color:var(--txt2)}
 </style>
 </head>
 <body data-tab="mapa">
@@ -588,6 +591,15 @@
       <input id="tr-limite" placeholder="HH:MM">
       <label class="f">Dias da semana</label>
       <div class="chips" id="tr-dias"></div>
+      <label class="f">Avisar alguém quando eu embarcar (opcional)</label>
+      <select id="tr-avisar" onchange="renderAvisarModo()"></select>
+      <div id="tr-avisar-cx" style="display:none;margin-top:8px">
+        <select id="tr-avisar-modo" aria-label="Quando avisar">
+          <option value="perguntar">Só quando eu tocar em Avisar</option>
+          <option value="sempre">Em toda viagem deste trajeto</option>
+        </select>
+        <p class="hint" style="margin-top:6px">A pessoa recebe em que linha você está e a hora prevista de chegada. O botão <b>Avisar</b> fica no mapa enquanto você está no ônibus.</p>
+      </div>
       <div class="row">
         <label class="switch"><input type="checkbox" id="tr-ativo" checked><span class="tr"></span> Ativo</label>
       </div>
@@ -691,6 +703,9 @@
       <label class="f">Folga para chegar ao ponto (min)</label>
       <input type="number" id="aj-margem" step="1" min="0">
       <p class="hint">Quantos minutos antes do ônibus você quer estar no ponto.</p>
+      <label class="f">Avisar a hora de sair quantos minutos antes</label>
+      <input type="number" id="aj-sair" step="1" min="0" max="20">
+      <p class="hint">É o "saia em 5 min". Na hora toca de novo. Com 0, só toca na hora.</p>
       <label class="f">Avisar para descer quantos minutos antes</label>
       <input type="number" id="aj-descer" step="1" min="0" max="15">
       <p class="hint">É o "prepare-se". Perto do ponto toca de novo. Com 0, só toca perto do ponto.</p>
@@ -700,6 +715,17 @@
       <label class="f">Máximo de notificações por dia, por pessoa (0 = sem limite)</label>
       <input type="number" id="aj-max-notif" step="10" min="0">
       <p class="hint">O app do Home Assistant aceita 500 por dia por celular, somando tudo que o HA envia. O aviso de descer do ônibus sai mesmo depois do limite.</p>
+      <div class="row">
+        <label class="switch"><input type="checkbox" id="aj-ultimo"><span class="tr"></span> Último ônibus provável da noite</label>
+      </div>
+      <p class="hint" style="margin-top:6px">Só nos trajetos com <b>Saio de</b>, se você esteve lá e ainda não chegou.</p>
+      <div class="row">
+        <label class="switch"><input type="checkbox" id="aj-parada"><span class="tr"></span> Linha sem ônibus na rua</label>
+      </div>
+      <p class="hint" style="margin-top:6px">No horário do trajeto, quando a linha costuma ter ônibus e não tem nenhum. Estes dois avisos começam depois de 3 dias parecidos gravados.</p>
+      <div class="row">
+        <label class="switch"><input type="checkbox" id="aj-resumo"><span class="tr"></span> Resumo da semana, sábado de manhã (sem som)</label>
+      </div>
       <div class="row">
         <label class="switch"><input type="checkbox" id="aj-sim"><span class="tr"></span> Modo simulação (não envia nada)</label>
       </div>
@@ -712,6 +738,10 @@
     <div class="card">
       <h2><svg class="ic ci" viewBox="0 0 24 24"><use href="#ic-bus"/></svg>Viagem em andamento<span class="tag" id="tag-rastreios"></span></h2>
       <div id="lista-rastreios"></div>
+    </div>
+    <div class="card">
+      <h2><svg class="ic ci" viewBox="0 0 24 24"><use href="#ic-learn"/></svg>Últimos 7 dias</h2>
+      <div id="resumo-semana"></div>
     </div>
     <div class="card">
       <h2><svg class="ic ci" viewBox="0 0 24 24"><use href="#ic-walk"/></svg>Diário de viagem</h2>
@@ -1007,6 +1037,7 @@ function renderTrajetos(){
         <div class="nome">${esc(linhas)}${t.destino && t.destino.nome ? " → "+esc(t.destino.nome) : ""}</div>
         <div class="meta">${esc((t.horarios||[]).join(", ")||"sem horário: aparece no mapa, mas não avisa")} · ${esc(tipoTxt)} · ${esc(dias)}${limTxt}${t.zona_saida ? " · saindo de "+esc((((est.ha&&est.ha.zonas)||[]).find(z=>z.entity_id===t.zona_saida)||{}).nome||t.zona_saida) : ""}</div>
         ${pontoFixo}
+        ${t.avisar && t.avisar.notify ? `<div class="meta">avisa ${esc(t.avisar.nome)} ${t.avisar.modo==="sempre" ? "em toda viagem" : "quando você tocar em Avisar"}</div>` : ""}
       </div><div class="dir">
         ${agora}
         <span class="pill ${t.ativo?"ok":""}">${t.ativo?"ativo":"pausado"}</span>
@@ -1023,6 +1054,26 @@ function renderZonas(sel){
   el.innerHTML = '<option value="">Qualquer lugar (só pelo horário)</option>' +
     zonas.map(z=>`<option value="${esc(z.entity_id)}">${esc(z.nome)}</option>`).join("");
   el.value = sel||"";
+}
+function renderAvisarModo(){
+  document.getElementById("tr-avisar-cx").style.display = document.getElementById("tr-avisar").value ? "" : "none";
+}
+const nomeCelular = n => n.dono ? `${n.dono} (${n.nome})` : n.nome;
+function renderAvisar(sel){
+  const el = document.getElementById("tr-avisar"), limpo = s => String(s||"").replace("notify.","");
+  const lista = [...((est.ha&&est.ha.notificacoes)||[])], atual = limpo(sel && sel.notify);
+  if (atual && !lista.some(n=>n.servico===atual)) lista.push({servico:atual, nome:sel.nome+", não está no Home Assistant"});
+  el.innerHTML = '<option value="">Ninguém</option>' +
+    lista.map(n=>`<option value="${esc(n.servico)}">${esc(nomeCelular(n))}</option>`).join("");
+  el.value = atual;
+  document.getElementById("tr-avisar-modo").value = (sel && sel.modo) || "perguntar";
+  renderAvisarModo();
+}
+function avisarEscolhido(){
+  const v = document.getElementById("tr-avisar").value;
+  if (!v) return {};
+  const n = ((est.ha&&est.ha.notificacoes)||[]).find(x=>x.servico===v)||{};
+  return {notify:v, nome:n.dono||n.nome||v, modo:document.getElementById("tr-avisar-modo").value};
 }
 function renderTipoHorario(){
   const t = document.getElementById("tr-tipo").value;
@@ -1052,6 +1103,7 @@ function novoTrajeto(){
   document.getElementById("tr-limite").value = "";
   document.getElementById("tr-tipo").value = "ponto";
   renderZonas("");
+  renderAvisar(null);
   document.getElementById("tr-ativo").checked = true;
   selLinhasTrajeto = new Set();
   destinoEscolhido = null;
@@ -1084,6 +1136,7 @@ function editarTrajeto(id){
   document.getElementById("tr-limite").value = t.limite || "";
   document.getElementById("tr-tipo").value = t.tipo_horario || "ponto";
   renderZonas(t.zona_saida);
+  renderAvisar(t.avisar);
   document.getElementById("tr-ativo").checked = !!t.ativo;
   selLinhasTrajeto = new Set(linhas);
   destinoEscolhido = (t.destino && t.destino.lat != null) ? {...t.destino} : null;
@@ -1124,6 +1177,7 @@ async function salvarTrajeto(){
     ponto: pontoEscolhidoTrajeto,
     zona_saida: document.getElementById("tr-tipo").value==="liberado" ? document.getElementById("tr-zona").value : "",
     limite: document.getElementById("tr-limite").value.trim(),
+    avisar: avisarEscolhido(),
   };
   const r = await api("/api/trajetos", {trajeto});
   if (r.ok){ msg("tr-msg","Trajeto salvo."); novoTrajeto(); await carregarEstado(); carregarMapa(); }
@@ -1491,6 +1545,7 @@ async function carregarMapa(primeiro){
       <div class="nome">${esc(t.pessoa)} · ${esc(linhas)}${t.destino && t.destino.nome ? " → "+esc(t.destino.nome) : ""}</div>
       <div class="meta">🚏 ${esc(t.ponto.nome)} · ${fmtDist(t.ponto.dist_m)} · ~${Math.round(t.ponto.tempo_min)} min a pé · ${esc(tipoTxt)}</div>
       <div class="meta">${status}${total}${fora}</div>
+      ${t.comparacao ? `<div class="meta">${esc(t.comparacao)}</div>` : ""}
     </div></div>`;
   }).join("") : '<div class="vazio">Nenhum trajeto ativo para mostrar.</div>';
 
@@ -2051,17 +2106,18 @@ async function alternarPessoa(id){
 
 /* ------------------------------------------------ ajustes */
 const AJ_NUM = {"aj-caminhada":"velocidade_caminhada_kmh", "aj-margem":"margem_embarque_min",
-                "aj-descer":"aviso_descer_min",
+                "aj-descer":"aviso_descer_min", "aj-sair":"avisar_saida_min",
                 "aj-dist-max":"dist_max_embarque_m", "aj-max-notif":"max_notificacoes_dia"};
+const AJ_SIM = {"aj-ultimo":"aviso_ultimo_onibus", "aj-parada":"aviso_linha_parada",
+                "aj-resumo":"resumo_semana", "aj-sim":"simulacao", "aj-diag":"diagnostico"};
 function renderAjustes(){
   const a = est.ajustes||{};
   Object.entries(AJ_NUM).forEach(([id, k])=>{ document.getElementById(id).value = a[k]; });
-  document.getElementById("aj-sim").checked = !!a.simulacao;
-  document.getElementById("aj-diag").checked = !!a.diagnostico;
+  Object.entries(AJ_SIM).forEach(([id, k])=>{ document.getElementById(id).checked = !!a[k]; });
 }
 async function salvarAjustes(){
-  const corpo = {simulacao: document.getElementById("aj-sim").checked,
-                 diagnostico: document.getElementById("aj-diag").checked};
+  const corpo = {};
+  Object.entries(AJ_SIM).forEach(([id, k])=>{ corpo[k] = document.getElementById(id).checked; });
   Object.entries(AJ_NUM).forEach(([id, k])=>{
     const v = document.getElementById(id).value.trim();
     if (v !== "" && +v >= 0) corpo[k] = +v;       // campo vazio não apaga o que estava salvo
@@ -2090,10 +2146,24 @@ function linhaOnibusDiario(b){
   }
   return txt + ".";
 }
+function renderResumo(rs){
+  const num = (x, rot) => `<div class="rs"><b>${x}</b><span>${rot}</span></div>`;
+  const min = x => x ? `${x.min} min` : "—";
+  document.getElementById("resumo-semana").innerHTML = rs.length ? rs.map(s=>{
+    const r = s.rapida, dia = r ? new Date(r.ts*1000).toLocaleDateString("pt-BR",{weekday:"long"}) : "";
+    return `${rs.length>1 ? `<div class="grupo-titulo">${esc(s.pessoa)}</div>` : ""}<div class="rs-cx">
+      ${num(min(s.espera), "espera média no ponto")}
+      ${num(min(r), "viagem mais rápida"+(r ? `, na ${esc(r.linha)}, ${esc(dia)}` : ""))}
+      ${num(min(s.erro), "erro médio da hora no ponto")}
+      ${num(min(s.erro_chegada), "erro médio da hora de chegar")}</div>
+      <p class="hint" style="margin:10px 0 0">${s.viagens===1 ? "Uma viagem" : s.viagens+" viagens"}. A espera vem do GPS do celular, então pode variar alguns minutos.</p>`;
+  }).join("") : '<div class="vazio">Nenhuma viagem de ônibus nos últimos 7 dias.</div>';
+}
 async function carregarDiario(){
   const el = document.getElementById("lista-diario");
   const abertas = new Set([...el.querySelectorAll("details[open]")].map(x=>x.dataset.id));
-  const vs = (await api("/api/diario")).viagens||[];
+  const dd = await api("/api/diario"), vs = dd.viagens||[];
+  renderResumo(dd.resumo||[]);
   el.innerHTML = vs.length ? vs.map(v=>{
     const dia = new Date(v.inicio*1000).toLocaleDateString("pt-BR",{weekday:"short",day:"2-digit",month:"2-digit"});
     const l = (v.onibus||[]).map(linhaOnibusDiario);
@@ -2320,7 +2390,11 @@ function renderRastreios(d){
 function renderResposta(){
   const linhas = rastreiosLive.map(x=>{
     const bt = (acao, txt, sec) => `<button class="bt sm${sec?" sec":""}" type="button" data-chave="${esc(x.chave)}" onclick="responder(this,'${acao}')">${txt}</button>`;
-    if (x.a_bordo) return `<div class="r"><span>A bordo da ${esc(x.linha)}</span>${bt("DESCI","Já desci",true)}</div>`;
+    if (x.a_bordo){
+      const quem = esc(x.contato_nome||"");
+      const nota = !quem ? "" : x.contato==="enviado" ? `. ${quem} já sabe` : x.contato==="falhou" ? `. Não consegui avisar ${quem}` : "";
+      return `<div class="r"><span>A bordo da ${esc(x.linha)}${nota}</span>${quem && !x.contato ? bt("AVISAR","Avisar "+quem) : ""}${bt("DESCI","Já desci",true)}</div>`;
+    }
     if (x.passou && !x.bus_id) return `<div class="r"><span style="flex-basis:100%">A ${esc(x.passou.linha)} passou. Você pegou?</span>${bt("PEGUEI","Peguei")}${bt("NAOPEGUEI","Não peguei",true)}</div>`;
     return "";
   }).join("");
