@@ -12,6 +12,7 @@ import unicodedata
 
 import requests
 
+import cidade
 import geo
 import ha
 import pontos
@@ -70,10 +71,17 @@ def conhecidos(motor, q):
     termos = _simples(q).split()
     if not termos:
         return []
-    paradas = pontos._juntar(p for li in pontos._linhas(motor) for p in li["paradas"])
-    todos = salvos(motor) + [_lugar(p["nome"], p["lat"], p["lon"], "ponto", "Ponto de ônibus")
-                             for p in paradas]
-    return [x for x in todos if all(t in _simples(x["nome"]) for t in termos)][:6]
+    serve = lambda nome: all(t in _simples(nome) for t in termos)          # noqa: E731
+    # as paradas da cidade já estão guardadas; sem elas, as das linhas acompanhadas
+    paradas = cidade.paradas() or [p for li in pontos._linhas(motor) for p in li["paradas"]]
+    paradas = pontos._juntar([p for p in paradas if serve(p["nome"])][:200])
+    achados = [x for x in salvos(motor) if serve(x["nome"])]
+    for x in (_lugar(p["nome"], p["lat"], p["lon"], "ponto", "Ponto de ônibus") for p in paradas):
+        # os dois lados da mesma rua são o mesmo destino
+        if x and not any(y["nome"] == x["nome"] and geo.haversine((x["lat"], x["lon"]), (y["lat"], y["lon"])) < 300
+                         for y in achados):
+            achados.append(x)
+    return achados[:6]
 
 
 def buscar(q, centro):

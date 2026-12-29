@@ -20,6 +20,7 @@ guia a pessoa até descer. O comportamento para o usuário está em `DOCS.md`.
 | `planejador.py` | Rota até um lugar, com a confiança de cada parte; não avisa nem cria viagem |
 | `lugares.py` | Destinos: zonas do HA, pontos e endereço (Nominatim, só a pedido) |
 | `previsoes.py` | Anota previsto x real por ônibus (`/data/previsoes.jsonl`) e aplica o modelo em uso |
+| `cidade.py` | Itinerários de todas as linhas da cidade, consultados aos poucos (`/data/linhas_cidade.json`) |
 | `modelos.py` | Usa, valida e troca os modelos (`/data/modelos.json`, `modelos_estado.json`); sem numpy |
 | `treino.py` | Treina árvores e rede num processo à parte; único que usa numpy |
 | `chance.py` | Chance e hora provável num ponto, de `voltas` e `saidas`; só lê |
@@ -99,6 +100,10 @@ segundo detecta embarque, passagem no ponto e chegada.
     antigas com outro tamanho são ignoradas no treino.
 25. O desenho da rede (`/api/rede`) nunca inventa peso: sem treino vai só o formato. O filme é da
     primeira rede no ensaio; o último quadro é a versão final, a que prevê.
+26. Linha não acompanhada é conferida uma vez por semana (pedido do dono); posição ao vivo, só das
+    marcadas. O itinerário só aparece quando há previsão: por isso as novas tentativas em `cidade`.
+27. Toda espera da tela mostra a etapa de verdade (`planejador._Passos`), nunca uma animação só.
+    Linha sem hora prevista vai em `sem_hora`, sem hora inventada.
 
 ## Testar
 

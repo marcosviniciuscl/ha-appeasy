@@ -1,13 +1,15 @@
 """Rota até um lugar: a pé, de ônibus e com uma troca, com a confiança de cada parte.
 
-Usa as linhas acompanhadas (posição ao vivo e aprendizado) e as que a cidade prevê agora nos
-pontos perto da saída e do destino. Só lê: não avisa nem cria viagem.
+Usa as linhas acompanhadas (posição ao vivo e aprendizado), as que a cidade prevê agora nos
+pontos perto da saída e do destino e as guardadas em `cidade`. Linha que vai até lá sem hora
+prevista também aparece, sem hora inventada. Só lê: não avisa nem cria viagem.
 """
 
 import time
 from datetime import datetime, timedelta
 
 import chance
+import cidade
 import geo
 import pontos
 import rotas as rotas_ruas
@@ -22,7 +24,10 @@ MAX_ITS = 30            # itinerários de outras linhas
 TROCA_M = 250
 TROCA_CUSTO_MIN = 8     # quanto a troca precisa ganhar de um ônibus direto
 TROCA_FOLGA_MIN = 2     # chegar no segundo ponto com isso de sobra
-MAX_PARES = 6           # diretos e com troca, cada
+MAX_PARES = 20          # diretos e com troca, cada
+MONTAR = 6              # com hora prevista, de cada tipo
+MAX_SEM_HORA = 5
+GUARDAR_ANDAMENTO_S = 120
 OPCOES = 5
 SO_A_PE_MIN = 40        # até quanto sugerir ir a pé
 ESPERA_MAX_MIN = 150
@@ -31,12 +36,49 @@ CELULA = 0.0025         # ~275 m
 NIVEIS = {"baixa": 1, "media": 2, "alta": 3}
 
 
+PASSOS = ("Pontos perto de você e do destino", "Linhas da cidade que passam neles",
+          "Próximos ônibus de cada linha", "Melhores caminhos, a pé e de ônibus")
+_andamento = {}         # pedido -> (ts, [{nome, estado, detalhe}])
+
+
+def andamento(pedido):
+    """Em que passo está uma rota sendo calculada, para a tela mostrar."""
+    return _andamento.get(pedido, (0, []))[1]
+
+
+class _Passos:
+    def __init__(self, pedido):
+        self.lista = [{"nome": n, "estado": "espera", "detalhe": ""} for n in PASSOS]
+        self.n = -1
+        if pedido:
+            for k in [k for k, (ts, _) in list(_andamento.items()) if time.time() - ts > GUARDAR_ANDAMENTO_S]:
+                _andamento.pop(k, None)
+            _andamento[pedido] = (time.time(), self.lista)
+        self.seguir()
+
+    def detalhe(self, texto):
+        self.lista[self.n]["detalhe"] = texto
+
+    def seguir(self, detalhe=None):
+        """Fecha o passo atual, com o que ele achou, e abre o próximo."""
+        if self.n >= 0:
+            self.lista[self.n].update(estado="feito", detalhe=detalhe or "")
+        self.n += 1
+        if self.n < len(self.lista):
+            self.lista[self.n]["estado"] = "agora"
+
+
+def _n(n, um, varios):
+    return f"{n} {um if n == 1 else varios}"
+
+
 def _pior(*niveis):
     return min(niveis, key=NIVEIS.get)
 
 
 class _Plano:
-    def __init__(self, motor, origem, destino, ini):
+    def __init__(self, motor, origem, destino, ini, passos):
+        self.passos = passos
         self.m, self.origem, self.destino, self.ini = motor, origem, destino, ini
         aj = motor.cfg["ajustes"]
         self.margem = float(aj.get("margem_embarque_min", 2))
@@ -55,18 +97,31 @@ class _Plano:
         return sorted(lugares, key=lambda x: geo.haversine(lugar, (x["lat"], x["lon"])))[:PONTOS_LADO]
 
     def _descobrir(self):
+        nome = lambda s, ps: pontos._destino(self.m, s, ps)      # noqa: E731
         linhas = pontos._linhas(self.m)
-        cods = [int(c) for lugar in (self.origem, self.destino) for x in self._perto(lugar, linhas)
-                for c in x["cods"] if c.isdigit()]
+        minhas = {li["cod_it"] for li in linhas}
+        lados = (self.origem, self.destino)
+        guardadas = [li for li in cidade.linhas(nome, perto=lados, raio=A_PE_M) if li["cod_it"] not in minhas]
+        achados = [self._perto(lugar, linhas + guardadas) for lugar in lados]
+        self.passos.seguir(f"{len(achados[0])} perto de você, {len(achados[1])} perto do destino")
+        cods = list(dict.fromkeys(int(c) for lista in achados for x in lista for c in x["cods"] if c.isdigit()))
+        tenho = minhas | {li["cod_it"] for li in guardadas}
         extras = []
         for lista in pontos._pool.map(api.previsoes_recentes, cods):
             for pv in lista:
                 cod = pontos._seguro(int, pv.get("codItinerario"))
                 par = (norm_sigla(pv.get("sgLin")), cod)
-                if cod and par not in extras:
+                cidade.ver(*par)
+                if cod and cod not in tenho and par not in extras:
                     extras.append(par)
         self.sem_cidade = bool(cods) and all(c in api.previsoes_falhas for c in cods)
-        return pontos._linhas(self.m, extras[:MAX_ITS]) if extras else linhas
+        # previstas agora e ainda não guardadas: busca o traçado na hora
+        if extras:
+            linhas = pontos._linhas(self.m, extras[:MAX_ITS])
+        ja = {li["cod_it"] for li in linhas}
+        linhas += [li for li in guardadas if li["cod_it"] not in ja]
+        self.passos.seguir(_n(len({li["sigla"] for li in linhas}), "linha", "linhas"))
+        return linhas
 
     # ------------------------------------------------------- pares de pontos
     def _pe_min(self, a, b):
@@ -135,8 +190,18 @@ class _Plano:
                             if l2["cod_it"] not in melhores or custo < melhores[l2["cod_it"]][0]:
                                 melhores[l2["cod_it"]] = (custo, [(li, ida[1], x), (l2, y, b)])
             trocas += melhores.values()
-        return (sorted(diretos, key=lambda x: x[0])[:MAX_PARES]
-                + sorted(trocas, key=lambda x: x[0])[:MAX_PARES])
+        diretos.sort(key=lambda x: x[0])
+        self.diretos, self.trocas = diretos, sorted(trocas, key=lambda x: x[0])
+        return self.diretos[:MAX_PARES] + self.trocas[:MAX_PARES]
+
+    def consultar(self, pares):
+        """Pergunta de uma vez à cidade o que vem em cada ponto de embarque."""
+        cods = list(dict.fromkeys(pontos._seguro(int, a["cod"], padrao=a["cod"])
+                                  for _, trechos in pares for _, a, _ in trechos))
+        for n, _ in enumerate(pontos._pool.map(api.previsoes_recentes, cods), 1):
+            self.passos.detalhe(f"{n} de {len(cods)} pontos")
+        com = {trechos[0][0]["sigla"] for _, trechos in pares if self.passagens(*trechos[0][:2])}
+        self.passos.seguir(f"{_n(len(com), 'linha', 'linhas')} com hora prevista" if com else "nenhum previsto agora")
 
     # -------------------------------------------------------------- horários
     def passagens(self, li, parada):
@@ -216,6 +281,8 @@ class _Plano:
         """Opção pronta com o `primeiro`-ésimo ônibus que dá para pegar, ou None."""
         coord = lambda p: (p["lat"], p["lon"])          # noqa: E731
         li, a, _ = trechos[0]
+        if not all(self.passagens(li, a) for li, a, _ in trechos):
+            return None                 # sem hora: nem calcula a caminhada
         ida = self._caminhada(self.origem, coord(a))
         chega = self.ini + 60 * ida["min"]
         # no aprendizado vale a hora do meio, mas é preciso estar lá na mais cedo
@@ -252,7 +319,7 @@ class _Plano:
                            "ponto": pontos._nome(a["nome"])})
             dura, conf_v, porque_v = self.percurso(li, a, b, bus["ts"])
             etapas.append({"tipo": "onibus", "linha": self.m.sigla_exib(li["sigla"]),
-                           "destino": li["destino"], "ini": bus["ts"], "fim": bus["ts"] + 60 * dura,
+                           "destino": li["destino"], "minha": li["minha"], "ini": bus["ts"], "fim": bus["ts"] + 60 * dura,
                            "min": dura, "de": pontos._nome(a["nome"]), "ate": pontos._nome(b["nome"]),
                            "pos_de": coord(a), "pos_ate": coord(b), "fonte": bus["fonte"], "id": bus["id"],
                            "faixa": [bus["de"], bus["ate"]], "conf": conf_v, "porque": porque_v,
@@ -265,6 +332,34 @@ class _Plano:
         etapas.append({"tipo": "pe", "ini": no_ponto, "fim": no_ponto + 60 * volta["min"], **volta,
                        "final": True})
         return _opcao(etapas, conf, next(p for c, p in motivos if c == conf))
+
+    def sem_hora(self, opcoes):
+        """Linhas que vão até lá, mas sem hora: a cidade não prevê e o app não aprendeu.
+
+        Com troca, só se nenhuma vai direto."""
+        coord = lambda p: (p["lat"], p["lon"])          # noqa: E731
+        ja = {tuple(o["linhas"]) for o in opcoes}
+        saida, vistas = [], set()
+        for _, trechos in self.diretos or self.trocas:
+            linhas = tuple(self.m.sigla_exib(li["sigla"]) for li, _, _ in trechos)
+            if linhas in ja or linhas in vistas or len(saida) >= MAX_SEM_HORA:
+                continue
+            vistas.add(linhas)
+            pos, etapas = self.origem, []
+            for li, a, b in trechos:
+                etapas.append({"tipo": "pe", "min": self._pe_min(pos, coord(a)), "ate": pontos._nome(a["nome"]),
+                               "caminho": [list(pos), list(coord(a))]})
+                dura, _, _ = self.percurso(li, a, b, self.ini)
+                etapas.append({"tipo": "onibus", "linha": self.m.sigla_exib(li["sigla"]), "destino": li["destino"],
+                               "de": pontos._nome(a["nome"]), "ate": pontos._nome(b["nome"]), "min": dura,
+                               "pos_de": coord(a), "pos_ate": coord(b), "minha": li["minha"], "vista": li.get("vista"),
+                               "caminho": self.m._trecho(li["sigla"], li["cod_it"], li["rota"], a["s"], b["s"])})
+                pos = coord(b)
+            etapas.append({"tipo": "pe", "min": self._pe_min(pos, self.destino), "caminho": [list(pos), list(self.destino)],
+                           "final": True})
+            saida.append({"linhas": linhas, "etapas": etapas, "chave": "sem|" + "|".join(linhas),
+                          "min": sum(e["min"] for e in etapas)})
+        return saida
 
     def so_a_pe(self):
         if self._pe_min(self.origem, self.destino) > SO_A_PE_MIN:
@@ -292,24 +387,31 @@ def _nota(o):
             + 5 * max(0, len(o["linhas"]) - 1) + 0.3 * o["a_pe_min"])
 
 
-def planejar(motor, destino, origem=None, pid=None, sair=None):
+def planejar(motor, destino, origem=None, pid=None, sair=None, pedido=""):
     """Opções de rota até `destino` (lat, lon), da melhor para a pior.
 
     `sair` é um ts futuro; sem ele, agora. Devolve {ok, opcoes: [...], aviso, ...}.
     """
+    passos = _Passos(pedido)
     pos, idade, _ = pontos._pessoa(motor, pid)
     origem = origem or pos
     if not origem:
         return {"ok": False, "erro": "Sem a sua posição no Home Assistant."}
     agora = time.time()
-    plano = _Plano(motor, tuple(origem), tuple(destino), max(agora, sair or agora))
+    plano = _Plano(motor, tuple(origem), tuple(destino), max(agora, sair or agora), passos)
+    pares = plano.pares()
+    plano.consultar(pares)
     opcoes, vistas = [], set()
-    for _, trechos in plano.pares():
+    feitas = {1: 0, 2: 0}               # diretas e com troca, da mais rápida para a mais lenta
+    for _, trechos in pares:
+        if feitas[len(trechos)] >= MONTAR:
+            continue
         for n in (0, 1):
             o = plano.montar(trechos, n)
             if o and o["chave"] not in vistas:
                 vistas.add(o["chave"])
                 opcoes.append(o)
+                feitas[len(trechos)] += not n
     # sair antes, chegar depois, andar mais e com menos confiança não serve para nada
     opcoes = [o for o in opcoes if not any(
         x is not o and x["sair"] >= o["sair"] and x["chegar"] <= o["chegar"]
@@ -318,7 +420,9 @@ def planejar(motor, destino, origem=None, pid=None, sair=None):
         for x in opcoes)]
     pe = plano.so_a_pe()
     opcoes = sorted(opcoes + ([pe] if pe else []), key=_nota)[:OPCOES]
-    return {"ok": True, "origem": origem, "destino": destino, "agora": agora, "opcoes": opcoes,
+    sem_hora = plano.sem_hora(opcoes)
+    passos.seguir(_n(len(opcoes), "caminho", "caminhos"))
+    return {"ok": True, "sem_hora": sem_hora, "cidade": cidade.andamento(), "origem": origem, "destino": destino, "agora": agora, "opcoes": opcoes,
             "idade_s": None if idade is None else round(idade), "sair": sair,
             "tipo_dia": saidas.tipo_do_dia(datetime.fromtimestamp(plano.ini, plano.tz)),
             "aviso": pontos._situacao_leitura(motor, plano.sem_cidade)}

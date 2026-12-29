@@ -460,6 +460,18 @@
   .md-pb{grid-column:2/4;height:4px;border-radius:2px;background:var(--card2);overflow:hidden}
   .md-pb i{display:block;height:100%;border-radius:2px;background:var(--acento)}
   .md-pb.ok i{background:var(--ok)}
+  .passos{display:grid;gap:10px;margin:14px 2px}
+  .ps{display:grid;grid-template-columns:20px 1fr;gap:10px;align-items:start;font-size:14px}
+  .ps .meta{display:block}
+  .ps i{width:18px;height:18px;border-radius:50%;border:2px solid var(--linha);margin-top:1px;display:grid;place-items:center;
+        font:700 11px/1 inherit;font-style:normal}
+  .ps.espera{color:var(--txt2)}
+  .ps.agora i{border-color:var(--acento);border-right-color:transparent;animation:gira .8s linear infinite}
+  .ps.feito i{background:var(--ok);border-color:var(--ok);color:#fff} .ps.feito i::after{content:"✓"}
+  .ps.erro i{background:var(--erro);border-color:var(--erro);color:#fff} .ps.erro i::after{content:"!"}
+  @keyframes gira{to{transform:rotate(360deg)}}
+  button.bs-ir{width:100%;display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;margin:10px 0 4px;font-size:14.5px}
+  .bs-ir span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .rn svg{display:block;width:100%;height:auto;touch-action:pan-y;margin-top:8px}
   .rn text{font-size:11.5px;fill:var(--txt2)}
   .rn text.on{fill:var(--txt);font-weight:650}
@@ -931,7 +943,7 @@ let pontosLayer, pontosD = null, pontoSel = null, pontoD = null;   // lista, pon
 let pontosCentro = null, pontosFechado = false, pontosMin = false, pontosSeq = 0, pontosVez = 0;
 let pontosPessoa = "", pontosErro = false, pontosTodos = false, pontosOutros = [];
 let paradasLayer, areaD = [], areaChave = null, areaTimer = null, mapaMexido = false;
-let rotaLayer, rotaDest = null, rotaD = null, rotaSel = null, rotaSair = null, rotaSeq = 0, rotaErro = false;
+let rotaPassos = null, rotaLayer, rotaDest = null, rotaD = null, rotaSel = null, rotaSair = null, rotaSeq = 0, rotaErro = false;
 let marcandoRota = false;
 
 /* ------------------------------------------------ navegação */
@@ -2141,6 +2153,8 @@ function guardarRecente(p){
     ...recentes().filter(x=>distM([x.lat,x.lon],[p.lat,p.lon]) > 40)].slice(0,5);
   try { localStorage.setItem("bt_recentes", JSON.stringify(lista)); } catch(e){}
 }
+/* passos de uma espera: feito, agora ou na fila */
+const htmlPassos = ps => `<div class="passos" role="status">${ps.map(p=>`<div class="ps ${p.estado}"><i></i><span>${esc(p.nome)}${p.detalhe ? `<span class="meta">${esc(p.detalhe)}</span>` : ""}</span></div>`).join("")}</div>`;
 async function abrirBusca(){
   document.getElementById("busca").classList.add("on");
   const q = document.getElementById("busca-q");
@@ -2158,37 +2172,55 @@ function digitouBusca(){
   clearTimeout(buscaTimer);
   const t = document.getElementById("busca-q").value.trim();
   if (!t){ buscaSeq++; return abrirBusca(); }
+  const seq = ++buscaSeq;
+  renderBusca([], t, {passos:[{nome:"Procurando nos seus lugares e nos pontos de ônibus", estado:"agora"}]});
   buscaTimer = setTimeout(async ()=>{
-    const seq = ++buscaSeq;
-    let lista = [];
-    try { lista = (await api("/api/lugares?q="+encodeURIComponent(t))).lugares||[]; } catch(e){}
-    if (seq === buscaSeq) renderBusca(lista, t);
+    let d = null;
+    try { d = await api("/api/lugares?q="+encodeURIComponent(t)); } catch(e){}
+    if (seq !== buscaSeq) return;
+    const n = d ? (d.lugares||[]).length : 0;
+    renderBusca(d ? d.lugares||[] : [], t, {linhas:d && d.linhas,
+      nota: !d ? "Não consegui ler os pontos agora. A busca de endereço ainda funciona." : n ? "" : `Nenhum lugar salvo ou ponto de ônibus tem “${t}” no nome. Toque em buscar para procurar na cidade toda.`});
   }, 250);
 }
 async function buscarEndereco(e){
   if (e) e.preventDefault();
   const t = document.getElementById("busca-q").value.trim();
-  if (t.length < 3) return;
+  if (t.length < 3) return renderBusca([], t, {nota:"Escreva pelo menos 3 letras."});
   clearTimeout(buscaTimer);
   document.getElementById("busca-q").blur();
-  const seq = ++buscaSeq;
-  document.getElementById("busca-lista").innerHTML = '<div class="vazio">Procurando o endereço…</div>';
-  let d = null;
-  try { d = await api("/api/lugares?buscar=1&q="+encodeURIComponent(t)); } catch(e){}
-  if (seq !== buscaSeq) return;
-  renderBusca(d ? d.lugares||[] : [], t, !d || !d.ok ? "A busca de endereços não respondeu. Tente de novo ou escolha no mapa."
-    : !d.lugares.length ? "Não achei esse endereço. Tente só a rua e o bairro, ou escolha no mapa." : "Endereços do OpenStreetMap");
+  const seq = ++buscaSeq, url = "/api/lugares?q="+encodeURIComponent(t);
+  const passos = [{nome:"Seus lugares e pontos de ônibus", estado:"agora"}, {nome:"Endereços da cidade, no OpenStreetMap", estado:"agora"}];
+  let aqui = null, fora = null;
+  const mostrar = () => { if (seq !== buscaSeq) return;
+    const lista = [...(fora && fora.lugares||[]), ...(aqui && aqui.lugares||[])];
+    const fim = passos.every(p=>p.estado !== "agora");
+    renderBusca(lista, t, {passos, buscou:true, falhou:fim && (!fora || !fora.ok), linhas:aqui && aqui.linhas,
+      nota: !fim ? "" : !fora || !fora.ok ? "O OpenStreetMap não respondeu. Tente de novo ou escolha no mapa."
+        : !lista.length ? "Não achei esse lugar. Tente a rua e o bairro, ou escolha no mapa." : "Escolha um lugar para ver os ônibus."}); };
+  const fechar = (i, d, um, varios) => { const n = d ? (d.lugares||[]).length : 0;
+    passos[i] = {...passos[i], estado: d && d.ok ? "feito" : "erro", detalhe: d && d.ok ? (n ? `${n} ${n===1?um:varios}` : "Nada com esse nome") : "Não respondeu"}; mostrar(); };
+  mostrar();
+  // o OpenStreetMap às vezes demora: diz isso em vez de parecer travado
+  const demora = setTimeout(()=>{ if (passos[1].estado === "agora"){ passos[1].detalhe = "Ainda esperando a resposta…"; mostrar(); } }, 3500);
+  await Promise.all([
+    api(url).catch(()=>null).then(d=>{ aqui = d; fechar(0, d, "lugar", "lugares"); }),
+    api(url+"&buscar=1").catch(()=>null).then(d=>{ fora = d; clearTimeout(demora); fechar(1, d, "endereço", "endereços"); })]);
 }
-function renderBusca(lista, texto, aviso){
+function renderBusca(lista, texto, o={}){
   buscaItens = lista;
-  const linha = (i, icone, nome, sub, acao, cls="") => `<button type="button" class="bs-l${cls}" onclick="${acao}">
+  const linha = (icone, nome, sub, acao, cls="") => `<button type="button" class="bs-l${cls}" onclick="${acao}">
     <span class="bs-i"><svg class="ic" viewBox="0 0 24 24"><use href="#${icone}"/></svg></span>
     <span class="pt-m"><b>${esc(nome)}</b>${sub ? `<span class="meta">${esc(sub)}</span>` : ""}</span></button>`;
+  const nomes = o.linhas||[];
   document.getElementById("busca-lista").innerHTML =
-    (texto && !aviso ? linha(0, "ic-search", `Buscar o endereço “${texto}”`, "Pesquisa no OpenStreetMap", "buscarEndereco()", " acao") : "") +
-    lista.map((p,i)=>linha(i, ICONE_LUGAR[p.tipo]||"ic-marker", nomeBonito(p.nome), p.sub, `escolherLugar(buscaItens[${i}])`)).join("") +
-    linha(0, "ic-map", "Escolher no mapa", "Toque no lugar para onde você vai", "escolherNoMapa()") +
-    (aviso ? `<p class="hint" style="margin:10px 2px">${esc(aviso)}</p>` : "");
+    (texto && (!o.buscou || o.falhou) ? `<button type="button" class="bt bs-ir" onclick="buscarEndereco()"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-search"/></svg><span>${o.falhou ? "Tentar de novo" : `Buscar “${esc(texto)}” na cidade`}</span></button>` : "") +
+    (o.passos ? htmlPassos(o.passos) : "") +
+    (o.nota ? `<p class="hint" style="margin:10px 2px">${esc(o.nota)}</p>` : "") +
+    lista.map((p,i)=>linha(ICONE_LUGAR[p.tipo]||"ic-marker", nomeBonito(p.nome), p.sub, `escolherLugar(buscaItens[${i}])`)).join("") +
+    linha("ic-map", "Escolher no mapa", "Toque no lugar para onde você vai", "escolherNoMapa()") +
+    (nomes.length ? `<p class="hint" style="margin:10px 2px">Linhas com “${esc(texto)}” no nome: ${esc(nomes.slice(0,12).join(", "))}${nomes.length > 12 ? ` e mais ${nomes.length-12}` : ""}. Escolha o lugar para ver qual pegar.</p>` : "") +
+    (o.buscou && o.nota && !o.falhou && lista.length ? '<p class="hint" style="margin:6px 2px">Endereços © OpenStreetMap</p>' : "");
 }
 function escolherNoMapa(){
   fecharBusca();
@@ -2234,14 +2266,30 @@ function sairDaRota(quieto){
 async function carregarRota(){
   if (!rotaDest) return;
   if (rotaSair && rotaSair*1000 < Date.now()) rotaSair = null;     // a hora escolhida já passou
-  const seq = ++rotaSeq;
+  const seq = ++rotaSeq, pedido = Date.now().toString(36)+seq;
+  // só na primeira vez: as atualizações trocam a lista sem apagar o que está na tela
+  let ver = null;
+  if (!rotaD){
+    rotaErro = false;
+    rotaPassos = [{nome:"Falando com o app", estado:"agora"}];
+    renderRota();
+    const olhar = async ()=>{
+      try { const p = (await api("/api/rota_andamento?pedido="+pedido)).passos;
+        if (seq === rotaSeq && ver && p.length){ rotaPassos = p; renderRota(); } } catch(e){}
+      if (seq === rotaSeq && ver) ver = setTimeout(olhar, 450);
+    };
+    ver = setTimeout(olhar, 200);
+  }
+  const parar = ()=>{ clearTimeout(ver); ver = null; if (seq === rotaSeq) rotaPassos = null; };
   try {
-    const d = await api(`/api/rota?lat=${rotaDest.lat}&lon=${rotaDest.lon}&pessoa=${encodeURIComponent(pontosPessoa)}`
+    const d = await api(`/api/rota?pedido=${pedido}&lat=${rotaDest.lat}&lon=${rotaDest.lon}&pessoa=${encodeURIComponent(pontosPessoa)}`
       + (rotaSair ? "&sair="+Math.round(rotaSair) : ""));
+    parar();
     if (seq !== rotaSeq) return;
     rotaD = d; rotaErro = false;
     carregarMapa();
   } catch(e){
+    parar();
     if (seq !== rotaSeq) return;
     rotaErro = true;
   }
@@ -2249,10 +2297,13 @@ async function carregarRota(){
   desenharRota();
 }
 function atualizarRota(){
-  if (document.hidden || document.body.dataset.tab !== "mapa" || !vendoRota()) return;
+  if (document.hidden || document.body.dataset.tab !== "mapa" || !vendoRota() || rotaPassos) return;
   carregarRota();
 }
 const rotaAberta = () => rotaD && rotaD.ok ? rotaD.opcoes.find(o=>o.chave===rotaSel) : null;
+/* o caminho desenhado: a opção aberta, a linha sem hora escolhida ou a primeira */
+const rotaNoMapa = () => !rotaD || !rotaD.ok ? null : rotaAberta() || rotaD.sem_hora.find(o=>o.chave===rotaSel) || rotaD.opcoes[0] || rotaD.sem_hora[0];
+function verSemHora(i){ const c = rotaD.sem_hora[i].chave; rotaSel = rotaSel === c ? null : c; renderRota(); desenharRota(); enquadrarRota(); }
 function abrirOpcao(i){
   rotaSel = rotaD.opcoes[i].chave;
   painelRota().scrollTop = 0;
@@ -2278,7 +2329,7 @@ function desenharRota(){
   if (!vendoRota()) return;
   const marca = (pos, cor, txt) => L.marker(pos, {interactive:false, zIndexOffset:400, icon:L.divIcon({className:"", iconSize:[0,0],
     html:`<div class="rotamark"><b style="--cor:${cor}">${txt}</b></div>`})}).addTo(rotaLayer);
-  const o = rotaAberta() || (rotaD && rotaD.ok && rotaD.opcoes[0]);
+  const o = rotaNoMapa();
   let n = 0;
   if (o) o.etapas.forEach(e=>{
     if (e.tipo === "pe" && (e.caminho||[]).length > 1)
@@ -2295,7 +2346,7 @@ function desenharRota(){
 function enquadrarRota(){
   if (!vendoRota()) return;
   const pts = [[rotaDest.lat, rotaDest.lon]];
-  const o = rotaAberta() || (rotaD && rotaD.ok && rotaD.opcoes[0]);
+  const o = rotaNoMapa();
   if (rotaD && rotaD.origem) pts.push(rotaD.origem);
   if (o) o.etapas.forEach(e=>pts.push(...(e.caminho||[])));
   mapa.fitBounds(L.latLngBounds(pts), {...margensMapa(painelRota()), maxZoom:16});
@@ -2316,26 +2367,40 @@ function renderRota(){
 }
 function htmlRota(){
   const d = rotaD;
-  const sub = rotaErro ? "Não deu para calcular. Tento de novo em instantes." : !d ? "Procurando ônibus e horários…"
-    : !d.ok ? esc(d.erro||"Não deu para calcular agora.") : d.opcoes[0] ? `${saiaTxt(d.opcoes[0])}, chegada ${fmtHora(d.opcoes[0].chegar)}` : "Nenhum caminho agora";
+  const sub = rotaErro ? "Não deu para calcular. Tento de novo em instantes." : !d ? "Calculando a rota…"
+    : !d.ok ? esc(d.erro||"Não deu para calcular agora.") : d.opcoes[0] ? `${saiaTxt(d.opcoes[0])}, chegada ${fmtHora(d.opcoes[0].chegar)}` : d.sem_hora.length ? "Nenhum ônibus com hora prevista agora" : "Nenhum caminho encontrado";
   const hhmm = rotaSair ? fmtHora(rotaSair) : "";
   const topo = `<div class="topo"><div><h2><span class="t">Para ${esc(nomeBonito(rotaDest.nome))}</span></h2><div class="meta">${sub}</div></div>
     <button class="btn-x" type="button" title="Fechar a rota" onclick="sairDaRota()"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-close"/></svg></button></div>`;
   const quando = `<div class="rt-quando"><span class="chip${rotaSair?"":" on"}" onclick="mudarHoraRota('')">Sair agora</span>
     <label class="meta" for="rt-hora">ou às</label><input id="rt-hora" type="time" value="${hhmm}" onchange="this.blur(); mudarHoraRota(this.value)" onblur="setTimeout(renderRota)"></div>`;
-  if (!d || !d.ok) return topo + `<div class="corpo">${quando}</div>`;
+  if (!d || !d.ok) return topo + `<div class="corpo">${quando}${rotaPassos ? htmlPassos(rotaPassos) : ""}
+    ${rotaErro ? '<div class="pt-aviso">O app não respondeu.</div><div class="row"><button class="bt sm" type="button" onclick="carregarRota().then(enquadrarRota)">Tentar de novo</button></div>' : ""}</div>`;
   const cards = d.opcoes.map((o,i)=>{
     const via = o.etapas.filter(e=>e.tipo!=="espera").filter(e=>e.tipo==="onibus" || e.min>=1).map(e=>e.tipo==="onibus"
       ? `<span class="pt-l">${esc(e.linha)}</span>` : `<span><svg class="ic" viewBox="0 0 24 24"><use href="#ic-walk"/></svg>${Math.round(e.min)} min</span>`).join("<span>›</span>");
-    return `<button type="button" class="rt-card${i?"":" um"}" onclick="abrirOpcao(${i})">
+    return `<button type="button" class="rt-card${i || rotaSel?"":" um"}" onclick="abrirOpcao(${i})">
       <span class="rt-h"><b>${fmtHora(o.sair)} – ${fmtHora(o.chegar)}</b><span>${minTxt(o.min)}</span></span>
       <span class="rt-via">${via}${o.linhas.length ? `<span>· espera ~${Math.round(o.espera_min)} min</span>` : ""}</span>
       <span class="meta">${confBarras(o.conf)}${CONF_TXT[o.conf]} · ${esc(o.porque)}</span></button>`;
   }).join("");
-  const nada = !d.opcoes.some(o=>o.linhas.length) ? `<p class="hint" style="margin-top:12px">${rotaSair
-    ? "O app ainda não aprendeu um ônibus que sirva nesse horário. Para outras linhas, a cidade só prevê os próximos minutos."
-    : "Nenhum ônibus previsto agora leva até lá, nem com uma troca. Tente de novo daqui a pouco ou escolha outra hora."}</p>` : "";
+  const temBus = d.opcoes.some(o=>o.linhas.length), falta = d.cidade.total - d.cidade.vistas;
+  const nada = temBus ? "" : `<p class="hint" style="margin-top:12px">${d.sem_hora.length
+    ? "Estas linhas vão até lá, mas a cidade não prevê a hora de nenhum ônibus delas agora."
+    : rotaSair ? "Não achei um ônibus com hora conhecida nesse horário."
+    : "Nenhuma linha que o app conhece passa perto de você e de lá, nem com uma troca."}</p>`;
+  const quandoVista = ts => ts ? (Date.now()/1000-ts < 5400 ? "" : ` Vista pela última vez ${new Date(ts*1000).toDateString()===new Date().toDateString() ? "às "+fmtHora(ts) : "em "+new Date(ts*1000).toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"})}.`) : "";
+  const sem = d.sem_hora.map((o,i)=>{
+    const bus = o.etapas.filter(e=>e.tipo==="onibus"), so = bus.length === 1 ? bus[0] : null;
+    return `<button type="button" class="rt-card${rotaSel===o.chave?" um":""}" aria-pressed="${rotaSel===o.chave}" onclick="verSemHora(${i})">
+      <span class="rt-via" style="margin-top:0">${o.etapas.filter(e=>e.tipo==="onibus"||e.min>=1).map(e=>e.tipo==="onibus" ? `<span class="pt-l">${esc(e.linha)}</span>`
+        : `<span><svg class="ic" viewBox="0 0 24 24"><use href="#ic-walk"/></svg>${Math.round(e.min)} min</span>`).join("<span>›</span>")}<span>· ~${minTxt(o.min)} mais a espera</span></span>
+      ${bus.map(e=>`<span class="meta" style="display:block">${so?"":`<b>${esc(e.linha)}</b>: `}Pegue em ${esc(nomeBonito(e.de))}, desça em ${esc(nomeBonito(e.ate))}</span>`).join("")}
+      <span class="meta" style="display:block">Sem hora prevista agora.${so ? (so.minha ? " O app ainda aprende os horários dela." : quandoVista(so.vista)) : ""}</span></button>`;
+  }).join("");
   return topo + `<div class="corpo">${quando}${d.aviso ? `<div class="pt-aviso">${esc(d.aviso)}</div>` : ""}${nada}${cards}
+    ${sem ? `${temBus ? '<div class="pt-sec">Também vão até lá, sem hora agora</div>' : ""}${sem}` : ""}
+    ${falta > 0 ? `<p class="hint" style="margin-top:12px">O app já consultou ${d.cidade.vistas} das ${d.cidade.total} linhas da cidade. Novos caminhos podem aparecer aqui.</p>` : ""}
     ${d.idade_s >= 90 ? `<p class="hint" style="margin-top:10px">Saindo da sua posição de ${fmtIdade(d.idade_s)} atrás.</p>` : ""}</div>`;
 }
 function htmlOpcao(o){
@@ -2359,6 +2424,7 @@ function htmlOpcao(o){
     const [de, ate] = e.faixa, cor = CORES_ROTA[n++ % 2];
     return passo("onibus", "ic-bus", fmtHora(e.ini), `Pegue a ${esc(e.linha)}${e.destino ? " para "+nome(e.destino) : ""}`,
       [ate - de >= 240 ? `Costuma passar entre ${fmtHora(de)} e ${fmtHora(ate)}` : e.fonte==="vivo" ? "Vindo agora" : "",
+       e.minha ? "" : "Linha que o app não acompanha: a hora é a previsão da cidade",
        `Desça em ${nome(e.ate)}`, `${minTxt(e.min)}, ${e.paradas} ${e.paradas===1?"parada":"paradas"}`, conf(e)], cor);
   }).join("");
   return `<div class="topo"><button class="btn-x" type="button" title="Voltar às opções" onclick="voltarOpcoes()"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-back"/></svg></button>

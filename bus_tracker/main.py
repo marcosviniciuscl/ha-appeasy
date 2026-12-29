@@ -25,6 +25,7 @@ log = logging.getLogger("bus_tracker")
 
 import store
 from engine import Motor
+import cidade as linhas_cidade
 import diario
 import ha
 import modelos
@@ -88,6 +89,7 @@ def main():
     modelos.carregar()
     previsoes.carregar()
     diario.carregar()
+    linhas_cidade.carregar()
     opcoes = opcoes_app()
 
     salva = cfg.get("cidade") if isinstance(cfg.get("cidade"), dict) else None
@@ -133,6 +135,9 @@ def main():
                      daemon=True, name="poll").start()
     threading.Thread(target=laco_rastreio, args=(motor,), daemon=True, name="rastreio").start()
 
+    threading.Thread(target=linhas_cidade.laco, args=(lambda: motor._hora(time.time()),),
+                     daemon=True, name="cidade").start()
+
     httpd = webapp.criar(motor, INTERVALO_INGRESS, escutador)
 
     def desligar(*_):
@@ -142,6 +147,7 @@ def main():
             percurso.salvar(force=True)
             tempos.salvar(force=True)
             saidas.salvar(force=True)
+            linhas_cidade.salvar(force=True)
             voltas.fechar_todas()
         except Exception:
             pass

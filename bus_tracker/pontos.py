@@ -10,6 +10,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
 import chance
+import cidade
 import geo
 import rotas as rotas_ruas
 import siumobile as api
@@ -177,6 +178,7 @@ def _da_cidade(motor, cods, passam, ja):
                 continue
             vistos.add(chave)
             cod_it = _seguro(int, pv.get("codItinerario"))
+            cidade.ver(pv.get("sgLin"), cod_it)
             li, s = por_it.get(cod_it, (None, None))
             eta, hora = None, None
             if lido[0] == "min":
@@ -187,7 +189,8 @@ def _da_cidade(motor, cods, passam, ja):
                     eta = max(0.0, (motor._proximo_hhmm(*lido[1]) - time.time()) / 60
                               + motor._minutos({"linha": li["sigla"], "cod_it": cod_it}, 0, s, 18.0))
             saida.append({"id": vid, "cod_it": cod_it, "linha": motor.sigla_exib(norm_sigla(pv.get("sgLin"))),
-                          "destino": li["destino"] if li else str(pv.get("apelidoLinha") or "").strip(),
+                          "destino": li["destino"] if li else cidade.destino(cod_it, lambda s, ps: _destino(motor, s, ps))
+                          or str(pv.get("apelidoLinha") or "").strip(),
                           "eta_min": None if eta is None else round(eta, 1), "fonte": "cidade",
                           "termina": bool(li and s > li["rota"].comprimento - FIM_M),
                           "no_terminal": False, "saida": hora is not None, "hora_saida": hora,

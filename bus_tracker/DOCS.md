@@ -59,6 +59,11 @@ para ver cada etapa. A confiança vem de onde saiu o número:
 Linhas não marcadas em **Ônibus** só entram com a previsão da cidade, que cobre os próximos
 minutos. Para sair mais tarde, valem só as linhas marcadas, pelo que o App aprendeu.
 
+A rota considera todas as linhas da cidade. Ao instalar, o App consulta uma por uma, durante o dia, e
+guarda por onde elas passam; depois confere cada uma cerca de uma vez por semana. Enquanto não termina,
+a tela diz quantas já conhece. Linha que vai até o lugar mas não tem ônibus previsto aparece em
+separado, sem hora. Posição ao vivo e aprendizado continuam só nas linhas marcadas.
+
 ## Modelos
 
 A aba **Memória > Modelos** acompanha dois modelos que tentam corrigir a hora de chegada: árvores

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.529.0
+
+- **Busca de lugar com resposta em cada etapa**: mostra o que está procurando, o que achou, quando
+  demora e quando falha, com botão para tentar de novo. O botão de buscar agora é grande.
+- **Rota com as etapas na tela**: pontos perto, linhas que passam neles, próximos ônibus e caminhos.
+- **Todas as linhas da cidade**: o App guarda por onde cada uma passa, não só as marcadas. A busca
+  acha os pontos delas e mostra as linhas com aquele nome.
+- **Linha que vai até lá sem hora prevista** aparece à parte, com onde pegar e onde descer.
+- As linhas não marcadas são conferidas uma vez por semana. A posição ao vivo continua só nas marcadas.
+
 ## 0.528.0
 
 - **A rede neural desenhada** em Memória > Modelos: entradas, neurônios e o peso de cada ligação.

@@ -23,6 +23,7 @@ import requests
 
 import aprendizado
 import avisos
+import cidade
 import diario
 import geo
 import lugares
@@ -303,9 +304,13 @@ class Handler(BaseHTTPRequestHandler):
             if not texto:
                 return self._json({"ok": True, "lugares": lugares.salvos(motor)})
             if not q.get("buscar"):
-                return self._json({"ok": True, "lugares": lugares.conhecidos(motor, texto)})
+                return self._json({"ok": True, "lugares": lugares.conhecidos(motor, texto),
+                                   "linhas": cidade.linhas_com_nome(texto)})
             achados, falhou = lugares.buscar(texto, lugares.centro(motor, pontos._pessoa(motor, None)[0]))
             return self._json({"ok": not falhou, "lugares": achados})
+        if caminho == "/api/rota_andamento":
+            return self._json({"passos": planejador.andamento((parse_qs(urlparse(self.path).query).get(
+                "pedido") or [""])[0])})
         if caminho == "/api/log":
             return self._json({"log": list(motor.log), "diag": list(motor.log_diag)})
         if caminho == "/api/diario":
@@ -339,7 +344,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(pontos.na_area(self.motor, *lugar, max(200, min(raio, 6000))))
         if caminho == "/api/rota":
             sair = float(um("sair")) if re.fullmatch(r"\d{9,11}", um("sair")) else None
-            return self._json(planejador.planejar(self.motor, lugar, pid=um("pessoa"), sair=sair))
+            return self._json(planejador.planejar(self.motor, lugar, pid=um("pessoa"), sair=sair,
+                                                  pedido=um("pedido")[:40]))
         cods = [c for c in um("cods").split(",") if c.isdigit()][:4]
         if not cods:
             return self._erro("informe o ponto")
@@ -381,13 +387,13 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"ok": True, "ajustes": cfg["ajustes"]})
 
         if caminho == "/api/cidade":
-            cidade = str(corpo.get("cidade") or "").strip()
+            escolhida = str(corpo.get("cidade") or "").strip()
             base = str(corpo.get("api_base") or "").strip()
             praca = str(corpo.get("api_praca") or "").strip()
             pacote = str(corpo.get("app_package") or "").strip()
-            if not cidade and not base:
+            if not escolhida and not base:
                 return self._erro("informe a cidade")
-            api.configurar(cidade=cidade or None, base=base or None,
+            api.configurar(cidade=escolhida or None, base=base or None,
                            praca=praca or None, pacote=pacote or None)
             atual = api.cidade_atual()
             cfg["cidade"] = atual
