@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.527.1
+
+- **Botão "Modelos" legível**: em tela larga, o botão selecionado ficava transparente sobre o
+  mapa. Os botões de escolha agora têm fundo sólido, nos temas claro e escuro.
+
 ## 0.527.0
 
 - **Chance com margem de segurança**: usa o limite inferior de Wilson (95%). "Chance alta"
