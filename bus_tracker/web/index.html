@@ -185,6 +185,9 @@
   /* ---------- botões e campos ---------- */
   .bt{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;border-radius:14px;padding:0 18px;
       font-weight:650;font-size:15px;background:var(--acento);color:var(--sobre);border:1px solid transparent;cursor:pointer}
+  .conf{margin:16px 0 4px;padding:16px;border-radius:16px;background:var(--card2);border:1px solid var(--linha);animation:sobe .2s cubic-bezier(.2,.7,.3,1)}
+  .conf b{display:block;font-size:17px;font-weight:700;letter-spacing:-.01em} .conf .meta{display:block;margin-top:3px} .conf .bts{margin-top:14px}
+  .conf .bt.sec{background:var(--card3)} .conf.volta{margin:0 0 18px}
   .bt.sec{margin:0;background:var(--card2);color:var(--txt);border-color:var(--linha);font-size:15px}
   .bt.del{background:none;color:var(--erro)} .bt.lk{background:none;color:var(--txt2);font-weight:600;font-size:14px;width:100%}
   .bt.sm{min-height:44px;padding:0 15px;font-size:14px} .bt.larga{width:100%}
@@ -1814,6 +1817,22 @@ function fita(partes, horas, cls=""){
     `<span class="${c}" style="flex:${Math.max(1,min)} 1 ${larg[c]}">${c==="pe" ? ic("walk")+Math.max(1,Math.round(min)) : c==="bu" ? ic("bus")+esc(l) : ""}</span>`).join("")}</div>
     <div class="h">${horas.map(h=>`<span>${h}</span>`).join("")}</div></div>`;
 }
+/* "Já desci" encerra a viagem e para os avisos: um toque só não basta, e dá para voltar atrás */
+let confirmaDesci = null, tConfirma = 0;
+function pedirDesci(k){
+  clearTimeout(tConfirma);
+  confirmaDesci = k;
+  if (k) tConfirma = setTimeout(()=>pedirDesci(null), 20000);
+  renderPontos();
+}
+function htmlDesci(v, contato){
+  if (confirmaDesci !== v.r.chave) return `<div class="bts">${contato}<button class="bt sec" type="button" onclick="pedirDesci('${esc(v.r.chave)}')">Já desci</button></div>`;
+  return `<div class="conf" role="alertdialog" aria-label="Confirmar que desceu"><b>Você já desceu da ${esc(v.r.linha)}?</b><span class="meta">A viagem termina e os avisos dela param.</span>
+    <div class="bts">${botaoResposta(v,"DESCI","Sim, já desci")}<button class="bt sec" type="button" onclick="pedirDesci(null)">Ainda não</button></div></div>`;
+}
+const htmlVoltar = () => (mapaD.encerrou||[]).filter(e=>e.ate > agoraSrv()).map(e=>`<div class="conf volta" role="status"><b>Viagem da ${esc(e.linha)} encerrada</b>
+    <span class="meta">Você avisou que desceu às ${fmtHora(e.ts)}. Dá para voltar até ${fmtHora(e.ate)}.</span>
+    <div class="bts"><button class="bt" type="button" onclick="responder('${esc(e.chave)}','VOLTAR')">Voltar à viagem</button><button class="bt sec" type="button" onclick="responder('${esc(e.chave)}','DESCIMESMO')">Desci mesmo</button></div></div>`).join("");
 const caixa = (icone, txt, cls="") => `<div class="no ${cls}">${ic(icone)}<span>${txt}</span></div>`;
 function botaoResposta(v, acao, txt, sec){
   const k = v.r.chave;
@@ -1855,7 +1874,7 @@ function htmlViagem(v){
       ${pct ? `<div class="prog"><i style="width:${pct.toFixed(1)}%"></i></div><div class="fita" style="margin:0"><div class="h"><span><b>${fmtHora(ini)}</b> subiu</span>${
         aviso > agoraSrv() && aviso < fim ? `<span>aviso às <b>${fmtHora(aviso)}</b></span>` : ""}<span><b>${fmtHora(fim)}</b> descer</span></div></div>` : ""}
       ${mudo && !semDados() ? caixa("ale", mudo, "am") : ""}${nota ? caixa("bell", nota) : ""}
-      <div class="bts">${contato && !r.contato ? botaoResposta(v,"AVISAR","Avisar "+contato) : ""}${botaoResposta(v,"DESCI","Já desci",true)}</div>${erro}
+      ${htmlDesci(v, contato && !r.contato ? botaoResposta(v,"AVISAR","Avisar "+contato) : "")}${erro}
       ${(r.proximas||[]).length ? `<div class="sec">Próximas paradas</div>${r.proximas.map((p,i)=>`<div class="pr"><div class="lh"><span class="c">${esc(ruaComNumero(p.nome))}</span><span class="fim">${
         p.eta_min < 1 ? "agora" : Math.round(p.eta_min)+" min"}</span></div>${i===r.faltam-1 ? '<div class="meta">Desça aqui</div>' : ""}</div>`).join("")}` : ""}`;
   }
@@ -2112,7 +2131,7 @@ function renderPontos(){
   // na pergunta, a bordo e no primeiro uso, só uma coisa importa: a busca sai da frente
   document.body.classList.toggle("focado", !rotaDest && !onibusSel && !vendo && (zero || (!!v && (v.estado==="bordo" || v.estado==="pergunta"))));
   document.body.classList.toggle("na-rota", !!rotaDest || !!onibusSel || vendo);
-  porHtml(document.getElementById("pt-conteudo"), vendo ? htmlPonto() : !est.status ? `<h1 class="tt">Agora</h1>${ESQUELETO}` : zero ? htmlComeco() : htmlAgora(v));
+  porHtml(document.getElementById("pt-conteudo"), vendo ? htmlPonto() : !est.status ? `<h1 class="tt">Agora</h1>${ESQUELETO}` : zero ? htmlComeco() : (mapaD ? htmlVoltar() : "") + htmlAgora(v));
 }
 /* primeiro uso: um passo de cada vez */
 function htmlComeco(){
