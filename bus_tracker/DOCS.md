@@ -254,6 +254,11 @@ ou o ônibus sumiu do mapa, a parada fica *sem leitura* e não conta. As viagens
 guardadas por 45 dias. Dos avisos, só o último ônibus, a linha sem ônibus e o tempo dos
 desvios confirmados usam as viagens gravadas.
 
+Algumas variações começam longe do desenho que a cidade publica. Enquanto o ônibus não entra
+na rota, a hora soma o caminho pelas ruas, a 18 km/h, com o tempo já aprendido na rota, e o
+cartão avisa que ela é aproximada. Depois de 3 viagens medidas no mesmo lugar e sentido, vale
+a mediana do tempo delas.
+
 O mapa mostra só a rota do ônibus da sua viagem, até o destino. Toque em outro
 ônibus para ver a dele; o traçado oficial aparece pontilhado quando é diferente.
 

@@ -2096,7 +2096,7 @@ function htmlViagem(v){
   return topo + `<div class="hero">${titulo}</div>
     <p class="meta sub">A ${esc(linha)} ${v.noPonto && para ? "para "+esc(para)+" " : ""}${b.sem_sinal && b.atraso_min >= 1 ? "devia passar" : "passa"} às ${fmtHora(h.passa)} ${v.noPonto ? "aqui" : "em "+esc(ruaDoPonto((b.ponto||t.ponto).nome))}.</p>
     ${h.chega ? fita(partes, horas) : ""}
-    ${erro || (b.sem_sinal ? caixa("ale", `Sem posição nova desde ${fmtHora(b.sem_sinal)}. A hora é uma estimativa.`, "am") : "")}
+    ${erro || (b.sem_sinal ? caixa("ale", `Sem posição nova desde ${fmtHora(b.sem_sinal)}. A hora é uma estimativa.`, "am") : b.aprox ? caixa("ale", "Hora aproximada: o ônibus vem por um trecho que o App ainda não mediu.", "am") : "")}
     ${antes && t.comparacao ? caixa("bus", esc(t.comparacao).replace(/~/g, "às ").replace("Chega às", "Você chega às")) : ""}
     ${prox ? caixa("clock", `Se perder, ${prox}`) : ""}${parar}`;
 }

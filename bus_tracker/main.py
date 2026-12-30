@@ -25,6 +25,7 @@ log = logging.getLogger("bus_tracker")
 
 import store
 from engine import Motor
+import acesso
 import cidade as linhas_cidade
 import compartilhar
 import consultas
@@ -92,6 +93,7 @@ def main():
     consultas.carregar()
     percurso.carregar()
     tempos.carregar()
+    acesso.carregar()
     saidas.carregar()
     voltas.carregar()
     desvios.carregar()

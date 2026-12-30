@@ -147,7 +147,7 @@ def _ao_vivo(motor, passam):
             parado = b["s"] < tempos.TERMINAL_M and not b.get("em_movimento") and fonte != "saida"
             desde = motor._sem_sinal(b)
             item = {"id": str(b["id"]), "cod_it": li["cod_it"], "linha": motor.sigla_exib(li["sigla"]),
-                    "destino": li["destino"], "dist_m": round(max(0, s - b["s"])),
+                    "destino": li["destino"], "dist_m": round(max(0, motor._falta_m(b, s))),
                     "eta_min": round(max(0.0, eta), 1), "fonte": fonte, "termina": termina,
                     # no terminal sem hora de sair, o tempo só conta depois que ele andar
                     "no_terminal": parado, "saida": fonte == "saida",
@@ -386,7 +386,7 @@ def ponto(motor, cods, lat, lon, nome, pid=None):
         alvo = next(((li, s) for li, s, _, fim in passam if li["cod_it"] == b.get("cod_it")
                      and not fim and s >= (b.get("s") or 0) - 60), None)
         if alvo:
-            trecho = motor._trecho(b["linha"], b["cod_it"], alvo[0]["rota"], b["s"], alvo[1])
+            trecho = motor._ate_o_ponto(b, alvo[0]["rota"], alvo[1])
     todos = vindo + ([destaque] if destaque else [])
     return {"ok": True, "cods": cods, "nome": nome, "lat": lat, "lon": lon, "pe": pe,
             "idade_s": None if idade is None else round(idade), "pos": pos,

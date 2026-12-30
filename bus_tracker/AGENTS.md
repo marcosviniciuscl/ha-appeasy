@@ -16,6 +16,7 @@ guia a pessoa até descer. O comportamento para o usuário está em `DOCS.md`.
 | `embarque.py` | Filtro de estados que calcula a chance de embarque; em teste, só grava (`/data/embarque.jsonl`) |
 | `no_onibus.py` | Com a tela aberta, pergunta se a pessoa está num ônibus e começa a viagem pelo "Sim" |
 | `tempos.py` | Tempo real por trecho (`/data/tempos.json`) |
+| `acesso.py` | Ônibus que ainda vem por fora do traçado: onde entra e em quanto tempo (`/data/acessos.json`) |
 | `voltas.py` | Cada viagem dos ônibus: passou, pulou ou sem leitura (`/data/voltas.jsonl`) |
 | `desvios.py` | Caminho real fora do traçado: agrupa as saídas da rota, percentual, forma e tempo (`/data/desvios.json`) |
 | `tracado.py` | A rota encaixada nas ruas, só para o desenho (`/data/guardado/ruas`) |
@@ -171,6 +172,11 @@ segundo detecta embarque, passagem no ponto e chegada.
 42. Viagem sem trajeto cadastrado ("onde você desce?") leva o trajeto dentro do rastreio, em `avulsa`. Quem percorre os
     trajetos de viagens em andamento precisa somar `Motor._avulsas()`, senão ela é encerrada.
 43. Quem abriu a tela sai do `X-Remote-User-Id` do ingress, nunca do corpo do pedido (`Motor.pessoa_do_usuario`).
+44. Ônibus que ainda não entrou no traçado tem `acesso`, e o `s` dele é onde vai entrar, não onde está: distância sai de
+    `Motor._falta_m`, desenho de `_ate_o_ponto`, tempo de `_minutos_do_onibus`. Quem vai para o início (`TERMINAL_M`) não
+    tem `acesso`: a hora é a da saída de lá.
+45. Ponto emprestado de outra variação (`_emprestar`) vale só no trajeto e nunca pergunta a previsão à cidade, que não
+    a tem para aquela variação.
 
 ## Testar
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.552.0
+
+- **Ônibus que passa no seu ponto e não aparecia**: em algumas variações da linha, a cidade deixa pontos fora da lista.
+  Agora o App usa o ponto que outra variação da mesma linha tem, se a rota passar a até 15 m dele, no mesmo sentido, com
+  o ponto do lado direito.
+- **Hora certa para quem vem por fora do desenho da rota**: o App calcula pelas ruas o tempo até o ônibus entrar na rota
+  e, depois de medir 3 viagens, usa o tempo delas. Até lá, o cartão diz que a hora é aproximada.
+- Nenhuma consulta a mais à cidade.
+
 ## 0.550.1
 
 - **"Saia agora" só na hora de sair**, na notificação e na tela. Antes a notificação dizia "agora" até 2 min

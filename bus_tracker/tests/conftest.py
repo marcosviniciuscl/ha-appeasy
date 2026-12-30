@@ -1,7 +1,9 @@
 import pytest
 
+import acesso
 import consultas
 import guardado
+import rotas
 import tracado
 
 
@@ -14,6 +16,9 @@ def disco_limpo(monkeypatch, tmp_path):
     monkeypatch.setattr(consultas, "_dias", {})
     monkeypatch.setattr(tracado, "_pedir", lambda *_: None)       # nada de rede
     monkeypatch.setattr(tracado, "_formas", {})
+    monkeypatch.setattr(acesso, "ARQ", str(tmp_path / "acessos.json"))
+    monkeypatch.setattr(rotas, "de_carro", lambda *_: None)
+    acesso.limpar()
     guardado.limpar()
     yield
     guardado.limpar()
