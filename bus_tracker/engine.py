@@ -1,6 +1,7 @@
 """Motor: observa os ônibus, decide os avisos e conduz a viagem até descer."""
 
 import copy
+import hashlib
 import math
 import json
 import logging
@@ -207,6 +208,7 @@ class Motor:
         self._pedidos_gps = {}    # pessoa_id -> [ts] pedidos de posição da última hora
         self.desfazer = {}        # chave -> viagem que o "Já desci" encerrou, por VOLTAR_S
         self.no_onibus = no_onibus.NoOnibus(self)     # a pergunta da tela
+        self._fotos = {}          # entidade de localização -> endereço da foto no HA
         self._usuarios = {}       # usuário do HA -> entidades de localização dele
         self._limpezas = []       # [pessoa_id, tag, ts] que falharam e serão refeitas
         self._viagens_txt = ""    # última gravação, para não escrever à toa
@@ -762,7 +764,7 @@ class Motor:
         if cache and (agora - cache[0]) < ttl:
             return cache[1]
         pessoas, rastreadores, notificacoes, zonas = [], [], [], []
-        servicos, donos, usuarios = set(), {}, {}
+        servicos, donos, usuarios, fotos = set(), {}, {}, {}
         try:
             for s in ha.estados():
                 eid = s.get("entity_id", "")
@@ -770,6 +772,9 @@ class Motor:
                     a = s.get("attributes", {})
                     if a.get("user_id"):
                         usuarios[a["user_id"]] = {eid, *(a.get("device_trackers") or [])}
+                    if a.get("entity_picture"):
+                        fotos.update(dict.fromkeys([eid, *(a.get("device_trackers") or [])],
+                                                   a["entity_picture"]))
                     for d in a.get("device_trackers") or []:
                         # o rastreador costuma ter o nome do celular, às vezes com "_2"
                         nome = d.replace("device_tracker.", "")
@@ -792,7 +797,7 @@ class Motor:
                         "nome": s.get("attributes", {}).get("friendly_name") or eid_txt,
                         "tem_gps": s.get("attributes", {}).get("latitude") is not None,
                     })
-            self._usuarios = usuarios
+            self._usuarios, self._fotos = usuarios, fotos
         except Exception as e:
             self.registrar(f"não consegui listar pessoas no HA: {e}", "warning")
         try:
@@ -810,6 +815,12 @@ class Motor:
         self._zonas, self._servicos_notify = zonas, servicos
         self._cache_pessoas = (agora, (pessoas, rastreadores, notificacoes))
         return pessoas, rastreadores, notificacoes
+
+    def foto_da_pessoa(self, pessoa):
+        """Endereço, no HA, da foto de quem usa esta entidade de localização; "" se não há."""
+        self.pessoas_ha(ttl=600)
+        foto = self._fotos.get(pessoa.get("entidade")) or ""
+        return foto if foto.startswith("/api/image/serve/") else ""
 
     def pessoa_do_usuario(self, usuario_id):
         """A pessoa do app que é este usuário do HA, pela entidade de localização; ou None."""
@@ -3093,8 +3104,11 @@ class Motor:
                 continue
             pos, idade_gps = self.posicao_com_idade(pessoa.get("entidade"))
             if pos:
+                foto = self.foto_da_pessoa(pessoa)
                 lugares[pid] = {"id": pid, "nome": pessoa["nome"],
                                 "lat": pos[0], "lon": pos[1],
+                                # muda com a foto: é a versão no endereço dela, para o cache
+                                "foto": hashlib.md5(foto.encode()).hexdigest()[:8] if foto else "",
                                 "idade_s": None if idade_gps is None else round(idade_gps)}
         trajetos = []
         for t in self.cfg.get("trajetos", []) + [r["avulsa"] for r in rastreios if r.get("avulsa")]:

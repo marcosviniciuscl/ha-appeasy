@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.550.0
+
+- **Pessoas no mapa com foto**, no lugar das bolas azuis. A foto é a de cada um no Home Assistant, com uma cor por
+  pessoa. Quem não tem foto aparece com a inicial.
+- **Juntos, um marcador só**: quem está perto na tela divide o mesmo marcador, com "Em casa" quando é o caso. Ao
+  aproximar o mapa, eles se separam.
+- Em **Mais > Pessoas no mapa** você escolhe entre foto com ponta (padrão), cartão e inicial. Vale para todos os
+  aparelhos.
+- Nenhuma consulta a mais à cidade. A foto passa pelo próprio App e não vai para nenhum outro serviço.
+
 ## 0.549.0
 
 - **"Perguntar se estou num ônibus" vem ligada**, também em quem já usava o App. Quem não quiser desliga em

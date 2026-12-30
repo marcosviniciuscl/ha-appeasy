@@ -39,6 +39,7 @@ def _padroes():
             "perguntar_onibus": True,       # com o app aberto, pergunta se está num ônibus
             "raio_chegada_destino_m": 200,  # finaliza a viagem ao chegar perto do destino
             "marcador_onibus": "seta",      # desenho do ônibus no mapa: um de MARCADORES
+            "marcador_pessoas": "foto",     # desenho das pessoas no mapa: um de MARCADORES_PESSOAS
             "aprender_percurso": True,      # aprende o percurso real dos ônibus
         },
         "cidade": {},
@@ -50,6 +51,7 @@ def _padroes():
 
 
 MARCADORES = ("seta", "disco", "placa", "onibus")
+MARCADORES_PESSOAS = ("foto", "cartao", "inicial")
 
 
 def carregar():

@@ -318,7 +318,10 @@ Responder ajuda: um cálculo novo, ainda em teste, compara a chance de embarque 
 No mapa, você e o ônibus viram **um marcador só**: o da linha, com a sua inicial junto (duas
 pessoas no mesmo ônibus, duas iniciais). Ele usa a posição mais avançada entre os dois. O trecho já
 percorrido fica apagado. Se o ônibus ficar sem sinal, o marcador segue **pelo celular** e avisa.
-Ao descer, a bolinha azul volta.
+Ao descer, você volta a ter o seu marcador.
+
+As pessoas aparecem com a foto que têm no Home Assistant, ou com a inicial. Quem está junto divide um
+marcador só. O desenho se escolhe em **Mais > Pessoas no mapa**: foto com ponta, cartão ou inicial.
 
 O desenho do ônibus se escolhe em **Mais > Ônibus no mapa**: seta de navegação, disco com seta,
 placa com seta ou ônibus visto de cima. Quando a rota dele está desenhada, ele fica preso ao traço;

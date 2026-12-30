@@ -90,6 +90,8 @@ segundo detecta embarque, passagem no ponto e chegada.
     próximos ônibus, passos da rota) segue a ordem natural, e gráfico vai da esquerda para a direita.
     O desenho do ônibus é um dos 4 de `MARCAS` (`marcador_onibus`, lista também em `store.MARCADORES`). Marcador
     novo sai de `htmlMarca()`. O vermelho de "não dá tempo" é a classe `perdeu` no `#mapa`, posta em `desenharMapa`. `noTraco()` só ajusta o desenho à rota visível; as contas usam a posição original.
+    As pessoas saem de `htmlPessoas()` (`marcador_pessoas`, lista em `store.MARCADORES_PESSOAS`), agrupadas pela distância na tela.
+    A foto vem por `/api/foto/<id>`, que só busca `/api/image/serve/` do HA.
     No cadastro, `tj` é o trajeto aberto e `mudouTrajeto()` redesenha tudo a partir dele. Em Avisos cada toque
     salva só a chave mexida (`ajMudar`). O mapa ao lado de Trajetos usa `/api/aprendizado`, que lê o que está guardado.
 13. O dono prefere tirar função a acumular ajuste. Ajuste novo só vai para o painel se a

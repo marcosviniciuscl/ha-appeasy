@@ -9,6 +9,7 @@ import base64
 import json
 import logging
 import os
+import re
 import socket
 import ssl
 import threading
@@ -97,6 +98,29 @@ def estado(entity_id, ttl=ESTADO_TTL):
             for k in sorted(_estado_cache, key=lambda k: _estado_cache[k][0])[:100]:
                 _estado_cache.pop(k, None)
     return st
+
+
+_imagens = {}
+IMAGEM_MAX = 3 * 1024 * 1024
+
+
+def imagem(caminho):
+    """(tipo, bytes) de uma imagem servida pelo próprio HA, ou None. Fica na memória.
+
+    Só `/api/image/serve/...`, que é onde fica a foto da pessoa: um endereço de fora
+    não é buscado."""
+    if not re.fullmatch(r"/api/image/serve/[\w-]+/\w+", caminho or ""):
+        return None
+    if caminho not in _imagens:
+        r = requests.get(_url(caminho[len("/api"):]), headers=_headers(), timeout=10)
+        tipo = r.headers.get("Content-Type", "").split(";")[0]
+        if r.status_code != 200 or len(r.content) > IMAGEM_MAX \
+                or tipo not in ("image/jpeg", "image/png", "image/webp", "image/gif"):
+            return None
+        while len(_imagens) >= 20:
+            _imagens.pop(next(iter(_imagens)))
+        _imagens[caminho] = (tipo, r.content)
+    return _imagens[caminho]
 
 
 def definir_estado(entity_id, state, attributes=None):

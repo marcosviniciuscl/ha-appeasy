@@ -30,6 +30,7 @@ import diario
 import embarque
 import geo
 import guardado
+import ha
 import lugares
 import modelos
 import planejador
@@ -185,6 +186,24 @@ class Handler(BaseHTTPRequestHandler):
                 return self._erro("tile indisponível", 502)
         return self._binario(destino, "image/png", cache=604800)
 
+    def _foto(self, pessoa_id):
+        """Foto da pessoa cadastrada, vinda do Home Assistant. Sem foto, a tela mostra a inicial."""
+        pessoa = next((p for p in self.motor.cfg.get("pessoas", []) if p["id"] == pessoa_id), None)
+        try:
+            img = pessoa and ha.imagem(self.motor.foto_da_pessoa(pessoa))
+        except Exception as e:
+            log.debug(f"foto: {e}")
+            img = None
+        if not img:
+            return self._erro("sem foto", 404)
+        self.send_response(200)
+        self.send_header("Content-Type", img[0])
+        self.send_header("Content-Length", str(len(img[1])))
+        self.send_header("Cache-Control", "private, max-age=86400")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.end_headers()
+        self.wfile.write(img[1])
+
     def _limpar_tiles(self):
         try:
             arqs = []
@@ -225,6 +244,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._vendor(caminho[len("/vendor/"):])
         if caminho.startswith("/api/tile/"):
             return self._tile(caminho)
+        if caminho.startswith("/api/foto/"):
+            return self._foto(caminho.rsplit("/", 1)[-1])
         if caminho == "/api/estado":
             return self._json(self._estado())
         if caminho == "/api/mapa":
@@ -448,6 +469,8 @@ class Handler(BaseHTTPRequestHandler):
                         except (TypeError, ValueError):
                             continue
                     elif chave == "marcador_onibus" and valor not in store.MARCADORES:
+                        continue
+                    elif chave == "marcador_pessoas" and valor not in store.MARCADORES_PESSOAS:
                         continue
                     cfg["ajustes"][chave] = valor
             motor.salvar(cfg)

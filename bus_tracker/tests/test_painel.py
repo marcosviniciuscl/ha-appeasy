@@ -45,14 +45,55 @@ def test_desenho_do_onibus_so_aceita_os_que_existem():
     httpd = webapp.criar(Salva(), 0)
     threading.Thread(target=httpd.serve_forever, daemon=True).start()
 
-    def mudar(v):
+    def mudar(v, chave="marcador_onibus"):
         req = urllib.request.Request(f"http://127.0.0.1:{httpd.server_address[1]}/api/ajustes",
-                                     json.dumps({"marcador_onibus": v}).encode(), {"Content-Type": "application/json"})
-        return json.load(urllib.request.urlopen(req))["ajustes"]["marcador_onibus"]
+                                     json.dumps({chave: v}).encode(), {"Content-Type": "application/json"})
+        return json.load(urllib.request.urlopen(req))["ajustes"][chave]
     try:
         assert store._padroes()["ajustes"]["marcador_onibus"] == "seta"
         assert [mudar(v) for v in store.MARCADORES] == list(store.MARCADORES)
         assert mudar("foguete") == mudar(None) == store.MARCADORES[-1]
+        assert store._padroes()["ajustes"]["marcador_pessoas"] == "foto"
+        assert mudar("cartao", "marcador_pessoas") == mudar("foguete", "marcador_pessoas") == "cartao"
     finally:
         httpd.shutdown()
         httpd.server_close()
+
+
+def test_foto_da_pessoa_vem_do_home_assistant(monkeypatch):
+    import engine
+    import ha
+    foto, pedidos = "/api/image/serve/abc123/512x512", []
+
+    class Resposta:
+        status_code, headers, content = 200, {"Content-Type": "image/jpeg"}, b"jpg"
+
+    class Fotos(Motor):
+        cfg = {"pessoas": [{"id": "p1", "entidade": "device_tracker.celular"},
+                           {"id": "p2", "entidade": "person.ana"}, {"id": "p3", "entidade": "person.fora"}]}
+        _fotos = {"device_tracker.celular": foto, "person.fora": "https://exemplo.com/x.jpg"}
+        foto_da_pessoa = engine.Motor.foto_da_pessoa
+
+        def pessoas_ha(self, ttl=60):
+            pass
+
+    monkeypatch.setattr(ha, "_imagens", {})
+    monkeypatch.setattr(ha.requests, "get", lambda url, **k: pedidos.append(url) or Resposta())
+    httpd = webapp.criar(Fotos(), 0)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+
+    def codigo(pid):
+        try:
+            r = urllib.request.urlopen(f"http://127.0.0.1:{httpd.server_address[1]}/api/foto/{pid}?v=1")
+            return r.status, r.headers["Content-Type"], r.read()
+        except urllib.error.HTTPError as e:
+            return e.code
+    try:
+        assert codigo("p1") == codigo("p1") == (200, "image/jpeg", b"jpg")
+        # sem foto, foto de fora do HA ou pessoa que não existe: a tela usa a inicial
+        assert [codigo(p) for p in ("p2", "p3", "p9")] == [404] * 3
+    finally:
+        httpd.shutdown()
+        httpd.server_close()
+    assert pedidos == [ha._url("/image/serve/abc123/512x512")]
+    assert ha.imagem("/api/image/serve/../states") is None
