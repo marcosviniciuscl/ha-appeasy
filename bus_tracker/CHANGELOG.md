@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.550.1
+
+- **"Saia agora" só na hora de sair**, na notificação e na tela. Antes a notificação dizia "agora" até 2 min
+  adiantada, enquanto a tela ainda contava. O aviso com antecedência continua, e a folga no ponto também.
+- Depois do "Saia agora", a tela não volta a contar quando a previsão do ônibus oscila poucos minutos. Só um atraso
+  maior que 6 min faz as duas voltarem a contar.
+
 ## 0.550.0
 
 - **Pessoas no mapa com foto**, no lugar das bolas azuis. A foto é a de cada um no Home Assistant, com uma cor por

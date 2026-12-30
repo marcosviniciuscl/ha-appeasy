@@ -1314,7 +1314,7 @@ function situacaoTrajeto(t){
     const h = horasDa(v), foi = v.noPonto || (v.r && ["indo","ponto","chegando"].includes(v.r.fase));
     if (semDados()) return {on:1, linha:v.b.linha, txt:foi ? "Passa às "+fmtHora(h.passa) : "Saia às "+fmtHora(h.sair)};
     return {on:1, linha:v.b.linha, cls:v.b.risco==="perdeu" ? "ruim" : v.b.risco==="correr" ? "medio" : "bom",
-      txt: v.b.risco==="perdeu" && !foi ? "Não dá tempo" : foi ? daquiA(h.passa, "Passa em", "Passa agora", "Passa às") : daquiA(h.sair, "Saia em", "Saia agora", "Saia às")};
+      txt: v.b.risco==="perdeu" && !foi ? "Não dá tempo" : foi ? daquiA(h.passa, "Passa em", "Passa agora", "Passa às") : saiaDe(v, h.sair)};
   }
   if (live.chegou) return {txt:"Chegou", cls:"bom"};
   if (live.agora && live.longe) return {txt:"Ponto longe demais"};
@@ -1953,6 +1953,12 @@ function horasDa(v){
 }
 const emMin = ts => Math.round((ts - agoraSrv())/60);
 const daquiA = (ts, antes, ja, as) => { const m = emMin(ts); return m < 1 ? ja : m < 60 ? `${antes} ${m} min` : `${as} ${fmtHora(ts)}`; };
+/* com o cartão ativo neste ônibus, quem decide o "agora" é o App: tela e notificação dizem o mesmo */
+function saiaDe(v, sair){
+  const r = v.r, segue = r && v.b && String(r.bus_id) === String(v.b.id) && ["esperando","preparar","sair"].includes(r.fase);
+  if (segue && r.sair) return "Saia agora";
+  return daquiA(segue ? Math.max(sair, agoraSrv()+60) : sair, "Saia em", "Saia agora", "Saia às");
+}
 /* faixa proporcional: a pé (azul), espera (pontilhado) e ônibus (laranja) */
 function fita(partes, horas, cls=""){
   const larg = {pe:"46px", es:"14px", bu:"58px"};
@@ -2080,7 +2086,7 @@ function htmlViagem(v){
   const tag = semDados() ? "" : v.noPonto ? '<span class="tag v">no ponto</span>' : {ok:'<span class="tag v">dá tempo</span>', correr:'<span class="tag a">corra</span>',
     perdeu:'<span class="tag e">não dá tempo</span>'}[b.risco]||"";
   const titulo = semDados() ? (foi ? "Passa às "+fmtHora(h.passa) : "Saia às "+fmtHora(h.sair))
-    : foi ? daquiA(h.passa, "Passa em", "Passa agora", "Passa às") : b.risco==="perdeu" ? "Corra" : daquiA(h.sair, "Saia em", "Saia agora", "Saia às");
+    : foi ? daquiA(h.passa, "Passa em", "Passa agora", "Passa às") : b.risco==="perdeu" ? "Corra" : saiaDe(v, h.sair);
   const partes = foi ? [["es", Math.max(0,(h.passa-agoraSrv())/60)]] : [["pe", h.pe], ["es", espera]];
   const horas = foi ? [`<b>${fmtHora(h.passa)}</b> ônibus`] : [`<b>${fmtHora(h.sair)}</b> sair`, `<b>${fmtHora(h.passa)}</b> ônibus`];
   if (h.chega) { partes.push(["bu", (h.chega-h.passa)/60, linha]); horas.push(`<b>${fmtHora(h.chega)}</b> chegar`); }

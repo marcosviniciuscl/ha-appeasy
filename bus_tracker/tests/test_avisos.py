@@ -48,7 +48,48 @@ def test_avisa_antes_da_hora_de_sair_e_na_hora(mundo):
     (antes, d), = [(a, d) for a, d in tocaram(m) if "para pegar a 001" in d["message"]]
     (na_hora, _), = [(a, d) for a, d in tocaram(m) if d["message"].startswith("Saia agora")]
     assert any(f"(em {n} min)" in d["message"] for n in (4, 5)) and "4 min a pé" in d["message"]
-    assert 2 <= (na_hora - antes).total_seconds() / 60 <= 4
+    assert 3.5 <= (na_hora - antes).total_seconds() / 60 <= 5.5
+
+
+def preso(mundo, monkeypatch, etas):
+    """Ônibus com a previsão ditada por `etas` ({segundos: min}); devolve (seg, r["sair"], texto)."""
+    m, _ = perto(mundo, 0)
+    m.bus = {"b1": 100}
+    ini, visto = hora(17, 31), []
+    m.agora = ini
+    def eta(*a, **k):
+        s = (m.agora - ini).total_seconds()
+        base = max(t for t in etas if t <= max(s, 0))
+        return etas[base] - (max(s, 0) - base) / 60, "aprendido"
+    monkeypatch.setattr(m.motor, "_eta", eta)
+
+    def passo(s):
+        r = m.motor.rastreios.get("t1")
+        if r:
+            visto.append((s, r.get("sair"), r.get("texto") or ""))
+    m.rodar(ini, ini + timedelta(minutes=8), passo)
+    return m, visto
+
+
+def test_saia_agora_so_na_hora_e_nao_oscila(mundo, monkeypatch):
+    """Como em 30/12: a previsão adia 1 min no caminho e depois adianta 2 min."""
+    # 4 min a pé + 2 de folga: a saída é quando faltam ~6 min
+    m, visto = preso(mundo, monkeypatch, {0: 11, 240: 8.3, 270: 6.0, 300: 7.0})
+    pe = m.motor.rastreios["t1"]["ponto"]["tempo_min"]
+    (quando, _), = [(a, d) for a, d in tocaram(m) if d["message"].startswith("Saia agora")]
+    s = (quando - hora(17, 31)).total_seconds()
+    assert 270 <= s <= 330, pe                       # antes da correção tocava perto de 180
+    marcas = [x[1] for x in visto]
+    i = marcas.index(True)
+    assert not any(marcas[:i]) and all(marcas[i:])   # não volta a contar por 1 min de atraso
+    assert all(t.startswith("Saia agora") == bool(f) for _, f, t in visto if t.startswith("Saia"))
+
+
+def test_saia_agora_volta_a_contar_se_o_onibus_atrasa_muito(mundo, monkeypatch):
+    m, visto = preso(mundo, monkeypatch, {0: 7, 150: 16})
+    marcas = [bool(x[1]) for x in visto]
+    assert True in marcas and not marcas[-1]
+    assert not visto[-1][2].startswith("Saia agora")
 
 
 def test_antes_de_ficar_livre_so_o_aviso_com_antecedencia(mundo):
@@ -63,7 +104,7 @@ def test_antes_de_ficar_livre_so_o_aviso_com_antecedencia(mundo):
 
 
 def test_aviso_em_cima_da_hora_nao_toca_duas_vezes(mundo):
-    m, passo = perto(mundo, 5600, avisar_saida_min=3)
+    m, passo = perto(mundo, 5600, avisar_saida_min=1)
     m.rodar(hora(16), hora(17, 44), passo)
     assert len([1 for _, d in tocaram(m) if "Saia" in d["message"][:5]]) == 1
 

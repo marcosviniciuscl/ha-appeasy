@@ -43,6 +43,8 @@ CARTOES_POR_HORARIO = 4     # vezes que o cartão pode recomeçar no mesmo horá
 ALERTAS_POR_HORARIO = 4     # "saia agora" no mesmo horário
 ESPERA_EMBARQUE_S = 360     # ônibus passou com a pessoa no ponto: espera confirmar
 PERGUNTAR_S = 120           # sem confirmação depois disso, a pergunta toca
+SAIR_JA_MIN = 0.5          # "saia agora" só quando faltar isso; a tela segue r["sair"]
+SAIR_VOLTA_MIN = 6         # depois do "agora", só volta a contar se a saída adiar isso
 SAIR_ANTES_MIN = 10         # começa a acompanhar quando faltar isso para sair
 NO_PONTO_M = 100
 MUDOU_S = 90                # previsão mudou menos que isso: não reenvia o cartão
@@ -2305,7 +2307,7 @@ class Motor:
             diario.sinal(d, desde)
         livre = max(info["alvo_min"] or 0, 0) if info["tipo_horario"] == "liberado" else 0
         sair_min = max(sair_min, livre)
-        r["sair"] = sair_min <= (6 if r.get("sair") else 2) and not livre
+        r["sair"] = sair_min <= (SAIR_VOLTA_MIN if r.get("sair") else SAIR_JA_MIN) and not livre
         ref, compara = passa_ts, avisos.comparar(info, bus, self._hhmm)
         som = r.get("fase") in (None, "procurando", "aguardando")
         k, alertar = (r["chave"], bus["id"], "saida"), False
@@ -2323,17 +2325,17 @@ class Motor:
         elif r["sair"]:
             fase, txt = "sair", f"Saia agora. {passa}, {pe:.0f} min a pé até {ponto['nome']}."
             espera = float(self.cfg["ajustes"].get("cooldown_min", 45)) * 60
-            alertar = (sair_min <= 2 and r["alertas"] < ALERTAS_POR_HORARIO
+            alertar = (sair_min <= SAIR_JA_MIN and r["alertas"] < ALERTAS_POR_HORARIO
                        and agora - self.avisos.get(k, 0) >= espera)
             # o "saia em X min" acabou de tocar: este só troca o texto
-            som = alertar and agora - self.avisos.get(k_antes, 0) > 120
+            som = alertar and agora - self.avisos.get(k_antes, 0) > 60
         elif sair_min <= self._avisar_saida():
             fase, ref = "preparar", agora + sair_min * 60
             sai = f"Saia às {self._hhmm(ref)}{{em}} para pegar a {bus['linha']}"
             txt = (f"{sai}. {passa.replace('{em}', '')}" if desde else
                    f"{sai}, que passa ~{self._hhmm(passa_ts)}") + \
                 f". São {pe:.0f} min a pé até {ponto['nome']}."
-            som = k_antes not in self.avisos
+            som = k_antes not in self.avisos and k not in self.avisos
         else:
             fase = "esperando"
             txt = (f"{passa}. Saia às {self._hhmm(agora + sair_min * 60)}, "
