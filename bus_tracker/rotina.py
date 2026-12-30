@@ -116,6 +116,9 @@ def carregar():
     try:
         with open(ARQ, encoding="utf-8") as f:
             d = json.load(f)
+        for v in (v for p in d["pessoas"].values() for v in p["viagens"]):
+            if v["i"] - v["ponto"] >= LUGAR_S:       # guardada antes da 0.573.0, que passou a ver a saída
+                v.update(espera=0, ponto=v["i"])
         with _lock:
             limpar()
             _d.update(cidade=d["cidade"], pessoas=d["pessoas"], fora=d["fora"])
@@ -259,7 +262,8 @@ def esperou(u, i, li, s):
         while ini and perto(u[ini - 1]):
             ini -= 1
         dur = u[fim].ts - u[ini].ts
-        if dur < LUGAR_S and (melhor is None or dur > melhor[1]):
+        # o GPS pode calar com a pessoa ali: o que diz se é um lugar é da chegada até a saída
+        if max(dur, u[i].ts - u[ini].ts) < LUGAR_S and (melhor is None or dur > melhor[1]):
             melhor = (p, dur, u[ini].ts)
     return melhor
 
@@ -544,9 +548,26 @@ def _mesma_ida(x, y):
     return _mesmo(x["a"], y["a"]) and _mesmo(x["b"], y["b"])
 
 
+def _desta(q, v):
+    """A resposta `q` foi dada para a viagem `v`? Por sobreposição, porque reler o GPS muda os segundos."""
+    return "i" in q and min(q["f"], v["f"]) - max(q["i"], v["i"]) > (v["f"] - v["i"]) / 2
+
+
+def _da_viagem(p, v):
+    """A resposta dada só para esta viagem: "sim", "nao", "nada" (desfeita) ou None."""
+    return next((q["r"] for q in reversed(p["respostas"]) if _desta(q, v)), None)
+
+
 def _resposta(p, v):
-    """O que a pessoa já disse deste caminho: "sim", "nao" ou None."""
-    return next((r["r"] for r in reversed(p["respostas"]) if r["r"] in ("sim", "nao") and _mesma_ida(r, v)), None)
+    """O que a pessoa já disse: "sim", "nao" ou None. A da viagem ganha da do caminho.
+
+    Até a 0.572.0 a resposta de uma viagem era guardada no caminho, com `min` 0: vale só para o que já tinha acontecido.
+    """
+    r = _da_viagem(p, v)
+    if r:
+        return None if r == "nada" else r
+    return next((q["r"] for q in reversed(p["respostas"]) if "i" not in q and q["r"] in ("sim", "nao")
+                 and _mesma_ida(q, v) and (q["min"] or v["i"] <= q["ts"])), None)
 
 
 def _grupos(viagens):
@@ -735,9 +756,9 @@ def mudou():
 
 
 def responder(pid, rid, acao, cfg, agora_ts, tz, linha=None, vista=None):
-    """"sim"/"nao" (é de ônibus?), "recusada" (não quero o trajeto) ou "tirar" (uma linha).
+    """"sim"/"nao" (é de ônibus?), "recusada" (não quero o trajeto), "desfazer" (uma viagem) ou "tirar" (uma linha).
 
-    `rid` é a rotina; `vista`, a hora de uma viagem da lista.
+    `rid` é a rotina, e a resposta vale para o caminho; `vista`, a hora de uma viagem, e vale só para ela.
     """
     if acao == "tirar":
         if not linha:
@@ -749,15 +770,26 @@ def responder(pid, rid, acao, cfg, agora_ts, tz, linha=None, vista=None):
         _salvar()
         return True
     if vista is not None:
+        if acao not in ("sim", "nao", "desfazer"):
+            return False
         with _lock:
-            r = next(({**v, "min": 0} for v in _d["pessoas"].get(str(pid), {}).get("viagens", []) if v["i"] == vista), None)
-    else:
-        r = next((x for x in rotinas(pid, cfg, agora_ts, tz) if x["id"] == rid), None)
+            p = _d["pessoas"].get(str(pid), {})
+            v = next((v for v in p.get("viagens", []) if v["i"] == vista), None)
+            if not v:
+                return False
+            p["respostas"] = [q for q in p["respostas"] if not _desta(q, v)
+                              and q.get("i", agora_ts) > agora_ts - GUARDAR_DIAS * DIA]
+            if acao != "desfazer" or _resposta(p, v):      # desfeita, mas o caminho ainda tem resposta
+                p["respostas"].append({"r": "nada" if acao == "desfazer" else acao, "a": v["a"], "b": v["b"], "min": 0,
+                                       "i": v["i"], "f": v["f"], "ts": round(agora_ts)})
+        _salvar()
+        return True
+    r = next((x for x in rotinas(pid, cfg, agora_ts, tz) if x["id"] == rid), None)
     if not r or acao not in ("sim", "nao", "recusada"):
         return False
     with _lock:
         p = _pessoa(pid)
-        p["respostas"] = [q for q in p["respostas"] if not (
+        p["respostas"] = [q for q in p["respostas"] if "i" in q or not (
             _mesma_ida(q, r) and (q["r"] == "recusada") == (acao == "recusada")
             and (acao != "recusada" or abs(q["min"] - r["min"]) <= FAIXA_MIN))]
         p["respostas"].append({"r": acao, "a": r["a"], "b": r["b"], "min": r["min"], "ts": round(agora_ts)})
@@ -787,7 +819,7 @@ def tela(motor, agora_ts, quem=None):
         vs = []
         for v in sorted(d.get("viagens", []), key=lambda v: -v["i"])[:20]:
             r = _resposta(d, v)
-            vs.append({**v, "linhas": [nome(s) for s in v["linhas"]], "resposta": r,
+            vs.append({**v, "linhas": [nome(s) for s in v["linhas"]], "resposta": r, "so_esta": bool(r and _da_viagem(d, v)),
                        "chance": round(100 * (1 if r == "sim" else 0 if r == "nao" else chance(v["espera"], peso)))})
         saida.append({"id": p["id"], "nome": p["nome"], "eu": p["id"] == quem, "lido": d.get("lido") or None,
                       "dias": len(d.get("dias", [])), "viagens": vs, "rotinas": [

@@ -204,6 +204,7 @@ segundo detecta embarque, passagem no ponto e chegada.
 49. `rotina` nunca consulta a cidade nem grava o rastro do GPS. Linha aprendida só entra em `Motor.linhas_observadas`
     na hora da rotina; quem quer as que a pessoa marcou usa `linhas_marcadas`. O trajeto só nasce do toque da pessoa.
     `rotina.mapa` lê o rastro do HA na hora e só o devolve à tela; os sinais dele não entram em `chance`.
+    Em `respostas`, a que tem `i` vale só para a viagem e ganha da do caminho.
 50. `entidades` lê `Motor.infos`, nunca chama `calcular_trajeto` nem a cidade, e não leva posição. Avisos e tela seguem com
     `_a_pe`: só passam para `caminhada` com o ok do dono, depois de comparar as duas contas no diário (`a_pe`).
 51. O contador de metros do iPhone volta a zero à meia-noite, às vezes cai 1 ou 2 m e pode atrasar uns 4 min andando.

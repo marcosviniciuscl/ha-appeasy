@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.573.0
+
+- **Tela Rotinas nova**, com as mesmas peças de Trajetos e da lista de paradas: as viagens ficam por dia, com a hora, o destino
+  e a duração. Toque em uma para ver o mapa, a subida, a descida e as velocidades. No computador, a lista e o detalhe ficam
+  lado a lado.
+- **"Não foi de ônibus"** também nas viagens que o App dá como certas, com **Desfazer**.
+- **A resposta vale só para aquela viagem.** Antes valia para todas as do mesmo caminho, e um "não" de carro apagava as de
+  ônibus. A pergunta "Você faz este caminho de ônibus?" continua valendo para o caminho.
+- **Espera no ponto corrigida**: ficar 60 min ou mais perto de um ponto é um lugar, não uma espera. O App só contava até a última
+  posição do GPS ali; agora conta até a saída. As viagens já guardadas são corrigidas ao iniciar.
+
 ## 0.572.0
 
 - **Confiança em 5 pontinhos** embaixo de "previsto", no ponto aberto e na lista perto de você. Previsto é a hora do quadro da

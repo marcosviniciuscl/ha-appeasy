@@ -331,7 +331,8 @@ Você não precisa conhecer as linhas. O App lê, a cada 15 minutos, o GPS que o
 2. compara cada um com o caminho das linhas da cidade. Conta quando segue uma linha por 1 km ou mais e por pelo menos 55%
    do que a pessoa andou, sempre no sentido do ônibus;
 3. procura uma espera de 2 min ou mais ao lado de um ponto da linha, antes de andar. Com a espera, a chance de ter sido
-   ônibus é de 95%; sem ela, 44%, porque um carro pode fazer o mesmo caminho. Suas respostas ajustam essas contas;
+   ônibus é de 95%; sem ela, 44%, porque um carro pode fazer o mesmo caminho. Suas respostas ajustam essas contas.
+   Se da chegada ao ponto até a saída passam 60 min ou mais, é um lugar, e não uma espera;
 4. junta as viagens com os mesmos pontos (até 300 m) e a mesma hora (até 1 h da do meio). Vira rotina com 3 dias
    diferentes e frequência mínima de 30%, com margem para poucos dias (limite inferior de Wilson, z = 1,28). Só contam os
    dias com GPS, nas últimas 5 semanas. Feriado conta como domingo.
@@ -342,10 +343,12 @@ Servem todas as linhas que passam no ponto onde a pessoa sobe e depois no ponto 
   **Não** some com ela por 60 dias. Se já existe trajeto para o mesmo destino e hora, não há sugestão.
 - **Linhas aprendidas**: acompanhadas só até 1 h antes e depois da hora da rotina. Se o trajeto dela já tem linhas
   escolhidas, valem as escolhidas. Saem com um toque ou depois de 30 dias sem uso.
-- **Mais > Rotinas**: cada viagem reconhecida, com o motivo. Nas que ficaram em dúvida, diga se foi de ônibus. Ali também se
+- **Mais > Rotinas**: cada viagem reconhecida, por dia. Toque em uma para ver o motivo e dizer se foi ou não de ônibus, mesmo
+  nas que o App dá como certas. A resposta vale só para aquela viagem, e dá para desfazer. Um "não" tira a viagem das rotinas
+  e das linhas aprendidas. Já a pergunta "Você faz este caminho de ônibus?" vale para o caminho todo. Ali também se
   desliga o aprendizado de cada pessoa, o que apaga o que foi aprendido dela.
 
-**Ver no mapa** mostra o caminho do GPS por cima da rota da linha, com:
+O **mapa da viagem** mostra o caminho do GPS por cima da rota da linha, com:
 
 - **média**, da última posição no ponto até a primeira na chegada; **pico**, o trecho mais rápido entre duas posições com
   20 s ou mais entre elas; e o tempo no caminho. O celular manda posição a cada poucos minutos, então o pico real pode ser

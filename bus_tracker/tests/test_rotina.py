@@ -166,8 +166,49 @@ def test_duvida_repetida_pergunta_e_a_resposta_vale(mundo):
     ts = agora.timestamp()
     assert rotina.responder("a", r["id"], "sim", mundo.cfg, ts, TZ)
     assert [x["estado"] for x in mundo.rotinas(agora)] == ["sugerir"]
-    assert rotina.responder("a", None, "nao", mundo.cfg, ts, TZ, vista=mundo.viagens()[0]["i"])
+    assert rotina.responder("a", r["id"], "nao", mundo.cfg, ts, TZ) is False       # a rotina certa tem outro id
+    r, = mundo.rotinas(agora)
+    assert rotina.responder("a", r["id"], "nao", mundo.cfg, ts, TZ)
     assert mundo.rotinas(agora) == []
+
+
+def test_nao_de_uma_viagem_vale_so_para_ela(mundo):
+    agora = rotina_pronta(mundo)
+    ts, v = agora.timestamp(), mundo.viagens()[0]
+    diz = lambda acao: rotina.responder("a", None, acao, mundo.cfg, ts, TZ, vista=v["i"])      # noqa: E731
+    pessoa, antes = rotina._d["pessoas"]["a"], rotina._contagem(rotina._d["pessoas"]["a"])
+    k = mundo.rotinas(agora)[0]["k"]
+    assert diz("nao") and diz("nao")
+    assert [rotina._resposta(pessoa, x) for x in mundo.viagens()] == ["nao"] + [None] * (k - 1)
+    assert len(pessoa["respostas"]) == 1 and mundo.rotinas(agora)[0]["k"] == k - 1
+    assert rotina._contagem(pessoa) == (antes[0], 5 / 30)
+    assert diz("desfazer") and pessoa["respostas"] == [] and mundo.rotinas(agora)[0]["k"] == k
+    assert not diz("recusada") and not rotina.responder("a", None, "nao", mundo.cfg, ts, TZ, vista=1)
+
+
+def test_resposta_da_viagem_ganha_da_do_caminho_e_a_antiga_nao_vale_para_as_proximas(mundo):
+    agora = rotina_pronta(mundo)
+    pessoa, (v, *_, u) = rotina._d["pessoas"]["a"], mundo.viagens()
+    pessoa["respostas"] = [{"r": "nao", "a": v["a"], "b": v["b"], "min": 0, "ts": u["i"] - 60}]      # até a 0.572.0
+    assert rotina._resposta(pessoa, v) == "nao" and rotina._resposta(pessoa, u) is None
+    assert rotina.responder("a", None, "desfazer", mundo.cfg, agora.timestamp(), TZ, vista=v["i"])
+    assert rotina._resposta(pessoa, v) is None
+    pessoa["respostas"].append({"r": "sim", "a": v["a"], "b": v["b"], "min": 450, "ts": agora.timestamp()})
+    assert rotina._resposta(pessoa, u) == "sim" and rotina._resposta(pessoa, v) is None
+
+
+def test_parado_uma_hora_perto_do_ponto_com_o_gps_calado_nao_e_espera(mundo):
+    t0 = dia(0).timestamp()
+    xs = [x for x in viagem_de(dia(0), espera_min=0) if x[0] > t0]
+    # 37 min vistos junto do ponto, 54 min sem GPS e uma leitura já fora dele, antes de sair
+    mundo.gps = [(t0 - 91 * 60, *p(1500, 3), 10), (t0 - 54 * 60, *p(1505, 3), 10), (t0, *p(1650, 3), 5)] + xs
+    mundo.ler(dia(0, 12))
+    v, = mundo.viagens()
+    assert v["espera"] == 0 and v["ponto"] == v["i"]
+    v.update(espera=2220, ponto=v["i"] - 91 * 60)              # como a 0.572.0 guardou
+    rotina._salvar()
+    rotina.carregar()
+    assert mundo.viagens()[0]["espera"] == 0
 
 
 def test_recusa_vale_60_dias(mundo):
