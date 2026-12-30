@@ -120,6 +120,8 @@ segundo detecta embarque, passagem no ponto e chegada.
     paradas dos itinerários das linhas marcadas.
 18. Em `chance.py`, um dia só conta se o app olhava naquela hora, e sinal perdido antes do
     ponto não prova nada. A tela mostra a contagem de dias, nunca só um rótulo.
+    Na lista, a confiança são 5 pontinhos (`chance.pontinhos`), sem nome: pedido do dono. Só em previsão sem `numVeicGestor`,
+    que é o quadro da cidade; com veículo o ônibus existe. `pontos.previsto` abre os não acompanhados: 1 consulta por minuto.
 19. O Nominatim aceita no máximo 1 consulta por segundo e proíbe busca a cada letra. Só
     `buscar=1` em `/api/lugares` sai do App.
 20. Aviso que sai uma vez só usa `motor.feitos`, gravado com as viagens. As horas em que

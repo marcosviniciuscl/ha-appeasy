@@ -5,6 +5,7 @@ Não avisa nem muda viagem. Previsão ao vivo sai de `Motor._eta`; a chance, de 
 
 import logging
 import re
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
@@ -31,6 +32,7 @@ NO_PONTO_M = 60
 LONGE_M = 5000          # acima disso ninguém vai a pé
 DEPOIS_MIN = 240        # até quando olhar para "costuma passar"
 MAX_DEPOIS = 6
+POSICAO_S = 60          # ônibus não acompanhado aberto na tela: uma consulta por minuto
 _pool = ThreadPoolExecutor(max_workers=6, thread_name_prefix="pontos")
 
 
@@ -199,6 +201,59 @@ def _da_cidade(motor, cods, passam, ja):
     return saida, bool(cods) and all(c in api.previsoes_falhas for c in cods)
 
 
+_lidos = {}            # cod_it -> (ts da tentativa, ts da leitura, veículos), só das linhas não acompanhadas
+_lidos_trava = threading.Lock()
+
+
+def _veiculo(cod_it, vid):
+    """(leitura da cidade, ts) de um ônibus não acompanhado. No máximo uma consulta por minuto."""
+    with _lidos_trava:
+        tentou, ts, lista = _lidos.get(cod_it, (0, 0, []))
+        if not 0 <= time.time() - tentou < POSICAO_S:       # a falha também espera a vez
+            novos = _seguro(api.veiculos_do_itinerario, cod_it)
+            if novos is not None:
+                ts, lista = time.time(), novos
+            if len(_lidos) > 50:
+                _lidos.clear()
+            _lidos[cod_it] = (time.time(), ts, lista)
+    return next((v for v in lista if str(v.get("numVeicGestor")) == vid), None), ts
+
+
+def previsto(motor, linha, cod_it, vid="", hora="", cod="", eta=None):
+    """Um ônibus da lista do ponto que o app não acompanha, no formato de `detalhes_onibus`.
+
+    Com `vid`, onde a cidade o vê. Sem ele, a saída das `hora` ainda não tem ônibus: vão a rota e as
+    paradas, com o tempo contado da saída. `eta` são os minutos que a cidade deu para o ponto `cod`.
+    """
+    b = {"id": vid, "linha": norm_sigla(linha), "cod_it": cod_it, "vel_kmh": None}
+    extra, espera = {}, 0.0
+    if vid:
+        v, ts = _veiculo(cod_it, vid)
+        rota = _seguro(api.rota_do_itinerario, cod_it)
+        pos = _seguro(lambda: (float(v["lat"]), float(v["long"]))) if v else None
+        if pos:
+            b.update(lat=pos[0], lon=pos[1], direcao=_seguro(int, v.get("direcao")),
+                     em_movimento=str(v.get("flagAnimacao", "")).lower() == "true")
+            if rota:
+                b["s"], b["offset"] = rota.projetar(pos)
+            extra["lido_s"] = round(time.time() - ts)
+    else:
+        h = re.fullmatch(r"(\d{1,2}):(\d{2})", hora)
+        if h:
+            b.update(s=0.0, offset=0.0)
+            espera = max(0.0, (motor._proximo_hhmm(int(h[1]), int(h[2])) - time.time()) / 60)
+    d = motor.detalhes(b, perguntar=False)
+    ps = d["paradas"]
+    # o tempo da cidade para este ponto acerta o ritmo das outras paradas
+    aqui = next((p["eta_min"] for p in ps if str(p["cod"]) == str(cod) and not p["passou"]), None)
+    ritmo = eta / aqui if vid and eta and eta >= 1 and aqui and aqui >= 1 else 1.0
+    for p in ps:
+        if p["eta_min"] is not None:
+            p["eta_min"] = round(espera + p["eta_min"] * min(2.0, max(.5, ritmo)), 1)
+    d["onibus"].update(extra, linha=motor.sigla_exib(b["linha"]))
+    return d
+
+
 def _ordem(o):
     return (o["eta_min"] is None or o["no_terminal"], o["eta_min"] or 0)
 
@@ -221,13 +276,43 @@ def _atendem(motor, cods, passam):
     return sorted(map(motor.sigla_exib, siglas))
 
 
+def _sem_repetir(lista):
+    """Tira a saída do quadro que já é um ônibus da lista, para não contar o mesmo duas vezes."""
+    fora = []
+    for o in lista:
+        if not o["id"] or o["eta_min"] is None or o["no_terminal"]:
+            continue
+        iguais = [x for x in lista if not x["id"] and x["eta_min"] is not None and all(x is not f for f in fora)
+                  and (x["linha"], x["destino"], x["termina"]) == (o["linha"], o["destino"], o["termina"])
+                  and abs(x["eta_min"] - o["eta_min"]) <= chance.FOLGA_MIN]
+        if iguais:
+            fora.append(min(iguais, key=lambda x: abs(x["eta_min"] - o["eta_min"])))
+    return [x for x in lista if all(x is not f for f in fora)]
+
+
+def _confianca(motor, passam, lista):
+    """Em quantos dias a saída sem veículo passou mesmo aqui; None em linha não acompanhada."""
+    agora = _agora(motor)
+    for o in lista:
+        if o["id"] or o["eta_min"] is None:
+            continue
+        its = [(li["cod_it"], s, li["sigla"]) for li, s, _, termina in passam if li["minha"] and not termina
+               and (motor.sigla_exib(li["sigla"]), li["destino"]) == (o["linha"], o["destino"])]
+        if its:
+            em = agora + timedelta(minutes=o["eta_min"])
+            c = chance.no_horario(its[0][2], [i[:2] for i in its], em.date(), agora.tzinfo, em.hour * 60 + em.minute)
+            o["chance"] = c if c["dias"] else None
+
+
 def _vindo(motor, cods, passam):
     vivos = _ao_vivo(motor, passam)
     cidade, falhou = _da_cidade(motor, cods, passam, {o["id"] for o in vivos})
     acessiveis = _acessiveis(cods)
     for o in vivos + cidade:
         o["acessivel"] = o["id"] in acessiveis
-    return sorted(vivos + cidade, key=_ordem), falhou
+    lista = _sem_repetir(vivos + cidade)
+    _confianca(motor, passam, lista)
+    return sorted(lista, key=_ordem), falhou
 
 
 def _dar_tempo(motor, o, pe):

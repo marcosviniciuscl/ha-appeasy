@@ -340,6 +340,14 @@ class Handler(BaseHTTPRequestHandler):
                     continue
             paradas.sort(key=lambda x: x["dist"])
             return self._json({"ok": True, "raio": raio, "paradas": paradas})
+        if caminho == "/api/previsto":
+            q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
+            if not q.get("cod_it", "").isdigit():
+                return self._erro("informe o itinerário")
+            eta = q.get("eta", "")
+            return self._json(pontos.previsto(
+                motor, q.get("linha", ""), int(q["cod_it"]), q.get("id", ""), q.get("hora", ""), q.get("cod", ""),
+                float(eta) if re.fullmatch(r"\d{1,3}(\.\d+)?", eta) else None))
         if caminho in ("/api/pontos", "/api/ponto", "/api/paradas_area", "/api/rota"):
             return self._pontos(caminho, parse_qs(urlparse(self.path).query))
         if caminho == "/api/lugares":

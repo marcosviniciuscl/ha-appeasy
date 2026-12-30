@@ -748,8 +748,10 @@ class Motor:
         """Detalhes de um veículo: traçado, paradas do itinerário e ETA até elas."""
         with self.lock:
             b = dict(self.onibus.get(str(bus_id)) or {})
-        if not b:
-            return {"ok": False, "erro": "veículo fora do mapa"}
+        return self.detalhes(b) if b else {"ok": False, "erro": "veículo fora do mapa"}
+
+    def detalhes(self, b, perguntar=True):
+        """`detalhes_onibus` de um ônibus já lido; sem `perguntar`, não pede a previsão das paradas."""
         cod_it = b.get("cod_it")
         rota = None
         try:
@@ -782,12 +784,12 @@ class Motor:
 
         # Previsão "oficial" (como o app: "6 Minutos" / "SAÍDA: HH:MM") por parada
         previsao = acessivel = sentido = None
-        for p in [x for x in paradas if not x["passou"]][:4]:
+        for p in [x for x in paradas if not x["passou"]][:4] if perguntar else []:
             if not p.get("cod"):
                 continue
             try:
                 for pv in api.previsoes_recentes(p["cod"], ttl=PREVISAO_TELA_S):
-                    if str(pv.get("numVeicGestor")) == str(bus_id):
+                    if str(pv.get("numVeicGestor")) == str(b.get("id")):
                         p["prev"] = pv.get("prev")
                         p["acessivel"] = api.acessivel(pv)
                         if not sentido:
@@ -807,7 +809,7 @@ class Motor:
                 "id": b.get("id"), "linha": b.get("linha"), "cod_it": cod_it,
                 "lat": b.get("lat"), "lon": b.get("lon"),
                 "em_movimento": b.get("em_movimento"), "vel_kmh": b.get("vel_kmh"),
-                "rumo": b.get("rumo_mapa"),
+                "rumo": b.get("rumo_mapa") if "rumo_mapa" in b or b.get("lat") is None else _rumo_mapa(b, rota),
                 "cor": b.get("cor") or (paradas[0].get("cor") if paradas else None),
                 "destino": paradas[-1]["nome"] if paradas else None,
                 "sentido": sentido, "previsao": previsao, "acessivel": acessivel,

@@ -79,13 +79,20 @@ No ponto escolhido:
 
 - **Todas as linhas deste ponto**: todas as linhas do ponto no cadastro da cidade, mesmo sem ônibus agora.
 - **No alto**, em laranja: o primeiro ônibus que dá para pegar, com até quando você pode sair a pé.
-- **Embaixo dele**: os outros. As linhas marcadas em **Linhas** vêm da posição ao vivo; as
-  demais, da previsão da cidade. A cadeira de rodas marca o ônibus acessível, segundo a cidade.
-- **Mais tarde, pelo que o app já viu**: só linhas marcadas, nas próximas 4 h. A chance vem
-  dos dias parecidos em que um ônibus passou perto daquela hora, com a margem de erro já
-  descontada (limite inferior de Wilson, 95%): **quase sempre passa** é de 80% ou mais, **costuma
-  passar** é de 50% ou mais, **às vezes** é menos que isso. Até 20% dos dias não aparece. Com
-  poucos dias, **ainda aprendendo**. Dias em que o App não estava olhando ficam fora da conta.
+- **Embaixo dele**: os outros. A cadeira de rodas marca o ônibus acessível, segundo a cidade. São três tipos:
+  - **ao vivo**: de linha marcada em **Linhas**, com a posição lida o tempo todo;
+  - **a caminho**: a cidade já vê o ônibus, mas o App não acompanha a linha;
+  - **previsto**: só a hora do quadro da cidade, ainda sem ônibus. Os 5 pontinhos dizem quanto confiar.
+- **Mais tarde, pelo que o app já viu**: só linhas marcadas, nas próximas 4 h, com os mesmos pontinhos. O que passou
+  em até 20% dos dias não aparece.
+
+Toque num ônibus para ver a rota, as paradas e onde ele está. No **previsto** ainda não há ônibus para mostrar: aparecem a
+rota, mais fraca, e em quantos dias ele passou.
+
+**Os pontinhos** vêm dos dias parecidos em que um ônibus passou a até 10 min daquela hora, com a margem de erro já
+descontada (limite inferior de Wilson, 95%): 1 pontinho é menos de 15%, 2 a partir de 15%, 3 a partir de 30%, 4 a partir de
+50% e 5 a partir de 80%. Poucos dias valem menos: 1 de 1 dá 2 pontinhos, 7 de 8 dá 4 e 16 de 16 dá 5. Dias em que o App não
+estava olhando ficam fora da conta. Todos vazios: o App não tem dias para contar.
 
 Feriados nacionais, e os locais de Feira de Santana, contam como domingo.
 

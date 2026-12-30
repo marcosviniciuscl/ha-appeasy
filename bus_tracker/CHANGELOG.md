@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.572.0
+
+- **Confiança em 5 pontinhos** embaixo de "previsto", no ponto aberto e na lista perto de você. Previsto é a hora do quadro da
+  cidade, ainda sem ônibus; os pontinhos dizem em quantos dias parecidos ele passou mesmo. Vazios: o App não tem dias para contar.
+- Ônibus de verdade que o App não acompanha agora aparece como **a caminho**, sem pontinhos.
+- **Toque em qualquer ônibus do ponto** para ver a rota e as paradas. O "a caminho" mostra também onde ele está, com uma consulta
+  à cidade por minuto enquanto fica aberto.
+- O mesmo ônibus não aparece mais duas vezes, pelo quadro e ao vivo.
+
 ## 0.570.0
 
 - **Paradas do ônibus de baixo para cima**: o fim da linha no topo, o ônibus embaixo e, depois dele, as que já passaram,

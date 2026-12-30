@@ -19,6 +19,7 @@ ALTA = 0.8              # a chance é, com 95% de confiança, pelo menos isso
 BOA = 0.5
 Z = 1.96
 RARA = 0.2
+PONTINHOS = (0.15, 0.3, BOA, ALTA)     # limite de Wilson para o 2º, 3º, 4º e 5º pontinho
 TERMINAL_M = 300        # daqui para trás vale a saída do terminal, não a passagem
 BURACO = 15             # trechos sem leitura entre dois vistos: passou por eles
 
@@ -108,28 +109,53 @@ def _olhadas(sigla, no_caminho, tz, minhas):
     return juntas
 
 
+def _parecidos(sigla, itinerarios, dia, tz, minhas):
+    """(tipo do dia, [(minutos certos, incertos, {horas olhadas})]) dos dias como `dia`."""
+    tipo, hoje = saidas.tipo_do_dia(dia), dia.isoformat()
+    limite = (dia - timedelta(days=saidas.JANELA_DIAS if tipo == 0 else saidas.GUARDAR_DIAS)).isoformat()
+    vistas = passagens(sigla, itinerarios, tz, minhas)
+    olhadas = _olhadas(sigla, any(s > TERMINAL_M for _, s in itinerarios), tz, minhas)
+    return tipo, [(*vistas.get(d, ([], [])), horas) for d, horas in olhadas.items()
+                  if limite <= d < hoje and saidas.tipo_do_dia(date.fromisoformat(d)) == tipo]
+
+
+def _contar(dias, m):
+    """([a passagem mais perto do minuto `m` em cada dia que teve], dias que contam)."""
+    perto, olhados = [], 0
+    for certas, incertas, horas in dias:
+        p = min(certas, key=lambda x: abs(x - m), default=None)
+        if p is not None and abs(p - m) <= FOLGA_MIN:
+            perto.append(p)
+            olhados += 1
+        elif m // 60 in horas and not any(abs(x - m) <= 2 * FOLGA_MIN for x in incertas):
+            olhados += 1
+    return perto, olhados
+
+
+def pontinhos(vezes, dias):
+    """Confiança de 1 a 5, pelo limite inferior de Wilson; 0 se não há dia para contar.
+
+    Poucos dias já valem menos: 1 de 1 dá 2 pontos, 4 de 4 dá 4 e 16 de 16 dá 5.
+    """
+    return 1 + sum(wilson(vezes, dias) >= x for x in PONTINHOS) if dias else 0
+
+
+def no_horario(sigla, itinerarios, dia, tz, minuto):
+    """{vezes, dias, tipo, pontinhos}: em quantos dias como `dia` passou perto de `minuto`."""
+    tipo, dias = _parecidos(sigla, itinerarios, dia, tz, False)
+    perto, olhados = _contar(dias, minuto)
+    return {"vezes": len(perto), "dias": olhados, "tipo": tipo, "pontinhos": pontinhos(len(perto), olhados)}
+
+
 def horarios(sigla, itinerarios, dia, tz, minhas=False):
     """[{min, de, ate, vezes, dias, situacao}] de um dia como `dia`, em ordem de hora.
 
     `minhas` deixa de fora o que foi importado de outra pessoa.
     """
-    tipo, hoje = saidas.tipo_do_dia(dia), dia.isoformat()
-    limite = (dia - timedelta(days=saidas.JANELA_DIAS if tipo == 0 else saidas.GUARDAR_DIAS)).isoformat()
-    vistas = passagens(sigla, itinerarios, tz, minhas)
-    olhadas = _olhadas(sigla, any(s > TERMINAL_M for _, s in itinerarios), tz, minhas)
-    dias = [(*vistas.get(d, ([], [])), horas) for d, horas in olhadas.items()
-            if limite <= d < hoje and saidas.tipo_do_dia(date.fromisoformat(d)) == tipo]
-
+    tipo, dias = _parecidos(sigla, itinerarios, dia, tz, minhas)
     grupos = []
     for m in {x for certas, _, _ in dias for x in certas}:
-        perto, olhados = [], 0
-        for certas, incertas, horas in dias:
-            p = min(certas, key=lambda x: abs(x - m), default=None)
-            if p is not None and abs(p - m) <= FOLGA_MIN:
-                perto.append(p)
-                olhados += 1
-            elif m // 60 in horas and not any(abs(x - m) <= 2 * FOLGA_MIN for x in incertas):
-                olhados += 1
+        perto, olhados = _contar(dias, m)
         grupos.append((-len(perto), sum(abs(x - m) for x in perto), m, perto, olhados))
     saida, usados = [], []
     for _, _, m, perto, olhados in sorted(grupos):
@@ -138,5 +164,6 @@ def horarios(sigla, itinerarios, dia, tz, minhas=False):
             saida.append({"min": round(statistics.median(perto)), "de": min(perto),
                           "ate": max(perto), "vezes": len(perto), "dias": olhados, "tipo": tipo,
                           "minimo": round(wilson(len(perto), olhados), 2),
-                          "situacao": situacao(len(perto), olhados)})
+                          "situacao": situacao(len(perto), olhados),
+                          "pontinhos": pontinhos(len(perto), olhados)})
     return sorted(saida, key=lambda x: x["min"])
