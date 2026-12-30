@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.558.0
+## 0.561.0
 
 - **Pergunte do ônibus sem tirar o celular do bolso**: o App publica quatro sensores por pessoa no Home Assistant, para um
   assistente ligado a ele responder. `sensor.bus_tracker_<nome>` diz se dá tempo e traz a resposta pronta em `resumo`. Os
@@ -10,6 +10,15 @@
   ou por outro caminho, ele responde com uma faixa.
 - Os avisos e a tela continuam com a conta de antes. O diário guarda as duas, para comparar com a hora em que você chegou.
 - Nenhuma consulta a mais à cidade e nenhuma notificação a mais.
+
+## 0.559.0
+
+- **Mais > Rotinas mostra a viagem no mapa**, para você lembrar se foi de ônibus: o caminho do GPS por cima da rota da
+  linha, a velocidade média, o pico e o tempo. A pergunta "Você faz este caminho de ônibus?" já traz o mapa da última vez.
+- Três sinais ajudam a responder: se houve espera no ponto, se um ônibus da linha fez o mesmo caminho junto e se o tempo
+  combina com o que a linha costuma levar. Eles não mudam a chance calculada; quem decide é a sua resposta.
+- O caminho é lido do Home Assistant quando você abre a viagem e não é gravado. Depois de 10 dias, fica só a rota da linha
+  com as velocidades. Nenhuma consulta a mais à cidade.
 
 ## 0.557.0
 
