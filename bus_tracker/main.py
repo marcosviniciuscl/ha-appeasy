@@ -39,6 +39,7 @@ import saidas
 import rotas
 import siumobile as api
 import tempos
+import vigia
 import voltas
 import webapp
 
@@ -94,6 +95,7 @@ def main():
     tempos.carregar()
     saidas.carregar()
     voltas.carregar()
+    vigia.carregar()
     desvios.carregar()
     modelos.carregar()
     previsoes.carregar()

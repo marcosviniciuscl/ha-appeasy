@@ -31,6 +31,8 @@ guia a pessoa até descer. O comportamento para o usuário está em `DOCS.md`.
 | `feriados.py` | Feriado conta como domingo em `saidas.tipo_do_dia` |
 | `siumobile.py` | Cliente da API da cidade |
 | `guardado.py` | Cache em disco do que quase não muda (`/data/guardado/`) |
+| `ritmo.py` | Espera entre consultas de itinerário sem ônibus (Poisson); só lê |
+| `vigia.py` | CUSUM do erro por linha (`/data/vigia.json`); só observa |
 | `consultas.py` | Conta as consultas por tipo e hora (`/data/consultas.json`) |
 | `compartilhar.py` | Exporta e importa o que foi visto dos ônibus (`/data/importados/`) |
 | `vias.py` | Se o ponto fica numa via expressa (Nominatim, só a posição do ponto) |
@@ -129,7 +131,7 @@ segundo detecta embarque, passagem no ponto e chegada.
 28. `treino.py` conta o andamento pela saída padrão, uma linha JSON por passo (`_avisar`); etapa nova
     muda também `modelos.ETAPAS`. Não use `print` para outra coisa ali.
 29. O dono quer o mínimo de consultas à cidade. O que não muda passa por `guardado.lembrar`. Posição a
-    cada ciclo só de itinerário com ônibus; os outros esperam (`SEM_ONIBUS_S`, `DESCOBRIR_S`). Consulta
+    cada ciclo só de itinerário com ônibus; os outros esperam (`Motor._esperas`, `DESCOBRIR_S`). Consulta
     nova entra em `consultas.TIPOS`. Ciclo sem consulta não prova nada: não mexe em `vazias` nem em `erro_ciclo`.
 30. O repositório é público e o arquivo exportado circula: só sai o que `compartilhar._limpo` conhece. Campo
     novo nunca pode levar dado de pessoa (`test_nada_de_pessoa_sai`). O importado fica em `_fora` de cada módulo:
@@ -171,6 +173,9 @@ segundo detecta embarque, passagem no ponto e chegada.
 42. Viagem sem trajeto cadastrado ("onde você desce?") leva o trajeto dentro do rastreio, em `avulsa`. Quem percorre os
     trajetos de viagens em andamento precisa somar `Motor._avulsas()`, senão ela é encerrada.
 43. Quem abriu a tela sai do `X-Remote-User-Id` do ingress, nunca do corpo do pedido (`Motor.pessoa_do_usuario`).
+44. A espera de `ritmo` cai para 1 min perto de saída conhecida: sem isso o app perde a partida no terminal e desaprende
+    o horário. `vigia` não manda na leitura; ligar (60 e 90 s, com 1 em 5 viagens a 30 s) depende do dono. O limite
+    de 8 sigmas saiu de simulação: com 5, o acaso dava alarme a cada 300 viagens. O dono quer o algoritmo sempre explicado.
 
 ## Testar
 

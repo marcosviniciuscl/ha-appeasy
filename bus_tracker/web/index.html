@@ -580,6 +580,9 @@
     .duas{grid-template-columns:minmax(0,1fr)}
     body[data-aba="trajetos"] main{right:0;width:auto;grid-template-columns:340px minmax(0,1fr)} body[data-aba="trajetos"] #s-mapa{display:none}
   }
+  .rit{padding:10px 0;border-top:1px solid var(--linha)}
+  .rit>b,.rit>.meta{display:block}
+  .rit>.meta{margin-top:3px;line-height:1.45}
 </style>
 </head>
 <body data-tab="mapa" data-aba="agora">
@@ -3096,7 +3099,22 @@ async function carregarConsultas(){
   el.innerHTML = `<div class="nu" style="display:block"><b>${n(hoje.total)}</b><span class="meta">hoje, até agora</span></div>
     <div style="margin-top:12px">${tipos.map(([t,q])=>barra(CONSULTA[t]||esc(t), 100*q/maior, n(q), 1)).join("")}</div>
     ${fora.length ? `<p class="hint">Em outros serviços: ${fora.map(([t,q])=>`${CONSULTA_FORA[t].toLowerCase()} ${n(q)}`).join(", ")}.</p>` : ""}
-    ${dias.length > 1 ? `<div class="sec">Por dia</div>${dias.map(x=>barra(dia(x), 100*x.total/pico, n(x.total), x.dia===d.hoje)).join("")}` : ""}`;
+    ${dias.length > 1 ? `<div class="sec">Por dia</div>${dias.map(x=>barra(dia(x), 100*x.total/pico, n(x.total), x.dia===d.hoje)).join("")}` : ""}${ritmoHtml(d.ritmo)}`;
+}
+const RITMO_POR = {trajeto:"por ser horário de um trajeto", viagem:"por haver uma viagem em andamento", saida:"por estar perto de uma saída conhecida",
+  poucos_dias:"porque ainda há poucos dias parecidos", chance:"pela chance de aparecer um nesta hora"};
+const ritmoS = s => s < 60 ? `${s} s` : `${(s/60).toLocaleString("pt-BR",{maximumFractionDigits:1})} min`;
+function ritmoHtml(r){
+  if (!r || !r.linhas.length) return "";
+  return `<div class="sec">Frequência por linha</div>` + r.linhas.map(x=>{
+    const v = x.vigia, e = x.espera;
+    const vazio = !e ? "" : `${x.vazios===1 ? "1 itinerário" : x.vazios+" itinerários"} sem ônibus: a cada ${ritmoS(r.aberto_s)} com o app aberto. Fechado, ${
+      e[0]===e[1] ? "a cada "+ritmoS(e[0]) : `de ${ritmoS(e[0])} a ${ritmoS(e[1])}`}, ${RITMO_POR[x.motivos[0]]}.`;
+    const est = v.fase==="estavel"
+      ? `<b>Aprendida</b>, erra ${v.mu.toLocaleString("pt-BR")} min em média. Sinal de piora em ${Math.round(100*v.nivel)}%; em 100% volta a aprender. Poderia ler a cada ${v.sugere} s.`
+      : `<b>Aprendendo</b>: ${Math.min(v.viagens,v.alvo.viagens)} de ${v.alvo.viagens} viagens e ${Math.min(v.dias,v.alvo.dias)} de ${v.alvo.dias} dias.${v.alarme ? ` Voltou a aprender em ${cpQuando(v.alarme)}, porque passou a errar mais.` : ""}`;
+    return `<div class="rit"><b>${esc(x.linha)}</b><span class="meta">${x.onibus ? `${x.onibus===1?"1 ônibus":x.onibus+" ônibus"} no mapa: a cada ${r.ciclo_s} s. ` : "Nenhum ônibus no mapa. "}${vazio}</span><span class="meta">${est}</span></div>`; }).join("")
+    + `<p class="hint">Aprendida ou aprendendo ainda não muda a leitura: por enquanto o app só observa.</p>`;
 }
 async function renovarCidade(){
   let r; try { r = await api("/api/renovar", {}); } catch(e){ r = {}; }

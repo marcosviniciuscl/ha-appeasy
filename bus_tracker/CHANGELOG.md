@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.551.0
+
+- **Frequência dinâmica**: itinerário sem ônibus é consultado a cada 1 a 5 min, conforme a chance de aparecer
+  um naquela hora e tipo de dia (processo de Poisson). Fica em 1 min com o app aberto, numa viagem, no horário
+  de um trajeto, perto de uma saída conhecida e enquanto não houver 3 dias parecidos.
+- O ônibus que está no mapa continua a cada 30 s, sempre.
+- **Aprendida ou aprendendo**, por linha: o App acompanha o erro da previsão viagem por viagem (CUSUM) e percebe
+  quando a linha volta a errar. Por enquanto só observa e mostra, sem mudar a leitura.
+- **Mais > Cidade e consultas** mostra a frequência de cada linha e o motivo.
+
 ## 0.550.1
 
 - **"Saia agora" só na hora de sair**, na notificação e na tela. Antes a notificação dizia "agora" até 2 min

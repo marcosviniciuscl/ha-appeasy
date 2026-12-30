@@ -267,9 +267,16 @@ trecho entra na previsão e nos avisos; abaixo de 60% ele deixa de valer.
 
 O App pergunta o mínimo ao sistema da cidade. A posição dos ônibus que estão no mapa é lida
 a cada 30 s. Linha sem ônibus é procurada a cada 5 min, ou a cada 1 min perto dos horários em
-que ela costuma sair e no horário dos seus trajetos. Linhas, rotas e pontos ficam guardados e
+que ela costuma sair e no horário dos seus trajetos. Itinerário sem ônibus espera de 1 a 5 min,
+o tempo em que a chance de aparecer um é de 10%, pelo que o App viu naquela hora em dias
+parecidos. Com o app aberto, numa viagem, no horário de um trajeto e perto de uma saída
+conhecida, a espera é de 1 min. Linhas, rotas e pontos ficam guardados e
 são conferidos uma vez por dia. Em **Mais > Cidade e consultas** você vê quantas foram por
-dia e pode mandar conferir tudo na hora.
+dia, a frequência de cada linha com o motivo, e pode mandar conferir tudo na hora.
+
+Cada linha aparece como **aprendendo** ou **aprendida**. Ela passa a aprendida com 100 viagens em
+5 dias. Depois, o App soma o quanto cada viagem errou acima do normal: uma viagem ruim quase não
+conta, e várias seguidas fazem a linha voltar a aprender. Isso só informa, não muda a leitura.
 
 ## Compartilhar aprendizado
 

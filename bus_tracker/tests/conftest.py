@@ -2,7 +2,9 @@ import pytest
 
 import consultas
 import guardado
+import ritmo
 import tracado
+import vigia
 
 
 @pytest.fixture(autouse=True)
@@ -14,6 +16,9 @@ def disco_limpo(monkeypatch, tmp_path):
     monkeypatch.setattr(consultas, "_dias", {})
     monkeypatch.setattr(tracado, "_pedir", lambda *_: None)       # nada de rede
     monkeypatch.setattr(tracado, "_formas", {})
+    monkeypatch.setattr(vigia, "ARQ", str(tmp_path / "vigia.json"))
+    for m in (ritmo, vigia):
+        m.limpar()
     guardado.limpar()
     yield
     guardado.limpar()

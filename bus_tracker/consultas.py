@@ -17,6 +17,7 @@ log = logging.getLogger("bus_tracker.consultas")
 ARQ = os.path.join(os.environ.get("DIR_DADOS", "/data"), "consultas.json")
 GUARDAR_DIAS = 30
 SALVAR_S = 300
+OLHOU_MIN = 6           # consultas na hora para dizer que o App olhava
 # servidores que não são o da cidade
 FORA = {"caminhada", "desenho", "endereco", "vias"}
 # caminho da API -> tipo
@@ -80,6 +81,13 @@ def contar(tipo):
 def da_cidade(caminho):
     partes = [x for x in caminho.split("/") if x and x != "V3"]
     contar(TIPOS.get(partes[0], "outras") if partes else "outras")
+
+
+def dias_olhados(hora):
+    """Dias em que o App consultou a cidade naquela hora."""
+    with _lock:
+        return [d for d, tipos in _dias.items()
+                if sum(tipos[t][hora] for t in ("posicao", "previsao") if t in tipos) >= OLHOU_MIN]
 
 
 def tela():

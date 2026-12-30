@@ -24,11 +24,13 @@ import no_onibus
 import percurso
 import previsoes
 import rotas as rotas_ruas
+import ritmo
 import saidas
 import siumobile as api
 import store
 import tempos
 import viagem
+import vigia
 import voltas
 from siumobile import norm_sigla
 
@@ -63,7 +65,7 @@ SEM_SINAL_FOLGA_MIN = 5     # sem sinal: até quanto depois da hora prevista ain
 ITINERARIO_S = 3600         # sentido da linha que não apareceu na última consulta
 DESCOBRIR_S = 300           # procura itinerários novos de uma linha
 DESCOBRIR_PERTO_S = 60      # linha sem ônibus, perto de uma saída conhecida ou do trajeto
-SEM_ONIBUS_S = 60           # posição num itinerário sem ônibus; com ônibus, todo ciclo
+TELA_S = 60                 # o painel pediu o mapa há menos que isso: está aberto
 PREVISAO_TELA_S = 30        # previsão da cidade com um ônibus aberto no mapa
 SAIDA_ANTES_MIN, SAIDA_DEPOIS_MIN = 10, 15     # "perto" de uma saída conhecida
 
@@ -190,6 +192,7 @@ class Motor:
         self.log_diag = deque(maxlen=400)   # separado para não empurrar o resto para fora
         self.itinerarios = {}     # sigla -> {'its': [(cod_it, ts)], 'ts': quando procurou}
         self._lidos = {}          # cod_it -> ts da última consulta de posição
+        self.tela_ts = 0.0        # última vez que o painel pediu o mapa
         self._leitura_ts = 0.0    # hora da última leitura das posições
         self.ultimo_ciclo = 0.0
         self.erro_ciclo = ""
@@ -317,8 +320,9 @@ class Motor:
                 continue
             # sem ônibus, a consulta espera; a folga é para o ciclo não cair um pouco antes
             agora = time.time()
+            espera = self._esperas(sigla, [c for c in itinerarios if c not in com_bus], agora)
             vez = [c for c in itinerarios if c in com_bus
-                   or not 0 <= agora - self._lidos.get(c, 0) < SEM_ONIBUS_S - 5]
+                   or not 0 <= agora - self._lidos.get(c, 0) < espera[c][0] - 5]
             lido = {c for c in vez if self._ler_itinerario(sigla_exib, c, vistos, lidos)}
             sumiu = {v for v, c in onde.items() if c in lido} - set(vistos)
             if sumiu:       # no fim da linha ele reaparece em outro sentido: olha todos já
@@ -599,21 +603,72 @@ class Motor:
             guardado.por("itinerarios", guarda, vivos)
         return [c for c, _ in vivos]
 
-    def _perto_de_passar(self, sigla, agora):
-        """A linha costuma sair agora, ou está no horário de um trajeto?"""
+    def _esperas(self, sigla, vazios, agora, tela=True):
+        """{cod_it: (segundos, motivo)} entre consultas de cada itinerário sem ônibus.
+
+        A espera é a de `ritmo`, menos quando alguém pode estar esperando por ele ou
+        quando uma saída conhecida está perto: aí é a mínima, para não perder a partida.
+        """
+        if tela and 0 <= agora - self.tela_ts < TELA_S:
+            return dict.fromkeys(vazios, (ritmo.MIN_S, "tela"))
+        if self.rastreios:
+            return dict.fromkeys(vazios, (ritmo.MIN_S, "viagem"))
+        if self._no_horario(sigla):
+            return dict.fromkeys(vazios, (ritmo.MIN_S, "trajeto"))
+        local, saida = datetime.fromtimestamp(agora, self.fuso()), {}
+        for c in vazios:
+            k = voltas.chave(sigla, c)
+            s, taxa = ritmo.espera(k, local)
+            if taxa is None:
+                saida[c] = s, "poucos_dias"
+            elif s > ritmo.MIN_S and self._perto_da_saida(k, local):
+                saida[c] = ritmo.MIN_S, "saida"
+            else:
+                saida[c] = s, "chance"
+        return saida
+
+    def ritmo_tela(self):
+        """Por linha: de quanto em quanto tempo consulta agora e com o app fechado, e o que o CUSUM diz."""
+        agora, linhas = time.time(), []
+        with self.lock:
+            com_bus = {}
+            for b in self.onibus.values():
+                com_bus.setdefault(norm_sigla(b["linha"]), []).append(b["cod_it"])
+        for sigla in self.linhas_observadas():
+            its = [c for c, _ in list(self.itinerarios.get(sigla, {}).get("its", []))]
+            vazios = [c for c in its if c not in com_bus.get(sigla, ())]
+            fechado = list(self._esperas(sigla, vazios, agora, tela=False).values())
+            motivos = [m for _, m in fechado]
+            linhas.append({
+                "linha": self.sigla_exib(sigla), "onibus": len(com_bus.get(sigla, ())), "vazios": len(vazios),
+                "espera": [round(min(s for s, _ in fechado)), round(max(s for s, _ in fechado))] if fechado else None,
+                "motivos": sorted(set(motivos), key=lambda m: -motivos.count(m)),
+                "vigia": vigia.tela(sigla, agora)})
+        return {"ciclo_s": int(self.cfg["ajustes"].get("intervalo_segundos", 30)), "aberto_s": ritmo.MIN_S,
+                "linhas": linhas}
+
+    def _no_horario(self, sigla):
+        """Algum trajeto ativo agora usa a linha?"""
         for t in self.cfg.get("trajetos", []):
             pessoa = self._pessoa(t.get("pessoa"))
             if t.get("ativo", True) and pessoa and self.situacao(t, pessoa)["ativa"] \
                     and sigla in map(norm_sigla, self.linhas_do_trajeto(t)):
                 return True
-        local = datetime.fromtimestamp(agora, self.fuso())
-        minuto = local.hour * 60 + local.minute
-        for k in saidas.chaves():
-            s, cod_it = k.split("|")
-            if s == sigla and any(-SAIDA_ANTES_MIN <= minuto - v["min"] <= SAIDA_DEPOIS_MIN for v in
-                                  saidas.vistas(sigla, int(cod_it), saidas.tipo_do_dia(local.date()), minhas=True)):
-                return True
         return False
+
+    @staticmethod
+    def _perto_da_saida(k, local):
+        """O itinerário já saiu do terminal perto desta hora, num dia parecido?"""
+        sigla, cod_it = k.split("|")
+        minuto = local.hour * 60 + local.minute
+        return any(-SAIDA_ANTES_MIN <= minuto - v["min"] <= SAIDA_DEPOIS_MIN for v in
+                   saidas.vistas(sigla, int(cod_it), saidas.tipo_do_dia(local.date()), minhas=True))
+
+    def _perto_de_passar(self, sigla, agora):
+        """A linha costuma sair agora, ou está no horário de um trajeto?"""
+        local = datetime.fromtimestamp(agora, self.fuso())
+        return self._no_horario(sigla) or any(
+            self._perto_da_saida(k, local) for k in saidas.chaves() if k.split("|")[0] == sigla)
 
     def reiniciar(self):
         """Limpa o estado ao trocar de cidade/linhas e dispara uma nova leitura."""
@@ -631,6 +686,7 @@ class Motor:
             self._perc_ult.clear()
         voltas.fechar_todas()
         percurso.limpar_cache()
+        ritmo.limpar()
         for vid in antigos:
             try:
                 ha.remover_estado(f"device_tracker.bustracker_{vid}")
@@ -947,6 +1003,8 @@ class Motor:
         modelos.talvez_treinar(previsoes.resumo(), agora, self._hora(agora))
         modelos.placar(previsoes.notas, agora, self.fuso(), ttl=3600)
         self.registrar_modelos()
+        for sigla, texto, nivel in vigia.atualizar(previsoes.notas, agora, self.fuso()):
+            self.registrar(texto.format(self.sigla_exib(sigla)), nivel)
 
     def registrar_modelos(self):
         for texto, nivel in modelos.recados():

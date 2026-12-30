@@ -249,6 +249,7 @@ class Handler(BaseHTTPRequestHandler):
         if caminho == "/api/estado":
             return self._json(self._estado())
         if caminho == "/api/mapa":
+            motor.tela_ts = time.time()
             return self._json({**motor.estado_publico(), "painel": painel()[1]})
         if caminho.startswith("/api/onibus/"):
             return self._json(motor.detalhes_onibus(caminho.rsplit("/", 1)[-1]))
@@ -338,7 +339,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"passos": planejador.andamento((parse_qs(urlparse(self.path).query).get(
                 "pedido") or [""])[0])})
         if caminho == "/api/consultas":
-            return self._json(consultas.tela())
+            return self._json({**consultas.tela(), "ritmo": motor.ritmo_tela()})
         if caminho == "/api/compartilhar":
             return self._compartilhar()
         if caminho == "/api/exportar":
