@@ -16,6 +16,8 @@ guia a pessoa até descer. O comportamento para o usuário está em `DOCS.md`.
 | `embarque.py` | Filtro de estados que calcula a chance de embarque; em teste, só grava (`/data/embarque.jsonl`) |
 | `no_onibus.py` | Com a tela aberta, pergunta se a pessoa está num ônibus e começa a viagem pelo "Sim" |
 | `rotina.py` | Reconhece as viagens de ônibus no histórico do GPS, aprende as linhas e sugere o trajeto (`/data/rotina.json`) |
+| `caminhada.py` | Metros que faltam a pé e ritmo, pelo contador de passos (`/data/caminhadas.json`) |
+| `entidades.py` | Quatro sensores por pessoa no HA, com a resposta pronta; só lê o que `_avaliar` calculou |
 | `tempos.py` | Tempo real por trecho (`/data/tempos.json`) |
 | `acesso.py` | Ônibus que ainda vem por fora do traçado: onde entra e em quanto tempo (`/data/acessos.json`) |
 | `voltas.py` | Cada viagem dos ônibus: passou, pulou ou sem leitura (`/data/voltas.jsonl`) |
@@ -190,6 +192,9 @@ segundo detecta embarque, passagem no ponto e chegada.
     só o que `cidade` guardou: quem consulta é a fila dela.
 49. `rotina` nunca consulta a cidade nem grava o rastro do GPS. Linha aprendida só entra em `Motor.linhas_observadas`
     na hora da rotina; quem quer as que a pessoa marcou usa `linhas_marcadas`. O trajeto só nasce do toque da pessoa.
+50. `entidades` lê `Motor.infos`, nunca chama `calcular_trajeto` nem a cidade, e não leva posição. Avisos e tela seguem com
+    `_a_pe`: só passam para `caminhada` com o ok do dono, depois de comparar as duas contas no diário (`a_pe`).
+51. O contador de metros do iPhone volta a zero à meia-noite, às vezes cai 1 ou 2 m e pode atrasar uns 4 min andando.
 
 ## Testar
 

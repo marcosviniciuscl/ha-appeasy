@@ -352,6 +352,30 @@ guardada no diário.
 Acima do diário, **Últimos 7 dias** mostra a espera média no ponto, a viagem mais rápida e o
 erro médio da previsão. No sábado, a partir das 9h, o mesmo resumo chega no celular sem som.
 
+## Sensores para perguntar por voz
+
+O App publica quatro sensores para cada pessoa. Um assistente ligado ao Home Assistant pode ler e responder
+enquanto você anda, sem abrir a tela. `<nome>` é o nome da pessoa no App, sem acento.
+
+| Sensor | Estado | Atributos |
+| --- | --- | --- |
+| `sensor.bus_tracker_<nome>` | dá tempo, apertado, não dá tempo, no ponto, no ônibus, sem ônibus, sem GPS ou fora do horário | `resumo` (a resposta pronta), `folga_min` |
+| `sensor.bus_tracker_<nome>_proximo_onibus` | minutos até passar | linha, hora, ponto, sem sinal desde, os que vêm depois |
+| `sensor.bus_tracker_<nome>_caminhada` | minutos até o ponto, no pior caso | metros que faltam, ritmo, idade do GPS |
+| `sensor.bus_tracker_<nome>_viagem` | esperando, a bordo ou sem viagem | destino, onde e a que horas descer |
+
+Eles mudam a cada 30 s no horário de um trajeto. Todos têm `calculado_as`: se essa hora for antiga no horário do
+trajeto, o App parou. Os números são os do trajeto, então fora do horário dele não há resposta.
+
+**Dá tempo** é chegar com a folga de **Mais > Avisos** ou mais, mesmo no pior caso. **Não dá tempo** é chegar depois do
+ônibus mesmo no melhor. O resto é **apertado**.
+
+A caminhada usa o sensor de distância do app do Home Assistant no iPhone (`sensor.<celular>_distance`), que precisa estar
+ligado no app. Com 3 caminhadas do mesmo lugar (a casa ou o local de saída) ao mesmo ponto, o que falta é a mediana dos
+metros delas menos o que você já andou. O ritmo é o dos últimos 5 min, misturado com o de costume. Sem as 3
+caminhadas ou por outro caminho, a resposta é uma faixa. O App guarda só metros, minutos, o ponto e o nome do local.
+Quem desliga o aprendizado em **Mais > Rotinas** não tem caminhadas gravadas.
+
 ## A bordo e chegada ao destino
 
 O App percebe que você **embarcou** comparando as posições do seu celular com o

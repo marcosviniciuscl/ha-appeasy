@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.558.0
+
+- **Pergunte do ônibus sem tirar o celular do bolso**: o App publica quatro sensores por pessoa no Home Assistant, para um
+  assistente ligado a ele responder. `sensor.bus_tracker_<nome>` diz se dá tempo e traz a resposta pronta em `resumo`. Os
+  outros são o próximo ônibus, a caminhada até o ponto e a viagem. Nenhum deles leva a sua posição.
+- **Ritmo pelo contador de passos**: andando, o iPhone pode ficar 15 min sem mandar GPS, mas o contador de metros continua.
+  Com 3 caminhadas do mesmo lugar ao mesmo ponto, o App sabe quantos metros você anda até lá e em que ritmo. Antes disso,
+  ou por outro caminho, ele responde com uma faixa.
+- Os avisos e a tela continuam com a conta de antes. O diário guarda as duas, para comparar com a hora em que você chegou.
+- Nenhuma consulta a mais à cidade e nenhuma notificação a mais.
+
 ## 0.557.0
 
 - **O App aprende as linhas que você usa e sugere o trajeto**: pelo GPS que o Home Assistant já guarda, ele reconhece as
