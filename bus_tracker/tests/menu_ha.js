@@ -23,21 +23,30 @@ function abre({estreito=false, guardado={}, dentro=true, responde=true, semMemor
   return {m, ha, botao, uso, guardado, toca(){ m.toca(); entrega(); }, muda(v){ m.muda(v); entrega(); }};
 }
 
-let a = abre();   // computador: esconde, mostra, e lembra ao reabrir
-assert(!a.botao.hidden && !a.ha.kiosk && a.uso.href === "#ic-recolhe");
-a.toca(); assert(a.ha.kiosk && a.uso.href === "#ic-menu" && /^Mostrar/.test(a.botao.title));
-assert(abre({guardado:a.guardado}).ha.kiosk);
-a.toca(); assert(!a.ha.kiosk && a.ha.assinado && !a.ha.gaveta);
-assert(!abre({guardado:a.guardado}).ha.kiosk);
+const mostra = {bt_menu_ha2:"1"};
 
-a = abre({estreito:true});   // celular: o segundo toque abre a gaveta e a barra continua escondida
-a.toca(); assert(a.ha.kiosk);
+let a = abre();   // computador: começa escondido, mostra, esconde, e lembra ao reabrir
+assert(!a.botao.hidden && a.ha.kiosk && a.uso.href === "#ic-menu" && /^Mostrar/.test(a.botao.title));
+a.toca(); assert(!a.ha.kiosk && a.ha.assinado && !a.ha.gaveta && a.uso.href === "#ic-recolhe");
+assert(!abre({guardado:a.guardado}).ha.kiosk);
+a.toca(); assert(a.ha.kiosk && abre({guardado:a.guardado}).ha.kiosk);
+assert(abre({guardado:{bt_menu_ha:"1"}}).ha.kiosk);   // a escolha da 0.569.0 não vale mais
+
+a = abre({estreito:true});   // celular: o toque abre a gaveta e a barra continua escondida
 a.toca(); assert(a.ha.kiosk && a.ha.gaveta === 1);
 a.muda(false); assert(!a.ha.kiosk);
 
+a = abre({estreito:true});   // o app do iPhone desliga o quiosque ao reconectar: a barra volta e o iframe encolhe
+a.ha.kiosk = false; a.m.repete(); assert(a.ha.kiosk);
+a = abre({estreito:true, guardado:{...mostra}}); a.m.repete(); assert(!a.ha.kiosk);   // quem quer a barra fica com ela
+
+a = abre();   // primeiro uso: menu à mostra até acabar, mesmo se a tela mudar de tamanho
+a.m.noGuia(true); assert(!a.ha.kiosk); a.m.repete(); assert(!a.ha.kiosk);
+a.m.noGuia(false); assert(a.ha.kiosk);
+
 assert(abre({dentro:false}).botao.hidden);     // fora do HA
 assert(abre({responde:false}).botao.hidden);   // HA que não conhece a mensagem
-a = abre({semMemoria:true}); a.toca(); assert(a.ha.kiosk);
+a = abre({semMemoria:true}); a.toca(); assert(!a.ha.kiosk);
 
 a = abre({responde:false});   // mensagem de outra janela, ou sem formato, não conta
 for (const e of [{source:{}, data:{type:"home-assistant/properties"}}, {data:null}, {data:"x"}]) a.m.ouve(e);
