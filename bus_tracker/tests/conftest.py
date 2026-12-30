@@ -1,7 +1,10 @@
 import pytest
 
 import acesso
+import caminhada
+import clima
 import consultas
+import entidades
 import guardado
 import rotas
 import rotina
@@ -20,8 +23,14 @@ def disco_limpo(monkeypatch, tmp_path):
     monkeypatch.setattr(acesso, "ARQ", str(tmp_path / "acessos.json"))
     monkeypatch.setattr(rotas, "de_carro", lambda *_: None)
     monkeypatch.setattr(rotina, "ARQ", str(tmp_path / "rotina.json"))
+    monkeypatch.setattr(caminhada, "ARQ", str(tmp_path / "caminhadas.json"))
+    caminhada.limpar()
+    entidades.limpar()
     rotina.limpar()
     acesso.limpar()
     guardado.limpar()
+    clima.limpar()
+    monkeypatch.setattr(clima, "ARQ", str(tmp_path / "clima.json"))
+    monkeypatch.setattr(clima, "DIR_DADOS", str(tmp_path))
     yield
     guardado.limpar()

@@ -14,6 +14,7 @@ from zoneinfo import ZoneInfo
 
 import acesso
 import avisos
+import clima
 import desvios
 import diario
 import embarque
@@ -240,6 +241,8 @@ class Motor:
         self._trajeto_log = {}    # trajeto_id -> assinatura do último log (evita repetir)
         self._aviso_gps = {}      # pessoa_id -> ts do último aviso de GPS parado
         self._cand_cache = {}     # (sigla, lat4, lon4) -> paradas/itinerários do destino
+        self.infos = {}           # trajeto_id -> {"ts", "info"} a última conta, para `entidades`
+        self._saidas_pe = {}      # pessoa_id -> posição de onde a caminhada começou
         self.fixes = {}           # pessoa_id -> [viagem.Fix] posições recebidas
         self.trilhas = {}         # veículo -> [(ts, lat, lon)] últimos 30 min
         self.encerradas = {}      # trajeto_id -> {horário: ts} viagens já resolvidas
@@ -263,7 +266,6 @@ class Motor:
         self.conferido = {}       # trajeto_id -> ts da última conta do último ônibus
         self.vazias = {}          # sigla -> desde quando não há ônibus dela na cidade
         self._perc_ult = {}       # veículo -> (ts, lat, lon) do último ponto gravado
-        self._chuva = (0, False)  # (ts, chove?) da entidade de clima do HA
 
     # ------------------------------------------------------------------ log
     def registrar(self, msg, nivel="info", diag=False):
@@ -388,7 +390,8 @@ class Motor:
         if vistos and aprender:       # tudo vazio pode ser falha da cidade
             for sigla, cod_it in lidos:
                 saidas.olhou(sigla, cod_it, local)
-        chuva = aprender and self._chovendo(agora)
+        if aprender:
+            clima.atualizar(agora, self.cfg["ajustes"].get("clima"))
         fora = self._por_fora(vistos, agora, aprender)     # pode ir à internet: sem a trava
         with self.lock:
             for vid, (sigla, cod_it, rota, lat, lon, bruto) in vistos.items():
@@ -460,11 +463,11 @@ class Motor:
                     if novo["desvio"] and novo["desvio"]["resto"] is not None:
                         tempos.esquecer(vid)      # este tempo é do desvio, não do trecho vizinho
                         self._medir_previsao(vid, {**novo, "s": novo["desvio"]["a"]}, rota, agora, local,
-                                             chuva, anotar=False)
+                                             anotar=False)
                     elif novo["offset"] <= percurso.DESVIO_MAX_M and not novo["acesso"]:
                         tempos.registrar(vid, sigla, cod_it, novo["s"], agora, self._hora(agora))
                         saidas.registrar(vid, sigla, cod_it, novo["s"], local)
-                        self._medir_previsao(vid, novo, rota, agora, local, chuva)
+                        self._medir_previsao(vid, novo, rota, agora, local)
                 novo["rumo_mapa"] = _rumo_mapa(novo, rota)
                 if novo["primeira_vez"]:
                     novos += 1
@@ -1001,30 +1004,16 @@ class Motor:
     def fuso(self):
         return _tz(self.cfg["ajustes"]["fuso"])
 
-    def _medir_previsao(self, vid, bus, rota, agora, local, chuva, anotar=True):
+    def _medir_previsao(self, vid, bus, rota, agora, local, anotar=True):
         """Anota o que a conta atual (e os modelos em teste) preveem, para comparar depois."""
         def base(s0, s1):
             seg = tempos.segundos(bus["linha"], bus["cod_it"], s0, s1, local.hour)
             return (60 * self._minutos(bus, s0, s1), False) if seg is None else (seg, True)
         try:
             previsoes.registrar(vid, voltas.chave(bus["linha"], bus["cod_it"]), bus["s"],
-                                rota.comprimento, agora, local, base, bus["vel_kmh"], chuva, anotar)
+                                rota.comprimento, agora, local, base, bus["vel_kmh"], anotar)
         except Exception as e:
             log.debug(f"previsão x real ({vid}): {e}")
-
-    def _chovendo(self, agora):
-        """Chove agora, segundo a entidade escolhida (ou a primeira do HA)? Lê a cada 10 min."""
-        ts, chuva = self._chuva
-        if agora - ts > 600:
-            try:
-                climas = {e["entity_id"]: e["state"] for e in ha.estados()
-                          if e.get("entity_id", "").startswith("weather.")}
-                clima = climas.get(self.cfg["ajustes"].get("clima")) or next(iter(climas.values()), "")
-                chuva = clima in ("rainy", "pouring", "lightning-rainy")
-            except Exception as e:
-                log.debug(f"clima: {e}")
-            self._chuva = (agora, chuva)
-        return chuva
 
     def treinar_modelos(self):
         """Uma vez por dia treina; de tempos em tempos confere se um modelo já é melhor."""
@@ -1897,6 +1886,7 @@ class Motor:
                 "avisos": [[list(k), ts] for k, ts in self.avisos.items()],
                 "envios": self._envios,
                 "pedidos_gps": self._pedidos_gps,
+                "saidas_pe": self._saidas_pe,
                 "limpezas": self._limpezas,
                 "desfazer": self.desfazer,
                 "feitos": self.feitos,
@@ -1930,6 +1920,7 @@ class Motor:
                 "desfazer": dict(d.get("desfazer") or {}),
                 "_pedidos_gps": dict(d.get("pedidos_gps") or {}),
                 "feitos": dict(d.get("feitos") or {}),
+                "_saidas_pe": {k: tuple(p) for k, p in (d.get("saidas_pe") or {}).items()},
                 "fixes": {k: [viagem.Fix(*f) for f in v] for k, v in d["fixes"].items()},
                 "trilhas": {k: [tuple(p) for p in v] for k, v in d["trilhas"].items()},
             }
@@ -2318,7 +2309,9 @@ class Motor:
             return
         info = self.calcular_trajeto(t)
         if not info:
+            self.infos.pop(chave, None)
             return
+        self.infos[chave] = {"ts": time.time(), "info": info}
         if info.get("chegou"):
             self.parar_rastreio(chave, "já estava no destino")
             self.encerrar_viagem(chave, f"{pessoa['nome']} já está no destino")
@@ -2716,6 +2709,14 @@ class Motor:
 
     _ATIVIDADE_VEICULO = ("automotive", "in_vehicle", "driving")
 
+    def sensor_do_celular(self, pessoa, qual):
+        """`sensor.<celular>_<qual>` do celular da pessoa, ou "" se não dá para saber."""
+        base = (pessoa.get("entidade") or "").strip()
+        if base.startswith("person."):
+            # a pessoa do HA aponta para o celular que está valendo
+            base = str(((ha.estado(base) or {}).get("attributes") or {}).get("source") or "")
+        return f"sensor.{base.split('.', 1)[1]}_{qual}" if base.startswith("device_tracker.") else ""
+
     def atividade_pessoa(self, pessoa):
         """Estado do sensor de atividade do HA (derivado do acelerômetro).
 
@@ -2723,13 +2724,7 @@ class Motor:
         a partir do device_tracker. Devolve (estado, entidade) — estado "" se não
         houver sensor.
         """
-        ent = (pessoa.get("atividade") or "").strip()
-        base = (pessoa.get("entidade") or "").strip()
-        if not ent and base.startswith("person."):
-            # a pessoa do HA aponta para o celular que está valendo
-            base = str(((ha.estado(base) or {}).get("attributes") or {}).get("source") or "")
-        if not ent and base.startswith("device_tracker."):
-            ent = f"sensor.{base.split('.', 1)[1]}_activity"
+        ent = (pessoa.get("atividade") or "").strip() or self.sensor_do_celular(pessoa, "activity")
         if not ent:
             return "", ""
         st = ha.estado(ent) or {}

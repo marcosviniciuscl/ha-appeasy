@@ -4,6 +4,7 @@ from datetime import timedelta
 
 import pytest
 
+import entidades
 import rotina
 from test_viagem import Mundo, hora, p
 
@@ -151,3 +152,11 @@ def test_celular_calado_e_perguntado_em_silencio(mundo):
     volta = max(a for a, o, _ in vistos if o)
     assert hora(6, 40) <= volta <= hora(6, 43)
     assert 1 <= len(m.pedidos_gps) <= 3
+
+
+def test_sensor_de_voz_diz_outro_transporte(mundo):
+    m = mundo()
+    ir(m, hora(6, 28))
+    partes = entidades.montar(m.motor, m.cfg["pessoas"][0], m.cfg["trajetos"][0], m.agora.timestamp())
+    assert len(partes) == 4 and partes[0][0] == partes[3][0] == "em outro transporte"
+    assert "Deve chegar em P10000 perto das 06:3" in partes[0][1]["resumo"]

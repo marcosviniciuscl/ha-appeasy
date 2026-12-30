@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.562.0
+## 0.564.0
 
 - **Van, carona ou carro não vira mais ônibus**: antes, bastava andar pelo caminho de uma linha para o App dizer que você
   estava nela, mesmo sem nenhum ônibus por perto. Agora o embarque só é confirmado quando o seu GPS bate com o de um
@@ -10,6 +10,29 @@
 - Os avisos de ônibus ficam em pausa e voltam se a pessoa ficar 5 min parada longe do destino.
 - **Estou num ônibus** corrige quando a cidade não mostrou o ônibus: o App segue pelo caminho da linha.
 - O trecho em outro transporte não conta como uso da linha em **Mais > Rotinas**.
+
+## 0.563.0
+
+- **Previsão do tempo no aprendizado**: em vez de "chove, sim ou não", os modelos recebem quantos mm de chuva estão
+  previstos até o ônibus chegar ao ponto e quanto choveu nas últimas 2 horas (pista molhada).
+- **A chuva só entra depois de provar que ajuda**: com 5 dias e 40 viagens na chuva, o App treina sem um dia de chuva por
+  vez, com e sem ela, e compara os erros naquele dia. Refaz a prova toda madrugada e tira a chuva se ela deixar de ajudar.
+- **Mais > Previsão > Chuva** mostra a previsão lida, quanto falta para a prova e o resultado dela.
+- Nuvens, temperatura e vento ficam gravados em cada comparação, sem mudar nada, para testar depois.
+- O que já foi gravado continua valendo. Se já havia um modelo treinado, o App treina outro logo depois de atualizar; até
+  lá, vale a conta atual.
+- Tudo vem do Home Assistant, a cada 30 min: nenhuma consulta a mais à cidade.
+
+## 0.561.0
+
+- **Pergunte do ônibus sem tirar o celular do bolso**: o App publica quatro sensores por pessoa no Home Assistant, para um
+  assistente ligado a ele responder. `sensor.bus_tracker_<nome>` diz se dá tempo e traz a resposta pronta em `resumo`. Os
+  outros são o próximo ônibus, a caminhada até o ponto e a viagem. Nenhum deles leva a sua posição.
+- **Ritmo pelo contador de passos**: andando, o iPhone pode ficar 15 min sem mandar GPS, mas o contador de metros continua.
+  Com 3 caminhadas do mesmo lugar ao mesmo ponto, o App sabe quantos metros você anda até lá e em que ritmo. Antes disso,
+  ou por outro caminho, ele responde com uma faixa.
+- Os avisos e a tela continuam com a conta de antes. O diário guarda as duas, para comparar com a hora em que você chegou.
+- Nenhuma consulta a mais à cidade e nenhuma notificação a mais.
 
 ## 0.559.0
 

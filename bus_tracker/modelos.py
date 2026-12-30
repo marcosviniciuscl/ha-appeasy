@@ -34,7 +34,8 @@ NOMES = ("arvore", "rede")
 # rótulos de `previsoes._entrada`, na ordem, para o desenho da rede
 ENTRADAS = ["hora (seno)", "hora (cosseno)", "sábado", "domingo e feriado", "distância", "conta atual",
             "onde ele está", "onde é o ponto", "velocidade", "ritmo do ônibus", "ônibus da frente",
-            "chuva", "trecho já medido"]
+            "chuva no caminho", "trecho já medido", "pista molhada"]
+CLIMA = (11, 13)             # ficam em zero até a prova de `treino.provar_clima`
 CAMADAS = (24, 12)           # as mesmas de treino.OCULTAS
 CORRECAO_MAX = 0.6           # em log: de 0,55 a 1,8 vez a conta atual
 
@@ -45,7 +46,7 @@ AMOSTRAS_TREINO = 800
 TREINAR_A_CADA_S = 20 * 3600
 TREINO_MAX_S = 1200
 HORAS_TREINO = (1, 2, 3, 4)
-ETAPAS = ("Lendo os dados", "Treinando as árvores", "Treinando a rede neural",
+ETAPAS = ("Lendo os dados", "Provando se a chuva ajuda", "Treinando as árvores", "Treinando a rede neural",
           "Medindo o erro nos dias separados", "Gerando a versão final")
 
 # para entrar em uso
@@ -77,6 +78,7 @@ def limpar():
 
 def carregar():
     global _modelo
+    refazer = False
     for arq, alvo in ((ARQ, "modelo"), (ARQ_ESTADO, "estado")):
         try:
             with open(arq, encoding="utf-8") as f:
@@ -84,6 +86,7 @@ def carregar():
             with _lock:
                 if alvo == "modelo":
                     _modelo = d if _serve(d) else None
+                    refazer = not _modelo
                 else:
                     _estado.update({k: d[k] for k in _estado if k in d})
         except FileNotFoundError:
@@ -92,11 +95,24 @@ def carregar():
             log.warning("%s inválido: %s", os.path.basename(arq), e)
     if not _modelo or not isinstance(_estado["uso"], dict):      # até a 0.529 era um só para todas
         _estado["uso"] = {}
+    if refazer:                          # as entradas mudaram: treina logo, sem esperar a madrugada
+        _estado["tentou"] = 0
+
+
+def _entradas(mod, k, x):
+    """O que entra no modelo: sem o clima, se ele ainda não provou que ajuda, e com a linha."""
+    x = list(x)
+    if not mod.get("clima"):
+        for i in CLIMA:
+            x[i] = 0.0
+    return x + [float(k == c) for c in mod["chaves"]]
 
 
 def _serve(d):
     """O modelo guardado responde e dá número finito com as entradas de hoje?"""
     try:
+        if d["entradas"] != len(ENTRADAS):
+            return False
         r = _calcular(d, d["chaves"][0], [0.0] * d["entradas"])
         return all(math.isfinite(v) for v in r.values())
     except Exception:
@@ -117,7 +133,7 @@ def _salvar_estado():
 def _calcular(mod, k, x):
     if len(x) != mod["entradas"]:
         raise ValueError("entradas mudaram")
-    x = list(x) + [float(k == c) for c in mod["chaves"]]
+    x = _entradas(mod, k, x)
     soma = mod["arvore"]["ini"]
     for no in mod["arvore"]["arvores"]:
         while len(no) == 4:                             # [entrada, corte, esquerda, direita]
@@ -455,7 +471,7 @@ def _por_distancia(notas):
 
 def _ativacoes(mod, k, x):
     """Saída de cada neurônio da primeira rede, camada por camada."""
-    x = list(x) + [float(k == c) for c in mod["chaves"]]
+    x = _entradas(mod, k, x)
     a = [(v - m) / d for v, m, d in zip(x, mod["media"], mod["desvio"])]
     saida = [a]
     for n, (pesos, vies) in enumerate(mod["redes"][0]):

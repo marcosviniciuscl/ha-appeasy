@@ -24,6 +24,7 @@ import requests
 import aprendizado
 import avisos
 import cidade
+import clima
 import compartilhar
 import consultas
 import diario
@@ -381,8 +382,8 @@ class Handler(BaseHTTPRequestHandler):
             d = rotina.mapa(motor, (q.get("pessoa") or [""])[0], int(i)) if i.isdigit() else None
             return self._json(d) if d else self._erro("Esta viagem não está mais guardada.")
         if caminho == "/api/modelos":
-            return self._json(modelos.tela(previsoes.notas, previsoes.resumo(), time.time(),
-                                           self.motor.fuso(), motor.sigla_exib))
+            return self._json({**modelos.tela(previsoes.notas, previsoes.resumo(), time.time(),
+                                              self.motor.fuso(), motor.sigla_exib), "clima": clima.tela(time.time())})
         if caminho == "/api/treino":
             return self._json(modelos.andamento())
         if caminho == "/api/rede":

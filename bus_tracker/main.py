@@ -26,12 +26,15 @@ log = logging.getLogger("bus_tracker")
 import store
 from engine import Motor
 import acesso
+import caminhada
 import cidade as linhas_cidade
+import clima
 import compartilhar
 import consultas
 import desvios
 import diario
 import embarque
+import entidades
 import ha
 import inicio
 import modelos
@@ -70,6 +73,7 @@ def laco_poll(motor, intervalo_fn):
             motor.ciclo()
             motor.publicar_ha()
             motor.avaliar_trajetos()
+            entidades.publicar(motor)
             motor.guardar_viagens()
             motor.aprender_desvios()
             motor.treinar_modelos()
@@ -105,10 +109,12 @@ def main():
     desvios.carregar()
     modelos.carregar()
     previsoes.carregar()
+    clima.carregar()
     diario.carregar()
     embarque.carregar()
     linhas_cidade.carregar()
     rotina.carregar()
+    caminhada.carregar()
     opcoes = opcoes_app()
 
     salva = cfg.get("cidade") if isinstance(cfg.get("cidade"), dict) else None
@@ -173,6 +179,7 @@ def main():
             linhas_cidade.salvar(force=True)
             consultas.salvar(force=True)
             voltas.fechar_todas()
+            caminhada.salvar(force=True)
         except Exception:
             pass
         # httpd.shutdown() aqui travaria: o sinal roda na mesma thread do servidor

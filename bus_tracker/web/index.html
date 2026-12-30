@@ -3551,6 +3551,31 @@ function mdAbriu(id){
   if (id==="mdd-dias") mdLinhas("md-dias", d.por_dia.map(x=>mdDia(x.dia)), serie(d.por_dia), v=>mdN(v)+" min");
   if (id==="mdd-treinos"){ renderTreino(); if (d.treinos.length) mdLinhas("md-treinos", d.treinos.map(x=>mdData(x.ts)), serie(d.treinos), v=>mdN(v)+" min"); }
 }
+/* a chuva só entra na conta depois da prova de treino.provar_clima */
+const CLIMA_NOME = {rainy:"Chuva", pouring:"Chuva forte", "lightning-rainy":"Chuva com raios", lightning:"Raios", cloudy:"Nublado", partlycloudy:"Parcialmente nublado", sunny:"Sol", "clear-night":"Céu limpo", fog:"Neblina", windy:"Vento", "windy-variant":"Vento e nuvens", hail:"Granizo", exceptional:"Tempo fora do comum"};
+function mdClima(d){
+  const c = d.clima || {}, a = c.agora, r = d.treino && d.treino.clima, p = r && r.prova, tem = d.dados;
+  if (!c.entidade) return mdAbre("mdd-clima", ic("nuv"), "Chuva", "Sem entidade de clima", '<div class="meta">O Home Assistant não tem nenhuma entidade de previsão do tempo, então a chuva não entra no aprendizado.</div>');
+  const sub = r && r.usa ? "Ajuda, já entra nos modelos" : p ? "Não ajudou até agora, fica de fora" : `${Math.min(tem.dias_chuva,5)} de 5 dias com chuva`;
+  const linha = (n, v) => `<div class="md-c" style="grid-template-columns:1fr auto"><span>${n}</span><span class="meta">${v}</span></div>`;
+  const mm = v => v == null ? "–" : mdN(v)+" mm";
+  const max = Math.max(1, ...(c.horas||[]).map(x=>x[1]||0));
+  return mdAbre("mdd-clima", ic("nuv"), "Chuva", sub,
+    `<div class="sec">Previsão de agora</div>
+     ${a ? linha(esc(c.nome), esc(CLIMA_NOME[c.estado] || c.estado)) + linha("Chuva nesta hora", mm(a[0])) + linha("Pista molhada (últimas 2 horas)", mm(c.molhada))
+       + linha("Nuvens, temperatura e vento", `${a[1]==null ? "–" : mdN(a[1],0)+"%"}, ${a[2]==null ? "–" : mdN(a[2],0)+" °C"}, ${a[3]==null ? "–" : mdN(a[3],0)+" km/h"}`)
+       : '<div class="meta">A última leitura é antiga demais. O app tenta de novo a cada 5 minutos.</div>'}
+     ${c.por_hora && c.horas.length ? `<div class="sec">Chuva nas próximas horas</div>${c.horas.map(x=>barra(new Date(x[0]*1000).getHours()+"h", 100*(x[1]||0)/max, mm(x[1]))).join("")}` : ""}
+     <div class="sec">Dados para a prova</div>
+     ${mdBarra("Dias com chuva", tem.dias_chuva, 5, tem.dias_chuva>=5, tem.dias_chuva>=5 ? `${tem.dias_chuva}, o mínimo é 5` : `${tem.dias_chuva} de 5`)}${mdBarra("Viagens na chuva", tem.viagens_chuva, 40, tem.viagens_chuva>=40, tem.viagens_chuva>=40 ? `${tem.viagens_chuva}, o mínimo é 40` : `${tem.viagens_chuva} de 40`)}
+     ${p ? `<div class="sec">Resultado da prova</div>
+       ${linha("Erro na chuva, sem usar a chuva", mdN(p.chuva[0],2)+" min")}${linha("Erro na chuva, usando a chuva", mdN(p.chuva[1],2)+" min")}
+       ${mdBarra("Erra pelo menos 2% menos na chuva", 0, 0, p.chuva[1] <= .98*p.chuva[0], p.chuva[0] ? mdPct(1 - p.chuva[1]/p.chuva[0]) : "–")}
+       ${mdBarra("Ganho não é sorte (97,5%)", 0, 0, p.ganho[0]>0, `${mdN(p.ganho[0],2)} a ${mdN(p.ganho[1],2)} min`)}
+       ${mdBarra("Não piora no tempo seco", 0, 0, p.seco_ok, p.seco ? `${mdN(p.seco[1],2)} contra ${mdN(p.seco[0],2)} min` : "sem dias secos")}
+       ${linha("Dias em que ajudou", `${p.dias_melhor} de ${p.dias}`)}` : ""}
+     <p class="hint">Até a prova dar certo, os modelos não olham a chuva. Toda madrugada o app treina sem um dia de chuva por vez, com e sem ela, e vê qual errou menos naquele dia. Nuvens, temperatura e vento ficam só gravados. É previsão para a sua casa, não medição.</p>`);
+}
 function renderModelos(){
   const d = mdD, t = d.treino, nome = Object.fromEntries(MD), el = document.getElementById("md-corpo"), p = d.placar, comp = p.arvore.n > 0;
   const erroBase = comp ? p.arvore.erro_base : d.erro_base, usadas = Object.keys(d.uso).length;
@@ -3590,6 +3615,7 @@ function renderModelos(){
     ${mdAbre("mdd-treinos", ic("clock"), "Treinos", d.treinando ? "Treinando agora" : d.treinos.length ? `${apNum(d.treinos.length,"treino feito","treinos feitos")}, o último em ${mdData(d.treinos[d.treinos.length-1].ts)}` : "Nenhum ainda",
       `<div id="md-treino"></div>${d.treinos.length ? `<div class="sec">Erro a cada treino</div><p class="hint">Em minutos, nos dias que ficaram fora de cada treino.</p>${mdLeg(["base","arvore","rede"])}<div class="md-g" id="md-treinos"></div>` : ""}`)}
     ${mdAbre("mdd-pesa", ic("ale"), "O que mais pesa no erro", t ? esc(maiuscula([...t.pesa].sort((a,b)=>Math.max(b.arvore,b.rede)-Math.max(a.arvore,a.rede))[0].nome)) : "Depois do primeiro treino", pesa || '<div class="vazio">Aparece depois do primeiro treino.</div>')}
+    ${mdClima(d)}
     ${d.por_dia.length ? mdAbre("mdd-dias", ic("gra"), "Erro por dia", "Em minutos", `${mdLeg(d.por_dia.some(x=>x.arvore!=null) ? ["base","arvore","rede"] : ["base"])}<div class="md-g" id="md-dias"></div>`) : ""}
     ${d.historico.length ? mdAbre("mdd-trocas", ic("log"), "Trocas de modelo", apNum(d.historico.length,"troca","trocas"), d.historico.map(x=>`<div class="item"><div class="nome">${esc(x.linha)} ${x.para ? `passou a usar ${nome[x.para].toLowerCase()}` : "voltou para a conta atual"}</div><div class="meta">${mdData(x.ts)}, ${esc(x.motivo)}</div></div>`).join("")) : ""}
     ${mdAbre("mdd-dados", ic("learn"), "Dados gravados", `${ajNum(d.dados.comparacoes)} comparações de ${d.dados.viagens} viagens`, `<div class="meta">Em ${apNum(d.dados.dias,"dia","dias")}${d.dados.de_fora ? `, sendo ${d.dados.de_fora} de arquivos importados, que só ajudam no treino` : ""}. O app treina de novo toda madrugada. Isso muda só a hora de chegada; a chance de passar usa a contagem de dias.${d.numpy.versao ? ` numpy ${esc(d.numpy.versao)} instalado.` : ""}</div>`)}</div>`;

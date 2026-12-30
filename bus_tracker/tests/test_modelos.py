@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
+import clima
 import modelos
 import previsoes
 
@@ -121,26 +122,45 @@ def test_estado_antigo_com_um_modelo_so_volta_a_conta_atual(tmp_path):
     assert modelos.usos() == {} and modelos._estado["uso"] == {}
 
 
-def test_treina_num_processo_a_parte_e_melhora(tmp_path):
-    """O tempo real depende da hora; a conta atual não sabe disso."""
-    pytest.importorskip("numpy")
-    r = random.Random(5)
+def ctx(hora=12, tipo=0):
+    return {"ts": 0, "hora": hora, "tipo": tipo, "comprimento": 12000, "vel": 20, "ritmo": 0, "vizinho": 0}
+
+
+def gravar(chove, fator, dias=12, por_dia=250, seed=5):
+    """Comparações de `dias` dias; `chove(dia)` em mm/h e `fator(r, mm)` = tempo real / conta atual."""
+    r = random.Random(seed)
     with open(previsoes.ARQ, "w") as f:
-        for i in range(1500):
-            d, chuva = T0 + timedelta(days=i // 250, hours=r.uniform(-6, 9)), r.random() < .3
-            c = {"hora": d.hour, "tipo": 0, "comprimento": 12000, "vel": 20, "ritmo": 0, "vizinho": 0, "chuva": chuva}
+        for i in range(dias * por_dia):
+            d, mm = T0 + timedelta(days=i // por_dia, hours=r.uniform(-6, 9)), chove(i // por_dia, r)
+            x = previsoes._entrada(ctx(d.hour), 500, 3000, 500, True)
+            x[11] = x[13] = math.log1p(mm)
             f.write(json.dumps({"ts": d.timestamp(), "v": str(i // 5), "k": "1|7", "m": 2500, "b": 500,
-                                "d": d.date().isoformat(), "x": previsoes._entrada(c, 500, 3000, 500, True),
-                                "r": 500 * (1.5 if chuva else .9) * r.gauss(1, .05)}) + "\n")
+                                "d": d.date().isoformat(), "x": x, "r": 500 * fator(r, mm)}) + "\n")
+
+
+def com_chuva(mm):
+    x = previsoes._entrada(ctx(), 500, 3000, 500, True)
+    x[11] = x[13] = math.log1p(mm)
+    return x
+
+
+ALTERNADA = lambda dia, r: 2.0 if dia % 2 and r.random() < .6 else 0.0      # noqa: E731
+
+
+def test_treina_num_processo_a_parte_e_melhora(tmp_path):
+    """O tempo real depende da chuva; a conta atual não sabe disso."""
+    pytest.importorskip("numpy")
+    gravar(ALTERNADA, lambda r, mm: (1.5 if mm else .9) * r.gauss(1, .05))
     modelos._treinar()
     assert modelos._estado["erro"] == ""
     e = modelos._modelo["relatorio"]["ensaio"]
     assert e["arvore"] < .4 * e["base"] and e["rede"] < .4 * e["base"]
     assert modelos._modelo["relatorio"]["pesa"][0]["nome"] == "chuva"
-    c["chuva"] = True
-    fator = modelos.prever("1|7", previsoes._entrada(c, 500, 3000, 500, True))
+    c = modelos._modelo["relatorio"]["clima"]
+    assert c["usa"] and c["dias"] == 6 and c["prova"]["dias"] == 6 and c["prova"]["chuva"][1] < c["prova"]["chuva"][0]
+    x = com_chuva(2)
+    fator = modelos.prever("1|7", x)
     assert fator["arvore"] == pytest.approx(1.5, abs=.12) and fator["rede"] == pytest.approx(1.5, abs=.12)
-    x = previsoes._entrada(c, 500, 3000, 500, True)
     d = modelos.desenho({"ts": 1, "k": "1|7", "m": 2500, "b": 500, "x": x}, [], str)
     assert d["treinada"] and d["camadas"] == [len(d["nos"]), *modelos.CAMADAS, 1]
     assert [len(p) for p in d["quadros"][0]["pesos"]] == [*modelos.CAMADAS, 1]
@@ -149,7 +169,7 @@ def test_treina_num_processo_a_parte_e_melhora(tmp_path):
     assert d["exemplo"]["fator"] == pytest.approx(fator["rede"], abs=.001)
     assert abs(d["exemplo"]["ativ"][-1][0] - math.log(fator["rede"])) < .15      # a 1ª das três redes
     a = modelos.andamento()
-    assert not a["treinando"] and [p["estado"] for p in a["treino"]["passos"]] == ["feito"] * 5
+    assert not a["treinando"] and [p["estado"] for p in a["treino"]["passos"]] == ["feito"] * 6
     assert all(p["s"] is not None for p in a["treino"]["passos"]) and len(a["treino"]["curva"]) > 3
     json.dumps(a)
     (_, _), (texto, _) = modelos.recados()
@@ -157,7 +177,7 @@ def test_treina_num_processo_a_parte_e_melhora(tmp_path):
     modelos.limpar()
     modelos.carregar()                      # sobrevive a reinício
     assert len(modelos._estado["treinos"]) == 1 and modelos.andamento()["treino"]["fim"]
-    assert modelos.prever("1|7", previsoes._entrada(c, 500, 3000, 500, True)) == fator
+    assert modelos.prever("1|7", x) == fator
 
 
 def test_sem_numpy_o_app_segue_com_a_conta_atual(monkeypatch, tmp_path):
@@ -179,10 +199,10 @@ def test_sem_numpy_o_app_segue_com_a_conta_atual(monkeypatch, tmp_path):
 def test_antes_do_treino_o_desenho_so_tem_o_formato():
     d = modelos.desenho(None, {"1|7", "1|8"}, str)
     assert not d["treinada"] and d["quadros"] == [] and d["exemplo"] is None
-    assert d["camadas"] == [15, 24, 12, 1] and d["nos"][-2:] == ["1|7", "1|8"]
+    assert d["camadas"] == [16, 24, 12, 1] and d["nos"][-2:] == ["1|7", "1|8"]
     assert modelos.CAMADAS == pytest.importorskip("treino").OCULTAS
     assert len(modelos.ENTRADAS) == len(previsoes._entrada(
-        {"hora": 1, "tipo": 0, "comprimento": 9000, "vel": 1, "ritmo": 0, "vizinho": 0, "chuva": 0}, 0, 900, 9, 1))
+        {"hora": 1, "tipo": 0, "comprimento": 9000, "vel": 1, "ritmo": 0, "vizinho": 0, "ts": 0}, 0, 900, 9, 1))
 
 
 def test_treina_uma_vez_por_dia_e_so_com_dados(monkeypatch):
@@ -196,3 +216,53 @@ def test_treina_uma_vez_por_dia_e_so_com_dados(monkeypatch):
     assert not modelos.talvez_treinar(bastante, agora + 3600, 2)
     assert not modelos.talvez_treinar(bastante, agora + 90000, 13)
     assert modelos.talvez_treinar(bastante, agora + 90000, 2)
+
+
+def test_a_chuva_que_nao_ajuda_ou_que_mal_apareceu_fica_de_fora():
+    pytest.importorskip("numpy")
+    # choveu bastante, mas o ônibus anda igual
+    gravar(ALTERNADA, lambda r, mm: r.gauss(1.2, .1), por_dia=100)
+    modelos._treinar()
+    c = modelos._modelo["relatorio"]["clima"]
+    assert c["prova"] and not c["usa"] and not modelos._modelo["clima"]
+    assert modelos.prever("1|7", com_chuva(9)) == modelos.prever("1|7", com_chuva(0))
+    assert "chuva" not in [p["nome"] for p in modelos._modelo["relatorio"]["pesa"]]
+    # efeito enorme, mas em três dias só: pode ser outra coisa
+    gravar(lambda dia, r: 2.0 if dia < 3 else 0.0, lambda r, mm: (1.5 if mm else 1) * r.gauss(1, .05), por_dia=100)
+    modelos._treinar()
+    c = modelos._modelo["relatorio"]["clima"]
+    assert (c["dias"], c["viagens"], c["prova"], c["usa"]) == (3, 60, None, False)
+    assert modelos.prever("1|7", com_chuva(9)) == modelos.prever("1|7", com_chuva(0))
+
+
+def test_um_dia_ruim_que_por_acaso_choveu_nao_engana():
+    """Em cada dia de chuva o atraso vem de outra coisa, para mais ou para menos."""
+    pytest.importorskip("numpy")
+    do_dia = [1, 1.5, 1, .8, 1, 1.3, 1, .7, 1, 1.2, 1, .75]
+    n = iter(range(10 ** 6))
+    gravar(lambda dia, r: 2.0 * (dia % 2), lambda r, mm: do_dia[next(n) // 100] * r.gauss(1, .05), por_dia=100)
+    modelos._treinar()
+    c = modelos._modelo["relatorio"]["clima"]
+    assert c["prova"] and not c["usa"]
+
+
+def test_dado_antigo_com_chuva_sim_ou_nao_continua_valendo():
+    treino = pytest.importorskip("treino")
+    velho = [0.5] * 11 + [1.0, 0.0]
+    linha = {"ts": T0.timestamp(), "v": "a|1", "k": "1|7", "m": 1000, "b": 200, "r": 210, "d": "2026-12-01"}
+    with open(previsoes.ARQ, "w") as f:
+        for x in (velho, [0.5] * 13, [0.5] * 9, [0.5] * 14):
+            f.write(json.dumps({**linha, "x": x}) + "\n")
+    lidas = [a["x"] for a in treino.ler(previsoes.ARQ)]
+    assert [len(x) for x in lidas] == [14, 14, 14]
+    assert lidas[0][11] == pytest.approx(math.log1p(.3), abs=1e-3) and lidas[0][12:] == [0.0, 0.0]
+    assert previsoes.converter([0.5] * 11 + [0.0, 1.0])[11:] == [0.0, 1.0, 0.0]
+    previsoes.carregar()
+    assert previsoes.resumo()["dias_chuva"] == 1 and previsoes.resumo()["viagens_chuva"] == 1
+
+
+def test_modelo_com_outras_entradas_sai_e_treina_logo(tmp_path):
+    (tmp_path / "modelos.json").write_text(json.dumps({"entradas": 13, "chaves": ["1|7"]}))
+    (tmp_path / "estado.json").write_text(json.dumps({"uso": {"1": "rede"}, "tentou": T0.timestamp()}))
+    modelos.carregar()
+    assert modelos._modelo is None and modelos.usos() == {} and modelos._estado["tentou"] == 0

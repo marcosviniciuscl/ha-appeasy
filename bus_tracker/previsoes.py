@@ -16,6 +16,7 @@ import statistics
 import threading
 import time
 
+import clima
 import modelos
 import saidas
 
@@ -40,6 +41,7 @@ RITMO_S = 900
 RITMO_MIN_M = 500
 VIZINHO_S = 3600
 GUARDAR_S = 90 * 24 * 3600
+CHUVA_X = round(math.log1p(clima.CHUVA_MIN), 4)
 MAX_ARQ = 60000         # comparações no disco
 NOTAS_S = 30 * 24 * 3600
 
@@ -50,6 +52,7 @@ _recentes = {}          # chave -> [(ts, veículo, log(real/base))]
 _ultima = None          # última previsão anotada, para a tela da rede
 _fora = {"n": 0, "viagens": set(), "dias": set()}
 _total = {"n": 0, "desde": None, "viagens": set(), "dias": set()}
+_chuva = {"daqui": set(), "de_fora": set()}      # (dia, viagem) com chuva
 
 
 def limpar():
@@ -61,6 +64,7 @@ def limpar():
         _notas.clear()
         _total.update(n=0, desde=None, viagens=set(), dias=set())
         _fora.update(n=0, viagens=set(), dias=set())
+        _chuva.update(daqui=set(), de_fora=set())
 
 
 def _contar(a):
@@ -68,6 +72,8 @@ def _contar(a):
     _total["desde"] = min(_total["desde"] or a["ts"], a["ts"])
     _total["viagens"].add(a["v"])
     _total["dias"].add(a["d"])
+    if choveu(a.get("x")):
+        _chuva["daqui"].add((a["d"], a["v"]))
     _notas.append((a["ts"], a["v"], a["k"], a["r"], a["b"], a.get("a"), a.get("n"), a["m"]))
 
 
@@ -81,7 +87,7 @@ def carregar():
                     a = json.loads(linha)
                     if a["ts"] > limite:
                         linhas.append((linha if linha.endswith("\n") else linha + "\n",
-                                       {k: a.get(k) for k in "ts v k r b a n m d".split()}))
+                                       {k: a.get(k) for k in "ts v k r b a n m d x".split()}))
                 except (ValueError, KeyError, TypeError):
                     continue            # linha cortada por queda de energia
     except FileNotFoundError:
@@ -137,7 +143,9 @@ def resumo():
     with _lock:
         return {"comparacoes": _total["n"] + _fora["n"], "desde": _total["desde"],
                 "viagens": len(_total["viagens"]) + len(_fora["viagens"]),
-                "dias": len(_total["dias"] | _fora["dias"]), "de_fora": _fora["n"]}
+                "dias": len(_total["dias"] | _fora["dias"]), "de_fora": _fora["n"],
+                "dias_chuva": len({d for d, _ in _chuva["daqui"] | _chuva["de_fora"]}),
+                "viagens_chuva": len({v for _, v in _chuva["daqui"] | _chuva["de_fora"]})}
 
 
 def do_disco():
@@ -169,9 +177,22 @@ def por_de_fora(amostras):
         return
     with _lock:
         _fora.update(n=len(amostras), viagens={a["v"] for a in amostras}, dias={a["d"] for a in amostras})
+        _chuva["de_fora"] = {(a["d"], a["v"]) for a in amostras if choveu(a["x"])}
 
 
 # ------------------------------------------------------------ o que o modelo vê
+def converter(x):
+    """Até a 0.557 a chuva era sim ou não e não havia pista molhada (13 entradas)."""
+    if len(x) != 13:
+        return x
+    return [*x[:11], round(math.log1p(clima.TIPICA["rainy"]), 4) if x[11] else 0.0, x[12], 0.0]
+
+
+def choveu(x):
+    x = converter(x or [])
+    return len(x) == len(modelos.ENTRADAS) and max(x[i] for i in modelos.CLIMA) >= CHUVA_X
+
+
 def _entrada(c, s0, s1, base, aprendido):
     dist = s1 - s0
     return [round(x, 4) for x in (
@@ -180,14 +201,15 @@ def _entrada(c, s0, s1, base, aprendido):
         min(dist, ALVOS_M[-1]) / 1000,
         math.log(max(base, 1) / (dist / 5.0)),              # 5 m/s: ônibus urbano médio
         s0 / c["comprimento"], s1 / c["comprimento"],
-        min(c["vel"], 80) / 30, c["ritmo"], c["vizinho"], float(c["chuva"]), float(aprendido))]
+        min(c["vel"], 80) / 30, c["ritmo"], c["vizinho"], math.log1p(clima.no_caminho(c["ts"], base)),
+        float(aprendido), math.log1p(clima.molhada(c["ts"])))]
 
 
 def _corta(x):
     return max(-1.0, min(1.0, x))
 
 
-def _contexto(v, vid, k, s, comprimento, ts, dt, base_fn, vel, chuva):
+def _contexto(v, vid, k, s, comprimento, ts, dt, base_fn, vel):
     ritmo = 0.0
     while len(v["hist"]) > 1 and ts - v["hist"][0][0] > RITMO_S:
         v["hist"].pop(0)
@@ -195,13 +217,13 @@ def _contexto(v, vid, k, s, comprimento, ts, dt, base_fn, vel, chuva):
     if s - s_antes >= RITMO_MIN_M and ts > t0:
         ritmo = _corta(math.log((ts - t0) / max(1.0, base_fn(s_antes, s)[0])))
     outros = [x for t, o, x in _recentes.get(k, []) if o != vid and ts - t <= VIZINHO_S][-8:]
-    return {"hora": dt.hour + dt.minute / 60, "tipo": saidas.tipo_do_dia(dt), "vel": vel or 0.0,
+    return {"ts": ts, "hora": dt.hour + dt.minute / 60, "tipo": saidas.tipo_do_dia(dt), "vel": vel or 0.0,
             "comprimento": comprimento, "ritmo": ritmo,
-            "vizinho": _corta(statistics.median(outros)) if outros else 0.0, "chuva": bool(chuva)}
+            "vizinho": _corta(statistics.median(outros)) if outros else 0.0}
 
 
 # --------------------------------------------------------------------- medir
-def registrar(vid, k, s, comprimento, ts, dt, base_fn, vel=0.0, chuva=False, anotar=True):
+def registrar(vid, k, s, comprimento, ts, dt, base_fn, vel=0.0, anotar=True):
     """Leitura do ônibus em `s` (m). `base_fn(s0, s1)` -> (segundos, aprendido?) da conta atual.
 
     Com `anotar` falso (dentro de um desvio) só marca onde ele está, sem prever nada."""
@@ -224,7 +246,7 @@ def registrar(vid, k, s, comprimento, ts, dt, base_fn, vel=0.0, chuva=False, ano
             v["hist"] = [(ts, s)]               # tempo no terminal não é ritmo
             v["ctx"] = None
             return
-        v["ctx"] = _contexto(v, vid, k, s, comprimento, ts, dt, base_fn, vel, chuva)
+        v["ctx"] = _contexto(v, vid, k, s, comprimento, ts, dt, base_fn, vel)
         if not anotar or ts - v["anotou"] < A_CADA_S:
             return
         for m in ALVOS_M:
@@ -238,7 +260,7 @@ def registrar(vid, k, s, comprimento, ts, dt, base_fn, vel=0.0, chuva=False, ano
             p = modelos.prever(k, x)
             _ultima = {"ts": round(ts), "k": k, "m": m, "b": round(base, 1), "x": x}
             v["abertas"].append({"ts": round(ts), "v": v["id"], "k": k, "m": m, "s1": s1,
-                                 "d": dt.date().isoformat(), "b": round(base, 1), "x": x,
+                                 "d": dt.date().isoformat(), "b": round(base, 1), "x": x, "w": clima.instante(ts),
                                  "a": p and round(base * p["arvore"], 1),
                                  "n": p and round(base * p["rede"], 1)})
             v["anotou"] = ts
