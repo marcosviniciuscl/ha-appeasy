@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.576.0
+
+- **O ônibus aparece no ponto certo mesmo quando a cidade erra o cadastro.** Algumas variações de uma linha, como a 085 que
+  vai ao aeroporto, vêm com as paradas do sentido contrário: o ônibus não aparecia no ponto em que ia passar e aparecia no do
+  outro lado da rua. O App percebe pelo lado da rua e usa as paradas das variações certas da mesma linha.
+- Vale para todas as linhas, no ponto, nos pontos próximos, na rota, no ônibus aberto, na viagem e nos trajetos.
+- **Uma consulta a mais à cidade, no máximo, por minuto**, só com um desses pontos aberto: a previsão dessas variações fica na
+  parada em que a cidade as cadastrou.
+
 ## 0.575.0
 
 - **A tela certa para cada pessoa.** O App reconhece o usuário do Home Assistant que abriu a tela. Antes, "você" era sempre a

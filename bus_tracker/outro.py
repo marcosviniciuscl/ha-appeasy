@@ -12,7 +12,6 @@ import embarque
 import geo
 import rotina
 import semgps
-import siumobile as api
 import viagem
 
 ATRASO_S = 40             # a posição da cidade chega atrasada: só julga o GPS que ela já alcançou

@@ -26,6 +26,7 @@ guia a pessoa até descer. O comportamento para o usuário está em `DOCS.md`.
 | `desvios.py` | Caminho real fora do traçado: agrupa as saídas da rota, percentual, forma e tempo (`/data/desvios.json`) |
 | `tracado.py` | A rota encaixada nas ruas, só para o desenho (`/data/guardado/ruas`) |
 | `aprendizado.py` | Junta tudo para Linhas > Memória; só lê |
+| `calcadas.py` | As paradas de cada variação na calçada certa, quando a cidade cadastra as do sentido contrário |
 | `pontos.py` | Pontos perto da pessoa e o que vem em cada um; não avisa nada |
 | `planejador.py` | Rota até um lugar, com a confiança de cada parte; não avisa nem cria viagem |
 | `inicio.py` | Primeiro uso: o que já vem preenchido, as linhas da casa ao destino e o trajeto sem linha (`completar`) |
@@ -178,8 +179,8 @@ segundo detecta embarque, passagem no ponto e chegada.
     pula entre a avenida e a marginal. A posição que a cidade manda vem grudada nos pontos do traçado dela: não serve
     para dizer em que pista o ônibus está.
 39. Uma linha pode ter mais de 20 itinerários. Nunca corte a lista por número: um limite de 8
-    escondia ônibus que passavam no destino. O traçado e as paradas ficam guardados por um dia. Alguns repetem os pontos do outro sentido; `_lado_certo` troca pelo
-    ponto à direita do rumo.
+    escondia ônibus que passavam no destino. O traçado e as paradas ficam guardados por um dia. Alguns repetem os pontos do outro sentido: parada de
+    itinerário sai sempre de `calcadas`, nunca direto de `api.paradas_do_itinerario`.
 40. O caminho a pé sem ônibus (`mostraPe`) vale só no horário do trajeto, nunca o dia inteiro, e nunca perto do destino
     (pedido do dono). `perto_destino` também vale quando o ponto fica ao lado do destino.
 41. `no_onibus` só pergunta, e em casa a tela não lê o GPS (`ler_gps`): senão o iPhone pediria a permissão ali. As posições da tela ficam em `NoOnibus.tela`, na memória: não entram em `Motor.fixes`, porque
@@ -197,8 +198,8 @@ segundo detecta embarque, passagem no ponto e chegada.
 45. Ônibus que ainda não entrou no traçado tem `acesso`, e o `s` dele é onde vai entrar, não onde está: distância sai de
     `Motor._falta_m`, desenho de `_ate_o_ponto`, tempo de `_minutos_do_onibus`. Quem vai para o início (`TERMINAL_M`) não
     tem `acesso`: a hora é a da saída de lá.
-46. Ponto emprestado de outra variação (`_emprestar`) vale só no trajeto e nunca pergunta a previsão à cidade, que não
-    a tem para aquela variação.
+46. Ponto que não está no cadastro da variação leva `cod_cidade`, a parada pela qual a cidade responde (ou `None`: não há
+    previsão). `pontos.ponto` pergunta em mais uma dessas, no máximo; `proximos` em nenhuma. Lista trocada nunca corrige outra.
 47. Até a pessoa confirmar a cidade, `api.liberada()` é falso e `_get` recusa toda consulta; os laços esperam. Quem já
     tinha pessoa ou trajeto nasce com `inicio.feito` (`store.carregar`): instalação antiga nunca vê o primeiro uso.
 48. A tela de começo (`#ini`) tem um mapa só, que muda de lugar no HTML. Reler as linhas (`de_novo=1`) e `completar` usam
