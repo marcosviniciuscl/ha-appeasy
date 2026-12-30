@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.553.0
+
+- **"Você está na 059?" aparece mais cedo**: além dos 300 m andados juntos, a pergunta vem quando a chance de você ter
+  embarcado, calculada pelo seu GPS e pelo do ônibus, chega a 95%. Ajuda quando o celular manda poucas posições. O
+  cartão mostra a chance, e a viagem continua só começando com o seu "Sim".
+- **A viagem não fecha mais com você no ponto**: enquanto você espera, ela segue aberta até 5 h depois do horário. Se
+  você sai do ponto, o app ainda espera 10 min pelo GPS que confirma o embarque, e só então fecha. Fora do ponto,
+  valem os 60 min de antes. Depois deles, o cartão no celular muda no máximo a cada 5 min.
+- **GPS pedido até confirmar**: o app continua pedindo a posição ao celular até a viagem começar, no máximo 3 vezes por hora.
+- **Atividade** mostra se o GPS da tela chegou ao app, foi negado ou não respondeu.
+
 ## 0.550.1
 
 - **"Saia agora" só na hora de sair**, na notificação e na tela. Antes a notificação dizia "agora" até 2 min

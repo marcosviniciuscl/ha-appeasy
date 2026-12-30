@@ -1,7 +1,8 @@
 """Chance de a pessoa ter embarcado, por estados (modelo oculto de Markov).
 
-Roda em paralelo às regras de `viagem.py` e ainda não decide nada: grava o que decidiria,
-para comparar numa viagem real (`/data/embarque.jsonl`, `/api/embarque`).
+Roda em paralelo às regras de `viagem.py` e não começa viagem nenhuma: grava o que decidiria,
+para comparar numa viagem real (`/data/embarque.jsonl`, `/api/embarque`). Com o app aberto, a
+certeza dele também faz aparecer a pergunta "Você está neste ônibus?" (`no_onibus`).
 
 Estados: parado, andando, outro veículo e um por ônibus. Cada posição do celular multiplica a
 chance de cada estado pela probabilidade daquela leitura nele. A conta é refeita do começo a

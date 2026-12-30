@@ -40,6 +40,7 @@ VOLTAR_S = 600             # tempo para voltar à viagem depois do "Já desci"
 BORDO_MAX_MIN = 150         # dentro do ônibus
 SUMIDO_S = 180              # ônibus fora da API por menos que isso continua valendo
 CARTOES_POR_HORARIO = 4     # vezes que o cartão pode recomeçar no mesmo horário
+PERGUNTAS_COM_SOM = 4       # "você pegou?" que toca, na mesma viagem; depois a pergunta só fica no cartão
 ALERTAS_POR_HORARIO = 4     # "saia agora" no mesmo horário
 ESPERA_EMBARQUE_S = 360     # ônibus passou com a pessoa no ponto: espera confirmar
 PERGUNTAR_S = 120           # sem confirmação depois disso, a pergunta toca
@@ -47,6 +48,10 @@ SAIR_JA_MIN = 0.5          # "saia agora" só quando faltar isso; a tela segue r
 SAIR_VOLTA_MIN = 6         # depois do "agora", só volta a contar se a saída adiar isso
 SAIR_ANTES_MIN = 10         # começa a acompanhar quando faltar isso para sair
 NO_PONTO_M = 100
+SAIU_PONTO_M = 200          # mais longe que isso saiu do ponto; entre os dois, fica como estava
+SAIU_PONTO_S = 600          # saiu do ponto: ainda espera isto pelo GPS que confirma o embarque
+OUTRO_PONTO_S = 120         # parado noutro ponto por isto, a espera passa a ser nele
+CADENCIA_PONTO_S = 300      # horas de espera não podem gastar a cota de notificações
 MUDOU_S = 90                # previsão mudou menos que isso: não reenvia o cartão
 VEL_MEDIA_KMH = 18.0        # sem ônibus na rua nem tempos aprendidos
 RETOMAR_MAX_S = 3 * 3600    # viagem guardada há mais tempo que isso já acabou
@@ -1535,6 +1540,8 @@ class Motor:
         janela = float(self.cfg["ajustes"].get("janela_saida_min", 30))
         prox = self.situacao(t, pessoa)
         alvo_min = prox["alvo_min"]   # minutos até o horário (None = sem horário hoje)
+        if tipo == "chegar" and prox["ativa"] and alvo_min < 0:
+            tipo = "liberado"         # já não chega a tempo, mas segue esperando no ponto
         destino = self._destino_trajeto(t.get("destino") or {}, linhas)
         destino_pos = None
         if destino and destino.get("lat") is not None and destino.get("lon") is not None:
@@ -1832,9 +1839,46 @@ class Motor:
         Horários já resolvidos (chegou, parou, recusou) não contam mais.
         """
         aj = self.cfg["ajustes"]
-        return viagem.ocorrencia_atual(
-            t, datetime.now(_tz(aj["fuso"])), float(aj.get("janela_saida_min", 30)),
-            self.encerradas.get(str(t.get("id")), {}))
+        agora, margem = datetime.now(_tz(aj["fuso"])), float(aj.get("janela_saida_min", 30))
+        oc = viagem.ocorrencia_atual(t, agora, margem, self.encerradas.get(str(t.get("id")), {}))
+        if oc and oc[2]:
+            return oc
+        dt = self._segura_no_ponto(t, agora, margem)
+        return (dt, (dt - agora).total_seconds() / 60, True) if dt else oc
+
+    def _segura_no_ponto(self, t, agora, margem):
+        """Horário que já acabou, mas segue valendo porque a pessoa espera no ponto; ou None."""
+        r = self.rastreios.get(str(t.get("id"))) or {}
+        np = r.get("no_ponto")
+        if not np or r.get("a_bordo") or not r.get("horario") \
+                or (np["saiu"] and time.time() - np["saiu"] >= SAIU_PONTO_S):
+            return None
+        return next((dt for dt, ini, fim in
+                     viagem.ocorrencias(t, agora, margem, viagem.NO_PONTO_MAX_MIN)
+                     if dt.timestamp() == r["horario"] and ini <= agora <= fim), None)
+
+    def _anotar_no_ponto(self, pessoa, r, ponto, sit):
+        """Atualiza `r["no_ponto"]`: onde a pessoa espera e quando se soube que ela saiu dali.
+
+        Sem posição nova nada muda: parado, o iPhone fica muitos minutos sem mandar.
+        """
+        fixes = self.fixes.get(pessoa["id"]) or []
+        if sit["ativa"] and sit["dt"]:
+            r["horario"] = sit["dt"].timestamp()
+        if not fixes or not ponto:
+            return
+        f, np, folga = fixes[-1], r.get("no_ponto"), min(fixes[-1].acc or 0, 50)
+        # quem mora ou trabalha ao lado do ponto não está esperando
+        fora = sit["local"] == "dentro" or not self.no_onibus.ler_gps(pessoa)
+        d = geo.haversine((f.lat, f.lon), (np["lat"], np["lon"])) if np else None
+        if np and not fora and d <= NO_PONTO_M + folga:
+            np["saiu"] = None
+            return
+        desde = None if fora else avisos.chegou_ao_ponto(fixes, ponto, NO_PONTO_M)
+        if desde and (not np or time.time() - desde >= OUTRO_PONTO_S):
+            r["no_ponto"] = {"lat": ponto["lat"], "lon": ponto["lon"], "saiu": None}
+        elif np and not np["saiu"] and (fora or d > SAIU_PONTO_M + folga):
+            np["saiu"] = time.time()
 
     def _zona(self, t):
         """(lat, lon, raio, nome) do local de saída do trajeto, ou None."""
@@ -1903,8 +1947,14 @@ class Motor:
                 sit.update(local="fora", ativa=False)    # hoje não foi para lá
         else:
             # sem GPS ou zona: vale só o relógio, com a janela normal
-            sit["ativa"] = ativa and -viagem.LIVRE_DEPOIS_MIN <= alvo <= margem
+            sit["ativa"] = ativa and alvo <= margem and (alvo >= -viagem.LIVRE_DEPOIS_MIN
+                                                         or self._esperando(t))
         return sit
+
+    def _esperando(self, t):
+        aj = self.cfg["ajustes"]
+        return bool(self._segura_no_ponto(t, datetime.now(_tz(aj["fuso"])),
+                                          float(aj.get("janela_saida_min", 30))))
 
     def encerrar_viagem(self, trajeto_id, motivo):
         """Não avisa mais sobre os horários deste trajeto que estão valendo agora."""
@@ -2053,7 +2103,7 @@ class Motor:
         if embarque.anotar(f, fixes, trilhas, est, agora):
             self.registrar(f"Filtro (em teste): {pessoa['nome']} teria embarcado no veículo "
                            f"{est['bus']}, chance de {est['embarcou']:.0%}")
-        if not r.get("a_bordo") and not f["confirmou"]:
+        if not r.get("a_bordo"):      # mesmo com o filtro certo: quem começa a viagem são as regras
             feitos = self._pedidos_gps.get(pessoa["id"]) or []
             if embarque.hora_de_pedir(fixes[-1], trilhas, feitos, agora):
                 self._pedir_gps(pessoa, f)
@@ -2135,7 +2185,9 @@ class Motor:
             # fora do horário não começa nada; o ônibus que já era acompanhado
             # segue até passar, e o embarque ainda pode ser confirmado
             if r and r.get("espera_ate", 0) <= time.time():
-                self.parar_rastreio(chave, "acabou o horário sem embarque confirmado")
+                self.parar_rastreio(chave, "saiu do ponto sem embarque confirmado"
+                                    if (r.get("no_ponto") or {}).get("saiu")
+                                    else "acabou o horário sem embarque confirmado")
             return
         if not r:
             emb = self.detectar_embarque(t, pessoa)
@@ -2161,6 +2213,7 @@ class Motor:
             r = self._comecar_cartao(pessoa, t, info, sit, novo)
             if not r:
                 return
+        self._anotar_no_ponto(pessoa, r, info.get("ponto"), sit)
         self._escolher_onibus(r, info, novo)
         self._mostrar_espera(pessoa, t, r, info, sit)
 
@@ -2478,6 +2531,8 @@ class Motor:
         falta = max(0, round((ref - agora) / 60)) if ref and "{em}" in texto else None
         texto = texto.replace("{em}", f" (em {falta} min)" if falta else "")
         onde = (r.get("ponto") or {}).get("nome")
+        # esperando no ponto há muito tempo: só toca quando o ônibus chega
+        longa = not r.get("a_bordo") and agora - r.get("horario", agora) > viagem.LIVRE_DEPOIS_MIN * 60
         igual = (r.get("fase"), r.get("cartao_bus"), r.get("cartao_ponto")) == \
             (fase, r["bus_id"], onde)
         if igual:
@@ -2489,10 +2544,14 @@ class Motor:
             if falta is not None and r.get("falta") is not None:
                 mudou = mudou or r["falta"] - falta >= (2 if falta <= 10 else 5)
             cadencia = float(self.cfg["ajustes"].get("atualizacao_rastreio_s", 90))
+            if longa:
+                cadencia = max(cadencia, CADENCIA_PONTO_S)
             if not mudou or agora - r["ultimo_push"] < cadencia:
                 return False
         if som is None:
             som = not r.get("fase")
+        if longa and fase not in ("chegando", "pergunta"):
+            som = False
         antes = {k: r.get(k) for k in ("fase", "cartao_bus", "cartao_ponto", "ref",
                                           "ultimo_push", "cartao_sinal", "falta")}
         r.update(fase=fase, cartao_bus=r["bus_id"], cartao_ponto=onde, ref=ref,
@@ -2695,7 +2754,10 @@ class Motor:
         if not r["bus_id"]:
             p = r.get("passou")
             if p and r.get("espera_ate", 0) > time.time() and \
-                    time.time() - p["ts"] - 60 >= PERGUNTAR_S:
+                    time.time() - p["ts"] - 60 >= PERGUNTAR_S and \
+                    (r.get("fase") == "pergunta" or r.get("perguntas", 0) < PERGUNTAS_COM_SOM):
+                if r.get("fase") != "pergunta":
+                    r["perguntas"] = r.get("perguntas", 0) + 1
                 self._perguntar_embarque(pessoa, r, som=True)
             return            # procurando: quem escolhe o ônibus é avaliar_trajetos
         if time.time() - r["bus_ts"] > RASTREIO_MAX_MIN * 60:

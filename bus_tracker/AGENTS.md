@@ -168,9 +168,13 @@ segundo detecta embarque, passagem no ponto e chegada.
 41. `no_onibus` só pergunta, e em casa a tela não lê o GPS (`ler_gps`): senão o iPhone pediria a permissão ali. As posições da tela ficam em `NoOnibus.tela`, na memória: não entram em `Motor.fixes`, porque
     uma por segundo expulsaria as antigas que as regras de embarque usam, nem no disco. A pergunta espera `ATRASO_S`,
     pois a posição da cidade chega depois da do celular. Depois de uma viagem, só conta o que andarem juntos a partir dali.
+    Sem os 300 m, vale o filtro de `embarque` (`provaveis`); ele nunca começa a viagem sozinho.
 42. Viagem sem trajeto cadastrado ("onde você desce?") leva o trajeto dentro do rastreio, em `avulsa`. Quem percorre os
     trajetos de viagens em andamento precisa somar `Motor._avulsas()`, senão ela é encerrada.
 43. Quem abriu a tela sai do `X-Remote-User-Id` do ingress, nunca do corpo do pedido (`Motor.pessoa_do_usuario`).
+44. Com a pessoa no ponto, `ocorrencia` devolve o horário vencido como ativo (`r["no_ponto"]`, até `NO_PONTO_MAX_MIN`).
+    Só posição nova longe do ponto conta como saída, e ainda há `SAIU_PONTO_S`: a primeira posição fora do ponto costuma
+    ser a de quem acabou de embarcar. Casa e local de saída ao lado do ponto não contam como espera.
 
 ## Testar
 
