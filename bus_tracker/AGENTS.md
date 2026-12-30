@@ -163,7 +163,7 @@ segundo detecta embarque, passagem no ponto e chegada.
     ponto à direita do rumo.
 40. O caminho a pé sem ônibus (`mostraPe`) vale só no horário do trajeto, nunca o dia inteiro, e nunca perto do destino
     (pedido do dono). `perto_destino` também vale quando o ponto fica ao lado do destino.
-41. `no_onibus` só pergunta. As posições da tela ficam em `NoOnibus.tela`, na memória: não entram em `Motor.fixes`, porque
+41. `no_onibus` só pergunta, e em casa a tela não lê o GPS (`ler_gps`): senão o iPhone pediria a permissão ali. As posições da tela ficam em `NoOnibus.tela`, na memória: não entram em `Motor.fixes`, porque
     uma por segundo expulsaria as antigas que as regras de embarque usam, nem no disco. A pergunta espera `ATRASO_S`,
     pois a posição da cidade chega depois da do celular. Depois de uma viagem, só conta o que andarem juntos a partir dali.
 42. Viagem sem trajeto cadastrado ("onde você desce?") leva o trajeto dentro do rastreio, em `avulsa`. Quem percorre os

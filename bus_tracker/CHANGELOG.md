@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.549.0
+
+- **"Perguntar se estou num ônibus" vem ligada**, também em quem já usava o App. Quem não quiser desliga em
+  **Mais > Avisos**, e a escolha fica guardada.
+- O celular pede a permissão do GPS na primeira vez que você abre o App fora de casa. Em casa a tela não lê o GPS,
+  o que também poupa bateria.
+
 ## 0.548.0
 
 - **"Você está na 059?"**: com o app aberto, ele percebe que você e um ônibus andaram 300 m juntos e pergunta. "Sim"

@@ -1904,7 +1904,7 @@ const aquiLigado = () => !!(est.ajustes||{}).perguntar_onibus && !document.hidde
 const aquiBordo = () => !!aquiD && rastreiosLive.some(r=>r.a_bordo && r.pessoa_id===aquiD.pessoa);
 function aquiGps(){
   // no computador a posição vem da rede e atrapalha: ali vale só a do Home Assistant
-  const quer = aquiLigado() && !aquiBordo() && !aquiNegou && !!navigator.geolocation && window.isSecureContext && matchMedia("(pointer:coarse)").matches;
+  const quer = aquiLigado() && !!aquiD && !!aquiD.gps && !aquiBordo() && !aquiNegou && !!navigator.geolocation && window.isSecureContext && matchMedia("(pointer:coarse)").matches;
   if (quer && aquiVigia === null) aquiVigia = navigator.geolocation.watchPosition(p=>{ aquiPos = p; },
     e=>{ if (e.code === 1){ aquiNegou = true; aquiGps(); renderAjustes(); } }, {enableHighAccuracy:true, maximumAge:5000});
   if (!quer && aquiVigia !== null){ navigator.geolocation.clearWatch(aquiVigia); aquiVigia = aquiPos = null; }
@@ -1920,7 +1920,7 @@ async function aquiVez(){
   let d;
   try { d = await api("/api/aqui", {pos: p && {lat:p.coords.latitude, lon:p.coords.longitude, acc:p.coords.accuracy, idade_s:Math.max(0, (Date.now()-p.timestamp)/1000)}}, true); } catch(e){ return; }
   if (seq !== aquiSeq || aquiIndo || aquiOnde || !d || !d.ok) return;
-  aquiD = d; renderPontos();
+  aquiD = d; aquiGps(); renderPontos();
   if (sem !== !d.pessoa) renderAjustes();
 }
 async function aquiResponde(chave, dados){
@@ -2967,7 +2967,10 @@ function ajPasso(k, d){
 function ajMudar(c, v){
   ajPend[c] = v; ajEstado("Salvando…"); renderAjustes(); renderMais();
   if (c === "marcador_onibus"){ renderMarcador(); refazerMarcas(); }
-  if (c === "perguntar_onibus"){ aquiNegou = false; aquiVez(); }     // o iPhone pede a permissão neste toque
+  if (c === "perguntar_onibus"){ aquiNegou = false; aquiVez(); }
+  // em casa a tela não lê o GPS, mas quem liga a opção já responde à permissão neste toque
+  if (c === "perguntar_onibus" && v && navigator.geolocation && matchMedia("(pointer:coarse)").matches)
+    navigator.geolocation.getCurrentPosition(()=>{}, e=>{ if (e.code === 1){ aquiNegou = true; aquiGps(); renderAjustes(); } }, {maximumAge:60000});
   clearTimeout(ajTimer); ajTimer = setTimeout(ajEnviar, 500);     // junta toques seguidos num envio só
 }
 function ajEstado(t, cls=""){ ["aj-msg","mk-msg"].forEach(id=>{ const el = document.getElementById(id); el.className = "meta aj-est "+cls; el.textContent = t; }); }

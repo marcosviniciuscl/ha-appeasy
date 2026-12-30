@@ -8,6 +8,7 @@ from datetime import timedelta
 import pytest
 
 import ha
+import store
 import webapp
 from test_viagem import Mundo, hora, p
 
@@ -18,7 +19,6 @@ MS = 25 / 3.6
 def mundo(monkeypatch):
     def cria(**t):
         m = Mundo(monkeypatch, **{"horarios": ["22:00"], **t})
-        m.cfg["ajustes"]["perguntar_onibus"] = True
         return m
     return cria
 
@@ -169,6 +169,30 @@ def test_posicao_da_tela_nao_entra_nas_regras_nem_no_disco(mundo):
                  {"lat": 0, "lon": 0, "acc": 5, "idade_s": 9999}):
         m.motor.no_onibus.posicao("m", ruim)
     assert len(m.motor.no_onibus.tela["m"]) == antes
+
+
+def test_vem_ligada_e_respeita_quem_desligou(monkeypatch, tmp_path):
+    arq = tmp_path / "config.json"
+    monkeypatch.setattr(store, "ARQ_CONFIG", str(arq))
+    assert store.carregar()["ajustes"]["perguntar_onibus"] is True
+    arq.write_text(json.dumps({"ajustes": {"perguntar_onibus": False}}))       # gravado pela 0.548.0
+    cfg = store.carregar()
+    assert cfg["ajustes"]["perguntar_onibus"] is True
+    cfg["ajustes"]["perguntar_onibus"] = False
+    arq.write_text(json.dumps(cfg))
+    assert store.carregar()["ajustes"]["perguntar_onibus"] is False
+
+
+def test_em_casa_a_tela_nao_le_o_gps(mundo):
+    m = mundo()
+    m.agora = hora(12)
+    pessoa = m.cfg["pessoas"][0]
+    assert m.motor.no_onibus.ler_gps(pessoa)              # sem casa conhecida, lê
+    m.cfg["casa"] = {"entidade": "", "lat": p(4000)[0], "lon": p(4000)[1], "raio": 150}
+    m.pessoa(p(4000, 50))
+    assert not m.motor.no_onibus.ler_gps(pessoa)
+    m.pessoa(p(4000, 400))
+    assert m.motor.no_onibus.ler_gps(pessoa)
 
 
 def test_quem_abriu_a_tela(mundo, monkeypatch):

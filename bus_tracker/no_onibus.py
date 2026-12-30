@@ -67,6 +67,12 @@ class NoOnibus:
         if r.get("a_bordo"):
             self.fins[r.get("pessoa_id")] = time.time()
 
+    def ler_gps(self, pessoa):
+        """A tela deve ler o GPS? Em casa não: o celular nem pede a permissão, e poupa bateria."""
+        pos, casa = self.motor.posicao(pessoa.get("entidade")), self.motor.posicao_casa()
+        raio = (self.motor.cfg.get("casa") or {}).get("raio") or 150
+        return not (pos and casa and geo.haversine(pos, casa) <= raio)
+
     def recusar(self, pessoa_id, bus_id):
         agora = time.time()
         self.recusas = {k: ate for k, ate in self.recusas.items() if ate > agora}

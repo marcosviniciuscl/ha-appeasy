@@ -343,11 +343,11 @@ confirmação, mas o cartão dela passa a ter o mesmo botão de voltar.
 
 ### Você está neste ônibus?
 
-Ligue em **Mais > Avisos > Perguntar se estou num ônibus**. Com o app aberto, se você e um ônibus
+Vem ligado; para desligar, **Mais > Avisos > Perguntar se estou num ônibus**. Com o app aberto, se você e um ônibus
 andarem 300 m juntos, ele pergunta em **Agora**. **Sim** começa a viagem já a bordo, mesmo fora do
 horário do trajeto. **Não** vale por 30 min para aquele ônibus. Só entram os ônibus que o App já acompanha.
 
-O celular pede permissão para ler o GPS. Sem ela, e no app do Home Assistant para Android, vale a posição
+O celular pede permissão para ler o GPS na primeira vez que você abre o App fora de casa. Sem ela, e no app do Home Assistant para Android, vale a posição
 que o Home Assistant recebe, que demora mais. O seu usuário do Home Assistant precisa estar ligado à sua pessoa.
 
 ### Avisar alguém
