@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.565.0
+## 0.566.0
 
 - **O App aprende com os ônibus que a cidade não mostra**: quando você toca em **Estou num ônibus**, ele guarda a linha, o
   ponto e a hora, sem o caminho do GPS.
@@ -10,6 +10,14 @@
 - **Pergunta depois da chegada**: se você chegou em outro transporte pelo caminho de uma linha, a tela pergunta se era
   ônibus. Vale por 12 horas e não gera notificação.
 - Desligar o aprendizado em **Mais > Rotinas** também apaga essas passagens. Nada disso consulta a cidade.
+
+## 0.565.0
+
+- **Ponto de ônibus com desenho próprio** no lugar do círculo, em quatro opções: placa de ponto (padrão), gota, abrigo
+  e etiqueta. Laranja é o ponto da sua viagem, vermelho quando não dá mais tempo, escuro com as linhas os que estão
+  perto, e cinza os demais.
+- **Mais > Desenhos no mapa** junta numa tela só o que eram Ônibus no mapa e Pessoas no mapa, e agora os pontos.
+- No ponto, a foto da pessoa fica embaixo dele, para um não cobrir o outro.
 
 ## 0.564.0
 

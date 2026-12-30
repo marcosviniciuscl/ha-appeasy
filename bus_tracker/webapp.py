@@ -497,6 +497,8 @@ class Handler(BaseHTTPRequestHandler):
                         continue
                     elif chave == "marcador_onibus" and valor not in store.MARCADORES:
                         continue
+                    elif chave == "marcador_pontos" and valor not in store.MARCADORES_PONTOS:
+                        continue
                     elif chave == "marcador_pessoas" and valor not in store.MARCADORES_PESSOAS:
                         continue
                     cfg["ajustes"][chave] = valor

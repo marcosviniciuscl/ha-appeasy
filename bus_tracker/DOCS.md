@@ -62,8 +62,8 @@ destino, no ponto mais perto a pé. O que passa antes de dar tempo de chegar fic
 **Ver os pontos perto** abre a lista de pontos e a busca em outra área do mapa. Arraste para
 baixo para recolher.
 
-No mapa, só esses pontos têm etiqueta, com o número das linhas. Os demais são pontinhos
-discretos, que aparecem bem de perto. Tocar em qualquer um abre o ponto.
+No mapa, só esses pontos têm etiqueta, com o número das linhas. Os demais são ícones
+cinza menores, que aparecem bem de perto. Tocar em qualquer um abre o ponto.
 
 No ponto escolhido:
 
@@ -422,11 +422,14 @@ percorrido fica apagado. Se o ônibus ficar sem sinal, o marcador segue **pelo c
 Ao descer, você volta a ter o seu marcador.
 
 As pessoas aparecem com a foto que têm no Home Assistant, ou com a inicial. Quem está junto divide um
-marcador só. O desenho se escolhe em **Mais > Pessoas no mapa**: foto com ponta, cartão ou inicial.
+marcador só. O desenho se escolhe em **Mais > Desenhos no mapa**: foto com ponta, cartão ou inicial.
 
-O desenho do ônibus se escolhe em **Mais > Ônibus no mapa**: seta de navegação, disco com seta,
+O desenho do ônibus se escolhe em **Mais > Desenhos no mapa**: seta de navegação, disco com seta,
 placa com seta ou ônibus visto de cima. Quando a rota dele está desenhada, ele fica preso ao traço;
 a mais de 60 m, aparece onde o GPS diz.
+
+O ponto de ônibus se escolhe na mesma tela: placa, gota, abrigo ou etiqueta. Laranja é o da sua viagem,
+vermelho quando não dá mais tempo de pegar o ônibus, escuro o que está perto de você e cinza os demais.
 
 A bordo há dois avisos:
 

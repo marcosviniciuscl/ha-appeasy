@@ -53,6 +53,8 @@ def test_desenho_do_onibus_so_aceita_os_que_existem():
         assert store._padroes()["ajustes"]["marcador_onibus"] == "seta"
         assert [mudar(v) for v in store.MARCADORES] == list(store.MARCADORES)
         assert mudar("foguete") == mudar(None) == store.MARCADORES[-1]
+        assert store._padroes()["ajustes"]["marcador_pontos"] == "placa"
+        assert mudar("gota", "marcador_pontos") == mudar("foguete", "marcador_pontos") == "gota"
         assert store._padroes()["ajustes"]["marcador_pessoas"] == "foto"
         assert mudar("cartao", "marcador_pessoas") == mudar("foguete", "marcador_pessoas") == "cartao"
     finally:
