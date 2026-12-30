@@ -2523,7 +2523,7 @@ class Motor:
         if dados_extra:
             dados["data"] = dados_extra
         if self.cfg["ajustes"].get("simulacao"):
-            self.registrar(f"[SIMULAÇÃO] {pessoa['nome']} ← {titulo} · {mensagem}")
+            self.registrar(f"Aviso não enviado a {pessoa['nome']} ← {titulo} · {mensagem}")
             return True
         if not self._dentro_da_cota(pessoa, essencial):
             return False

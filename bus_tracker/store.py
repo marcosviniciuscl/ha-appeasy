@@ -23,6 +23,7 @@ def _padroes():
             "atualizacao_rastreio_s": 90, # intervalo mínimo entre trocas do cartão
             "max_notificacoes_dia": 100,  # por pessoa; 0 = sem limite (o app do HA aceita 500)
             "simulacao": False,           # true = não envia nada, só registra no log
+            "modo_dev": False,            # mostra as ferramentas de teste (`simulacao`)
             "diagnostico": False,         # true = loga detalhes dos trajetos (debug)
             "velocidade_caminhada_kmh": 4.5,  # velocidade média a pé
             "fator_rota": 1.3,                # ruas ≈ 30% mais que a linha reta

@@ -101,22 +101,36 @@ def estado(entity_id, ttl=ESTADO_TTL):
     return st
 
 
-def historico(entity_id, ini, fim):
-    """[(ts, lat, lon, precisão)] que o HA gravou da entidade entre dois instantes; None se não respondeu."""
+def historico_bruto(entity_id, ini, fim):
+    """Os estados que o HA gravou da entidade entre dois instantes, como ele os devolve; None se não respondeu."""
     def iso(ts):
         return datetime.fromtimestamp(ts, timezone.utc).strftime("%Y-%m-%dT%H:%M:%S+00:00")
     try:
         r = requests.get(_url(f"/history/period/{quote(iso(ini))}"), headers=_headers(), timeout=30, params={
             "filter_entity_id": entity_id, "end_time": iso(fim), "significant_changes_only": "0"})
-        if r.status_code != 200:
-            return None
+        return (r.json() or [[]])[0] if r.status_code == 200 else None
+    except Exception as e:
+        log.debug(f"histórico {entity_id}: {e}")
+        return None
+
+
+def quando(st):
+    """Instante (ts) em que o HA recebeu este estado."""
+    return datetime.fromisoformat(st.get("last_updated") or st["last_changed"]).timestamp()
+
+
+def historico(entity_id, ini, fim):
+    """[(ts, lat, lon, precisão)] que o HA gravou da entidade entre dois instantes; None se não respondeu."""
+    estados_lidos = historico_bruto(entity_id, ini, fim)
+    if estados_lidos is None:
+        return None
+    try:
         saida = []
-        for st in (r.json() or [[]])[0]:
+        for st in estados_lidos:
             a = st.get("attributes") or {}
-            if a.get("latitude") is None or a.get("longitude") is None:
-                continue
-            ts = datetime.fromisoformat(st.get("last_updated") or st["last_changed"]).timestamp()
-            saida.append((ts, float(a["latitude"]), float(a["longitude"]), float(a.get("gps_accuracy") or 0)))
+            if a.get("latitude") is not None and a.get("longitude") is not None:
+                saida.append((quando(st), float(a["latitude"]), float(a["longitude"]),
+                              float(a.get("gps_accuracy") or 0)))
         return saida
     except Exception as e:
         log.debug(f"histórico {entity_id}: {e}")

@@ -541,9 +541,21 @@ salva sozinha. Ali ficam:
 - avisos de último ônibus e de linha sem ônibus, e o resumo da semana;
 - distância máxima até o ponto de embarque (mais longe não avisa);
 - máximo de notificações por dia;
-- modo simulação (não envia nada) e log detalhado.
+- não enviar avisos (o App faz todo o resto) e log detalhado.
 
 A cidade e as linhas monitoradas ficam em **Mais > Cidade e consultas** e em **Linhas**.
+
+## Simular uma viagem
+
+Serve para achar erros. Em **Mais**, ligue **Modo desenvolvedor** e abra **Simular viagem**. Escolha um ônibus que já
+passou, quem viaja, onde sobe e onde desce. A simulação começa 12 min antes de o ônibus passar no ponto, com o relógio
+daquele dia. A faixa roxa no topo pausa, muda a velocidade e sai.
+
+- As posições do ônibus vêm do histórico do Home Assistant (cerca de 10 dias).
+- O GPS da pessoa é inventado, com uma posição a cada 1 a 5 min. Em **GPS real**, o App repete as posições que o celular
+  mandou naquele dia, com os trajetos cadastrados.
+- Nada chega ao celular, à cidade ou ao que o App aprendeu.
+- A previsão que a cidade deu na hora não fica guardada: vale a conta do App, que pode sair um pouco melhor que no dia.
 
 ## Observações
 

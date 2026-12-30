@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.578.0
+
+- **Simular uma viagem com um ônibus que já passou.** Ligue **Mais > Modo desenvolvedor** (vem desligado) e abra **Simular
+  viagem**: escolha o ônibus, quem viaja, onde sobe e onde desce. O App refaz a viagem na hora em que ela aconteceu, com pausa
+  e velocidade de 1x, 5x ou 20x. Dá para pegar o ônibus, perder o ônibus ou repetir o GPS real daquele dia.
+- **A tela fica com faixa e borda roxas** enquanto é simulação, e cada aviso aparece no mapa em vez de ir para o celular.
+- **A simulação é uma cópia separada do App**: não consulta a cidade, não avisa ninguém e não entra no que o App aprendeu. O
+  App de verdade continua funcionando. Ela se fecha sozinha depois de 10 min sem a tela aberta.
+- As posições vêm do histórico do Home Assistant, que guarda cerca de 10 dias.
+- A opção "Simulação" agora se chama **Não enviar avisos**, que é o que ela faz.
+
 ## 0.577.0
 
 - **O cadastro de pessoas pede o rastreador do celular.** A lista mostra só rastreadores com GPS, que informam também a

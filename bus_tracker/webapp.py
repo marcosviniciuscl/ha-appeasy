@@ -42,6 +42,7 @@ import previsoes
 import rotina
 import saidas
 import semgps
+import simulacao
 import siumobile as api
 import store
 
@@ -260,6 +261,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         caminho = self.path.split("?")[0]
         motor = self.motor
+        if caminho.startswith("/sim/"):
+            return self._repassar("GET")
         if caminho in ("/", "/index.html"):
             return self._pagina()
         if caminho.startswith("/static/"):
@@ -380,6 +383,8 @@ class Handler(BaseHTTPRequestHandler):
         if caminho == "/api/rota_andamento":
             return self._json({"passos": planejador.andamento((parse_qs(urlparse(self.path).query).get(
                 "pedido") or [""])[0])})
+        if caminho.startswith("/api/simular"):
+            return self._simular(caminho)
         if caminho == "/api/consultas":
             return self._json(consultas.tela())
         if caminho == "/api/compartilhar":
@@ -431,6 +436,42 @@ class Handler(BaseHTTPRequestHandler):
         if caminho == "/api/aprendizado":
             return self._aprendizado(parse_qs(urlparse(self.path).query))
         return self._erro("rota desconhecida", 404)
+
+    def _simular(self, caminho):
+        """A escolha da viagem a simular; quem roda a simulação é `simulador.py`."""
+        if not self.motor.cfg["ajustes"].get("modo_dev"):
+            return self._erro("Ligue o modo desenvolvedor.", 403)
+        q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
+        if caminho == "/api/simular":
+            return self._json(simulacao.tela(self.motor, q.get("dia", ""), q.get("linha", "")))
+        if caminho == "/api/simular/andamento":
+            return self._json(simulacao.andamento())
+        d = simulacao.uma(q.get("id", "")) if caminho == "/api/simular/viagem" else None
+        return self._json(d) if d else self._erro("Esta viagem não está mais guardada.", 404)
+
+    def _repassar(self, metodo):
+        """O que a tela da simulação pede vai para o processo dela; nada toca neste App."""
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            n = 0
+        if n > compartilhar.MAX_ENVIO:
+            self.close_connection = True
+            return self._erro("O pedido é grande demais.")
+        corpo = self.rfile.read(n) if n else None
+        r = simulacao.repassar(metodo, self.path[len("/sim"):], corpo, {
+            k: v for k, v in self.headers.items() if k == "Content-Type" or k.startswith("X-Remote-User")})
+        if not r:
+            return self._json({"ok": False, "sem_simulacao": True, "erro": "A simulação terminou."}, 410)
+        codigo, tipo, extras, dados = r
+        self.send_response(codigo)
+        self.send_header("Content-Type", tipo)
+        self.send_header("Content-Length", str(len(dados)))
+        self.send_header("Cache-Control", "no-store")
+        for k, v in extras.items():
+            self.send_header(k, v)
+        self.end_headers()
+        self.wfile.write(dados)
 
     def _compartilhar(self, **mais):
         d = compartilhar.tela()
@@ -514,10 +555,21 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         caminho = self.path.split("?")[0]
         motor = self.motor
+        if caminho.startswith("/sim/"):
+            return self._repassar("POST")
         if caminho == "/api/importar":
             return self._importar()
         corpo = self._corpo()
         cfg = motor.cfg
+
+        if caminho in ("/api/simular", "/api/simular/parar"):
+            if caminho.endswith("/parar"):
+                simulacao.parar()
+            elif not cfg["ajustes"].get("modo_dev"):
+                return self._erro("Ligue o modo desenvolvedor.", 403)
+            else:
+                simulacao.comecar(motor, corpo)
+            return self._json({"ok": True})
 
         if caminho == "/api/ajustes":
             for chave, valor in (corpo or {}).items():
@@ -540,6 +592,8 @@ class Handler(BaseHTTPRequestHandler):
                         continue
                     cfg["ajustes"][chave] = valor
             motor.salvar(cfg)
+            if not cfg["ajustes"].get("modo_dev"):
+                simulacao.parar()
             motor.registrar("Ajustes atualizados")
             return self._json({"ok": True, "ajustes": cfg["ajustes"]})
 
@@ -920,9 +974,9 @@ def painel():
     return dados[0], hashlib.sha256(b"".join(dados)).hexdigest()[:12]
 
 
-def criar(motor, porta, escutador=None):
-    Handler.motor = motor
-    httpd = ThreadingHTTPServer(("0.0.0.0", porta), Handler)
+def criar(motor, porta, escutador=None, host="0.0.0.0", classe=Handler):
+    classe.motor = motor
+    httpd = ThreadingHTTPServer((host, porta), classe)
     httpd.daemon_threads = True
     httpd.escutador_conectado = (lambda: bool(escutador and escutador.conectado)) if escutador else (lambda: False)
     return httpd

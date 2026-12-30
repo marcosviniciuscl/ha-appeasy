@@ -626,6 +626,22 @@
     .in-lt{display:block;grid-column:2;grid-row:1/4;position:relative} .in-cp .in-mp{display:none}
   }
 
+  /* ---------- simulação (modo desenvolvedor): o roxo só existe aqui ---------- */
+  :root{--sim:#7a3ff2;--sim2:#6931df}
+  body.sim::after{content:"";position:fixed;inset:0;border:3px solid var(--sim);pointer-events:none;z-index:950}
+  body.sim header{background:repeating-linear-gradient(-45deg,var(--sim2) 0 12px,var(--sim) 12px 24px);border-bottom-color:var(--sim2);color:#fff}
+  body.sim header>:not(#sim-faixa),body:not(.sim) #sim-faixa,body:not(.sim) #sim-av,body.sim #busca-pill,body.sim .atalhos{display:none!important}
+  #sim-faixa{display:flex;align-items:center;gap:8px;flex:1;min-width:0}
+  #sim-faixa b{flex:none;background:#fff;color:#5323b8;border-radius:7px;padding:3px 7px;font-size:12px;letter-spacing:.05em}
+  #sim-faixa .h{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+  #sim-faixa button{flex:none;height:36px;min-width:42px;padding:0 9px;border:0;border-radius:10px;background:rgba(0,0,0,.34);color:#fff;font-size:13.5px;font-weight:700;display:grid;place-items:center;cursor:pointer}
+  #sim-faixa .ic{width:18px;height:18px}
+  #sim-av{position:absolute;z-index:23;left:12px;right:12px;top:calc(var(--hdr) + var(--sat) + 12px);max-height:44vh;overflow:auto;background:var(--card);color:var(--txt);
+          border:1px solid var(--linha);border-radius:16px;box-shadow:0 5px 16px rgba(0,0,0,.24);padding:11px 14px;font:inherit;font-size:14px;line-height:1.35;text-align:left;cursor:pointer}
+  #sim-av .meta{display:block} #sim-av p{margin:9px 0 0;padding-top:9px;border-top:1px solid var(--linha)}
+  #sm-corpo .li.on{background:var(--card2);border-radius:12px;margin:0 -12px;padding-left:12px;padding-right:12px;width:calc(100% + 24px)} #sm-corpo .li.on>.ic{color:var(--sim)}
+  #sm-corpo .bt.ini{background:var(--sim);color:#fff;border-color:transparent;width:100%;margin-top:16px} #sm-corpo label.f:first-child{margin-top:4px}
+
   /* ---------- computador ---------- */
   .ap-l .ap-c{width:18px;height:18px}
   @media (min-width: 900px){
@@ -638,6 +654,7 @@
     #mapa{left:400px}
     #mapa .leaflet-bottom{bottom:0}
     .map-controls{right:16px;bottom:34px}
+    #sim-av{left:416px;right:auto;width:400px;top:16px}
     .modo-banner{left:416px;right:auto;width:380px;top:16px} #busca-pill{left:416px;top:16px} body.com-destino #busca-pill{width:380px}
     #atalhos{left:472px;right:auto;top:16px}
     .modo-banner{width:min(460px,calc(100% - 440px))}
@@ -705,6 +722,8 @@
   <symbol id="ic-env" viewBox="0 0 24 24"><path d="M9,16V10H5L12,3L19,10H15V16H9M5,20V18H19V20H5Z"/></symbol>
   <symbol id="ic-log" viewBox="0 0 24 24"><path d="M3,5H21V7H3V5M3,11H21V13H3V11M3,17H15V19H3V17Z"/></symbol>
   <symbol id="ic-nuv" viewBox="0 0 24 24"><path d="M6,19A5,5 0 0,1 1,14A5,5 0 0,1 6,9C7,6.65 9.3,5 12,5C15.43,5 18.24,7.66 18.5,11.03L19,11A4,4 0 0,1 23,15A4,4 0 0,1 19,19H6Z"/></symbol>
+  <symbol id="ic-pausa" viewBox="0 0 24 24"><path d="M14,19H18V5H14M6,19H10V5H6V19Z"/></symbol>
+  <symbol id="ic-toca" viewBox="0 0 24 24"><path d="M8,5.14V19.14L19,12.14L8,5.14Z"/></symbol>
   <symbol id="ic-flag" viewBox="0 0 24 24"><path d="M14.4,6L14,4H5V21H7V14H12.6L13,16H20V6H14.4Z"/></symbol>
 </svg>
 <svg style="display:none" aria-hidden="true">
@@ -717,6 +736,7 @@
 <datalist id="dl-entidades"></datalist>
 
 <header>
+  <div id="sim-faixa"></div>
   <button id="hdr-menu" type="button" hidden onclick="menuHA.toca()"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-recolhe"/></svg></button>
   <span class="info"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-bus"/></svg><span id="m-onibus">0 ônibus</span></span>
   <span class="info"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-account"/></svg><span id="m-pessoas">0 pessoas</span></span>
@@ -736,6 +756,7 @@
   </div>
   <button id="busca-pill" type="button" title="Buscar um lugar" aria-label="Buscar para onde você vai" onclick="abrirBusca()"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-search"/></svg><span id="busca-txt"></span></button>
   <div id="atalhos" class="atalhos"></div>
+  <button id="sim-av" type="button" hidden onclick="simTodos=!simTodos;simDesenha()"></button>
   <div id="mapa-modo" class="modo-banner" style="display:none">
     <span id="mapa-modo-txt"></span>
     <button class="bt sec sm" type="button" onclick="cancelarModoMapa()">Cancelar</button>
@@ -893,6 +914,11 @@
       <div class="card"><h2>Consultas à cidade</h2><div id="consultas"></div></div>
     </div>
   </section>
+  <section id="s-simular">
+    <div class="lh"><button class="btn-x v" type="button" title="Voltar" onclick="trocarAba('mais')"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-vo"/></svg></button><h1 class="tt">Simular viagem</h1></div>
+    <p class="hint">Uma viagem com um ônibus que já passou, na hora em que ele passou. Nada daqui chega ao celular, à cidade ou ao que o app aprendeu.</p>
+    <div id="sm-corpo"></div>
+  </section>
   <section id="s-atividade">
     <div class="lh"><button class="btn-x v" type="button" title="Voltar" onclick="trocarAba('mais')"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-vo"/></svg></button><h1 class="tt">Atividade</h1><button class="bt sec sm" type="button" onclick="copiarLogs()">Copiar</button></div>
     <div class="aviso" id="log-msg"></div>
@@ -924,6 +950,9 @@
    então TODO caminho daqui para baixo precisa ser relativo. */
 const BASE = location.pathname.replace(/\/$/, "") + "/";
 const PAINEL = "__PAINEL__";
+/* na simulação a mesma tela conversa com a cópia do app (simulador.py), e nunca com o app de verdade */
+const SIM = new URLSearchParams(location.search).get("sim") === "1";
+const RAIZ = BASE + (SIM ? "sim/" : "");
 let est = {ajustes:{},pessoas:[],mapa:{},linhas:[],ha:{}};
 let mapa, camadaOnibus, camadaOutros, camadaPessoas, rotaSelLayer, casaLayer, destaqueLayer, destinoPickLayer;
 let mkOnibus = {};
@@ -981,11 +1010,11 @@ window.addEventListener("resize", ()=>menuHA.repete());
 /* 4 abas. Cada uma tem uma tela de lista; as outras telas são detalhes dela.
    No celular aparece uma por vez; no computador, a lista e o detalhe lado a lado. */
 const LISTA_DE = {trajeto:"trajetos", aprendizado:"onibus", ajustes:"mais", pessoas:"mais", rotinas:"mais", historico:"mais",
-                  modelos:"mais", rede:"mais", compartilhar:"mais", marcador:"mais", cidade:"mais", atividade:"mais"};
+                  modelos:"mais", rede:"mais", compartilhar:"mais", marcador:"mais", cidade:"mais", atividade:"mais", simular:"mais"};
 const DETALHE_DE = {trajetos:"trajeto", onibus:"aprendizado", mais:"ajustes"};
 const ABA_DE = {mapa:"agora", trajetos:"trajetos", onibus:"linhas", mais:"mais"};
 const AO_ABRIR = {mais:()=>carregarMais(), marcador:()=>renderMarcador(), pessoas:()=>renderPessoas(), trajetos:()=>preverTrajeto(), trajeto:()=>desenharTrajeto(), onibus:()=>carregarOnibus(), aprendizado:()=>carregarAprendizado(), modelos:()=>carregarModelos(), rede:()=>RedeTela.abrir(),
-                  historico:()=>carregarDiario(), rotinas:()=>carregarRotinas(), cidade:()=>carregarConsultas(), compartilhar:()=>carregarCompartilhar()};
+                  historico:()=>carregarDiario(), rotinas:()=>carregarRotinas(), cidade:()=>carregarConsultas(), simular:()=>carregarSimular(), compartilhar:()=>carregarCompartilhar()};
 const EH_CELULAR = () => window.matchMedia("(max-width: 899px)").matches;
 /* no computador largo, o mapa fica ao lado da tela de trajetos */
 const MAPA_AO_LADO = () => window.matchMedia("(min-width: 1181px)").matches;
@@ -1109,8 +1138,115 @@ function renderMais(){
       ${li("cid", "Cidade e consultas", esc(((est.cidade||{}).nome||"Escolher a cidade").replace(/ \([A-Z]{2}\)$/, ""))+(maisD.consultas||""), "cidade")}
       ${menuHA.tem ? `<div class="li">${ic("menu")}<span class="c"><b>Esconder o menu do HA</b><span class="meta">Só neste aparelho</span></span><button type="button" class="sw" role="switch" aria-checked="${menuHA.some}" aria-label="Esconder o menu do Home Assistant" onclick="menuHA.muda(!menuHA.some)"></button></div>` : ""}
       ${li("log", "Atividade", (e=>e ? apNum(e,"erro recente","erros recentes") : "Nenhum erro recente")(logD.filter(x=>LOG_ERRO.test(x.msg)).length), "atividade")}
-      <button type="button" class="li" onclick="iniAbrir('rever')">${ic("flag")}<span class="c"><b>Rever o começo</b><span class="meta">Casa, celular, trajeto e como o app funciona</span></span><span class="ir">${ic("ir")}</span></button></div>`);
+      <button type="button" class="li" onclick="iniAbrir('rever')">${ic("flag")}<span class="c"><b>Rever o começo</b><span class="meta">Casa, celular, trajeto e como o app funciona</span></span><span class="ir">${ic("ir")}</span></button>
+      ${SIM ? "" : `<div class="li">${ic("cog")}<span class="c"><b>Modo desenvolvedor</b><span class="meta">Ferramentas para achar erros</span></span><button type="button" class="sw" role="switch" aria-checked="${!!a.modo_dev}" aria-label="Modo desenvolvedor" onclick="smLigar(${!a.modo_dev})"></button></div>
+      ${a.modo_dev ? li("toca", "Simular viagem", "Com um ônibus que já passou", "simular") : ""}`}</div>`);
 }
+/* escolher a viagem a simular */
+let smD = null, smV = null, smSel = {pessoa:"", modo:"pega"}, smErro = "", smEtapa = "", smSeq = 0;
+const SM_MODOS = [["pega","Pega"], ["perde","Perde"], ["real","GPS real"]];
+function smLigar(v){ ajMudar("modo_dev", v); if (!v && document.body.dataset.tab === "simular") trocarAba("mais"); }
+async function carregarSimular(dia="", linha=""){
+  if (!(est.ajustes||{}).modo_dev || SIM) return;
+  if (ajPend.modo_dev || ajEnviando){ setTimeout(()=>carregarSimular(dia, linha), 300); return; }      // a chave ainda está sendo salva
+  const seq = ++smSeq;
+  if (!smD){ smErro = ""; renderSimular(); }
+  let d; try { d = await api("/api/simular?"+new URLSearchParams({dia, linha})); } catch(e){ d = {}; }
+  if (seq !== smSeq) return;
+  if (d.ok){ smD = d; smErro = ""; if (smV && !d.viagens.some(v=>v.id===smV.id)) smV = null; }
+  else smErro = d.erro || "O app não respondeu. Tente de novo.";
+  renderSimular();
+}
+async function smAbrir(id){
+  const seq = ++smSeq; smV = {id}; smErro = ""; renderSimular();
+  let d; try { d = await api("/api/simular/viagem?"+new URLSearchParams({id})); } catch(e){ d = {}; }
+  if (seq !== smSeq) return;
+  if (!d.ok || d.paradas.length < 2){ smV = null; smErro = d.erro || "Não sei a hora em que ele passou nas paradas desta viagem."; }
+  else { smV = d; smPadrao(); }
+  renderSimular();
+}
+/* começa pelo trajeto que a pessoa já tem: desce no destino dele e sobe na parada mais perto da casa */
+function smPadrao(){
+  const ps = smV.paradas, n = ps.length, perto = (o, lista) => lista.reduce((m, p)=>{ const d = distM([o.lat,o.lon],[p.lat,p.lon]); return !m || d < m.d ? {p, d} : m; }, null);
+  smSel.pessoa = smSel.pessoa || ((mapaD||{}).eu||{}).id || ((est.pessoas||[])[0]||{}).id || "";
+  const alvo = (est.trajetos||[]).filter(t=>t.pessoa===smSel.pessoa && (t.destino||{}).lat).map(t=>perto(t.destino, ps)).filter(x=>x.d < 400 && x.p !== ps[0]).sort((a,b)=>a.d-b.d)[0];
+  const desce = alvo ? alvo.p : ps[n-1], antes = ps.slice(0, ps.indexOf(desce)), casa = (mapaD||{}).casa;
+  const c = casa && perto(casa, antes);
+  smSel.desce = desce.i; smSel.sobe = (c && c.d < 1500 ? c.p : antes[Math.floor(antes.length/3)]).i;
+}
+function smMuda(k, v){
+  smSel[k] = k==="sobe" || k==="desce" ? +v : v;
+  if (k==="sobe" && smSel.desce <= smSel.sobe) smSel.desce = smV.paradas[smV.paradas.length-1].i;
+  smErro = ""; renderSimular();
+}
+function renderSimular(){
+  const el = document.getElementById("sm-corpo"), erro = smErro ? `<div class="no vm" role="alert">${ic("ale")}<span>${esc(smErro)}</span></div>` : "";
+  if (!smD){ porHtml(el, smErro ? erro+'<button class="bt sec larga" type="button" style="margin-top:12px" onclick="carregarSimular()">Tentar de novo</button>' : ESQUELETO); return; }
+  const dia = d => { const [a,m,x] = d.split("-").map(Number), h = new Date(); h.setHours(12,0,0,0); const n = Math.round((h - new Date(a, m-1, x, 12))/864e5);
+    return n===0 ? "Hoje" : n===1 ? "Ontem" : `${["dom","seg","ter","qua","qui","sex","sáb"][new Date(a, m-1, x).getDay()]}, ${x}/${m}`; };
+  const chip = (on, txt, f) => `<button type="button" class="chip${on?" on":""}" aria-pressed="${on}" onclick="${f}">${txt}</button>`;
+  const vs = smD.viagens.map(v=>{ const on = smV && smV.id===v.id;
+    return `<button type="button" class="li${on?" on":""}" aria-pressed="${!!on}" onclick="smAbrir('${esc(v.id)}')">${ic("bus")}<span class="c"><b>${esc(v.linha)} às ${fmtHora(v.ini)}</b><span class="meta">Para ${esc(nomeBonito(v.para))}</span><span class="meta">Ônibus ${esc(v.veiculo)}, até ${fmtHora(v.fim)}${v.sem_sinal_m > 500 ? `, ${fmtDist(v.sem_sinal_m)} sem sinal` : ""}</span></span></button>`; });
+  const cab = `<div class="chips" style="margin-top:14px">${smD.dias.map(d=>chip(d===smD.dia, dia(d), `carregarSimular('${d}','${esc(smD.linha)}')`)).join("")}</div>
+    ${smD.linhas.length > 1 ? `<div class="chips" style="margin-top:8px">${chip(!smD.linha, "Todas", `carregarSimular('${smD.dia}')`)}${smD.linhas.map(l=>chip(l.id===smD.linha, esc(l.linha), `carregarSimular('${smD.dia}','${esc(l.id)}')`)).join("")}</div>` : ""}`;
+  if (!vs.length){ porHtml(el, cab+erro+'<div class="vazio">Nenhuma viagem guardada ainda. Elas aparecem aqui quando o ônibus termina a viagem.</div>'); return; }
+  let escolha = "";
+  if (smV && !smV.paradas) escolha = ESQUELETO;
+  else if (smV){
+    const real = smSel.modo==="real", op = (ps, k) => ps.map(p=>`<option value="${p.i}"${p.i===smSel[k]?" selected":""}>${esc(nomeBonito(p.nome))}, ${fmtHora(p.ts)}</option>`).join("");
+    const sobe = smV.paradas.find(p=>p.i===smSel.sobe), sel = (k, rotulo, ops) => `<label class="f" for="sm-${k}">${rotulo}</label><select id="sm-${k}" onchange="smMuda('${k}',this.value)">${ops}</select>`;
+    escolha = `<div class="card">${sel("pessoa", "Quem viaja", (est.pessoas||[]).map(p=>`<option value="${esc(p.id)}"${p.id===smSel.pessoa?" selected":""}>${esc(p.nome)}</option>`).join(""))}
+      <div class="sg" role="group" aria-label="O que acontece" style="margin-top:14px">${SM_MODOS.map(([k,t])=>`<button type="button" class="${k===smSel.modo?"on":""}" aria-pressed="${k===smSel.modo}" onclick="smMuda('modo','${k}')">${t}</button>`).join("")}</div>
+      ${real ? '<p class="hint">O celular repete as posições que mandou naquele dia, com os trajetos cadastrados.</p>'
+        : sel("sobe", smSel.modo==="perde" ? "Ponto em que perde" : "Sobe em", op(smV.paradas.slice(0,-1), "sobe"))+sel("desce", smSel.modo==="perde" ? "Destino" : "Desce em", op(smV.paradas.filter(p=>p.i > smSel.sobe), "desce"))
+          +`<p class="hint">Começa às ${fmtHora(sobe.ts - smV.antes_min*60)}, ${smV.antes_min} min antes de passar no ponto.</p>`}
+      ${erro}<button class="bt ini" type="button"${smEtapa?" disabled":""} onclick="smComecar()">${smEtapa ? esc(smEtapa)+"…" : "Começar a simulação"}</button></div>`;
+  }
+  porHtml(el, `${cab}<div class="duas" style="margin-top:14px"><div class="gr">${vs.join("")}</div><div id="sm-escolha">${escolha||erro||'<div class="vazio">Toque numa viagem.</div>'}</div></div>`);
+  el.querySelectorAll("select").forEach(aprimorarSelect);
+  if (smV && smV.paradas && smV.id !== smV.visto && EH_CELULAR()){ smV.visto = smV.id; document.getElementById("sm-escolha").scrollIntoView({block:"nearest", behavior:"smooth"}); }
+}
+async function smComecar(){
+  smErro = ""; smEtapa = "Preparando"; renderSimular();
+  try {
+    let r = await api("/api/simular", {id:smV.id, pessoa:smSel.pessoa, sobe:smSel.sobe, desce:smSel.desce, modo:smSel.modo});
+    if (!r.ok) throw r.erro;
+    for (;;){
+      await new Promise(f=>setTimeout(f, 400));
+      r = await api("/api/simular/andamento", null, true);
+      if (!r.etapa) break;
+      smEtapa = r.etapa; renderSimular();
+    }
+    if (!r.rodando) throw r.erro || "A simulação não abriu. Tente de novo.";
+    location.href = location.pathname + "?sim=1"; return;
+  } catch(e){ smErro = typeof e === "string" ? e : "O app não respondeu. Tente de novo."; }
+  smEtapa = ""; renderSimular();
+}
+/* dentro da simulação: a faixa, o relógio e os avisos que iriam para o celular */
+let simD = null, simEm = 0, simTodos = false, simFim = false;
+const simAgora = () => simD.agora + (simD.pausado || simD.acabou ? 0 : (Date.now()-simEm)/1000*simD.vel);
+async function simVez(){
+  let d; try { d = await api("/api/sim", null, true); } catch(e){ return; }
+  if (d.sem_simulacao){ simFim = true; simDesenha(); return; }
+  if (d.ok){ simD = d; simEm = Date.now(); simDesenha(); }
+}
+async function simMuda(o){
+  const d = await api("/api/sim", o, true).catch(()=>({}));
+  if (d.ok){ simD = d; simEm = Date.now(); simDesenha(); }
+}
+const simVel = () => { const v = simD.velocidades; simMuda({vel:v[(v.indexOf(simD.vel)+1)%v.length]}); };
+async function simSair(){ await api("/api/simular/parar", {}).catch(()=>{}); location.replace(location.pathname); }
+function simDesenha(){
+  const f = document.getElementById("sim-faixa"), av = document.getElementById("sim-av"), sair = `<button type="button" title="Sair da simulação" aria-label="Sair da simulação" onclick="simSair()">${ic("close")}</button>`;
+  if (simFim || !simD){ porHtml(f, `<b>SIMULAÇÃO</b><span class="h">${simFim ? "Terminou" : "Abrindo…"}</span>${sair}`); return; }
+  const q = new Date(simAgora()*1000), dia = q.toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"});
+  porHtml(f, `<b>SIMULAÇÃO</b><span class="h">${dia}, ${simD.acabou ? "fim às " : ""}${fmtHora(simAgora())}</span>${simD.acabou ? "" : `<button type="button" title="${simD.pausado?"Continuar":"Pausar"}" aria-label="${simD.pausado?"Continuar":"Pausar"}" onclick="simMuda({pausado:${!simD.pausado}})">${ic(simD.pausado?"toca":"pausa")}</button><button type="button" title="Velocidade" aria-label="Velocidade: ${simD.vel} vezes. Toque para mudar" onclick="simVel()">${simD.vel}x</button>`}${sair}`);
+  const a = simD.avisos, u = a[a.length-1], linha = x => `<span class="meta">${fmtHora(x.ts)}, para ${esc(x.quem)}${x.som ? ", com som" : ", sem som"}</span>${esc(x.texto)}`;
+  av.hidden = !u;
+  if (u) porHtml(av, simTodos ? `<span class="meta">${apNum(a.length,"aviso iria","avisos iriam")} para o celular. Toque para fechar.</span>${a.slice().reverse().map(x=>`<p>${linha(x)}</p>`).join("")}`
+    : `<span class="meta">Iria para o celular de ${esc(u.quem)} às ${fmtHora(u.ts)}${u.som ? ", com som" : ", sem som"}</span>${esc(u.texto)}${a.length > 1 ? `<span class="meta" style="margin-top:4px">Ver todos (${a.length})</span>` : ""}`);
+}
+if (SIM) document.body.classList.add("sim");
 
 function msg(id, texto, ok=true){
   const el = document.getElementById(id);
@@ -1131,7 +1267,7 @@ function reqFim(){ _pendentes = Math.max(0, _pendentes - 1); atualizarLoading();
 async function api(url, dados, quieto){
   // proxies na frente do HA podem trocar o no-store por cache de 1 h: o número na
   // URL faz toda leitura chegar ao app
-  let alvo = BASE + String(url).replace(/^\//, "");
+  let alvo = (/^\/api\/simular/.test(url) ? BASE : RAIZ) + String(url).replace(/^\//, "");
   if (!dados) alvo += (alvo.includes("?") ? "&" : "?") + "_=" + Date.now();
   if (!quieto) reqInicio();
   try {
@@ -1878,7 +2014,7 @@ function iniciarMapa(){
 
 /* sem dados: o app não respondeu a esta tela, ou a cidade não responde a ele há mais de 90 s */
 let mapaD = null, mapaEm = 0, mapaFalhou = false;
-const agoraSrv = () => mapaD ? mapaD.agora + (Date.now()-mapaEm)/1000 : Date.now()/1000;
+const agoraSrv = () => SIM && simD ? simAgora() : mapaD ? mapaD.agora + (Date.now()-mapaEm)/1000 : Date.now()/1000;
 const semDados = () => mapaFalhou || !!(mapaD && mapaD.erro && agoraSrv() - (mapaD.ultimo_ok||0) > 90);
 function renderTopo(){
   const st = est.status||{}, ruim = semDados(), dot = document.getElementById("dot"), ha = document.getElementById("hdr-ha");
@@ -2192,7 +2328,7 @@ let aquiD = null, aquiPos = null, aquiVigia = null, aquiNegou = false, aquiErro 
 const aquiLigado = () => !!(est.ajustes||{}).perguntar_onibus && !document.hidden;
 const aquiBordo = () => !!aquiD && rastreiosLive.some(r=>r.a_bordo && r.pessoa_id===aquiD.pessoa);
 const aquiPode = () => !!navigator.geolocation && window.isSecureContext;
-const aquiPrecisa = () => aquiLigado() && !!aquiD && !!aquiD.gps && !aquiBordo() && matchMedia("(pointer:coarse)").matches;
+const aquiPrecisa = () => !SIM && aquiLigado() && !!aquiD && !!aquiD.gps && !aquiBordo() && matchMedia("(pointer:coarse)").matches;
 /* o que contar em Atividade quando a posição desta tela não chega */
 const aquiEstado = () => !aquiPrecisa() ? null : !aquiPode() ? "sem" : aquiNegou ? "negado" : aquiFalha ? "falhou" : !aquiVeio && aquiVigia !== null && Date.now()-aquiDesde > 30000 ? "calado" : null;
 function aquiGps(){
@@ -2896,7 +3032,7 @@ function sairDaRota(quieto){
 }
 async function carregarRota(){
   if (!rotaDest) return;
-  if (rotaSair && rotaSair*1000 < Date.now()) rotaSair = null;     // a hora escolhida já passou
+  if (rotaSair && rotaSair < agoraSrv()) rotaSair = null;     // a hora escolhida já passou
   const seq = ++rotaSeq, pedido = Date.now().toString(36)+seq;
   // só na primeira vez: as atualizações trocam a lista sem apagar o que está na tela
   let ver = null;
@@ -2944,9 +3080,9 @@ function voltarOpcoes(){ rotaSel = null; painelRota().scrollTop = 0; renderRota(
 function mudarHoraRota(v){
   if (!v) rotaSair = null;
   else {
-    const [h, m] = v.split(":").map(Number), d = new Date();
+    const [h, m] = v.split(":").map(Number), d = new Date(agoraSrv()*1000);
     d.setHours(h, m, 0, 0);
-    if (d < Date.now() - 60000) d.setDate(d.getDate()+1);          // hora que já passou é a de amanhã
+    if (d < agoraSrv()*1000 - 60000) d.setDate(d.getDate()+1);          // hora que já passou é a de amanhã
     rotaSair = d/1000;
   }
   rotaD = rotaSel = null;
@@ -2982,7 +3118,7 @@ const CONF_TXT = {alta:'<span class="bom">Confiança alta</span>', media:'<span 
 const minusc = s => { s = String(s||""); return s ? s[0].toLowerCase()+s.slice(1) : s; };
 const minTxt = m => { m = Math.round(m); return m < 1 ? "menos de 1 min" : m < 60 ? m+" min" : Math.floor(m/60)+" h"+(m%60 ? " "+m%60+" min" : ""); };
 function saiaTxt(o){
-  const m = Math.floor((o.sair - Date.now()/1000)/60);
+  const m = Math.floor((o.sair - agoraSrv())/60);
   return m < 1 ? "Saia agora" : m < 60 ? `Saia em ${m} min` : "Saia às "+fmtHora(o.sair);
 }
 function renderRota(){
@@ -3007,7 +3143,7 @@ function htmlRota(){
     <button class="btn-x" type="button" title="Fechar a rota" onclick="sairDaRota()">${ic("close")}</button></div>${sub ? `<p class="meta sub">${sub}</p>` : ""}`;
   const hora = rotaEscolhe || rotaSair;
   const quando = `<div class="sg"><button type="button" class="${hora?"":"on"}" onclick="rotaEscolhe=false;mudarHoraRota('')">Sair agora</button><button type="button" class="${hora?"on":""}" onclick="escolherHoraRota()">Escolher a hora</button></div>
-    ${hora ? `<div class="lh" style="margin-top:10px"><label class="meta" for="rt-hora">Sair às</label><input id="rt-hora" type="time" style="width:auto" value="${fmtHora(rotaSair||Date.now()/1000)}" onchange="this.blur(); mudarHoraRota(this.value)" onblur="setTimeout(renderRota)"></div>` : ""}`;
+    ${hora ? `<div class="lh" style="margin-top:10px"><label class="meta" for="rt-hora">Sair às</label><input id="rt-hora" type="time" style="width:auto" value="${fmtHora(rotaSair||agoraSrv())}" onchange="this.blur(); mudarHoraRota(this.value)" onblur="setTimeout(renderRota)"></div>` : ""}`;
   if (!d || !d.ok) return topo + `<div class="corpo">${quando}${rotaPassos ? htmlPassos(rotaPassos)+`<div class="card dn2">${ESQUELETO}</div>` : ""}
     ${rotaErro ? caixa("ale", "O app não respondeu.", "vm")+'<div class="bts"><button class="bt sec" type="button" onclick="carregarRota().then(enquadrarRota)">Tentar de novo</button></div>' : ""}</div>`;
   const cards = d.opcoes.map((o,i)=>`<button type="button" class="card dn2${i || rotaSel?"":" on"}" onclick="abrirOpcao(${i})">
@@ -3023,7 +3159,7 @@ function htmlRota(){
   const fD = d.faltam.dos_dois, fO = d.faltam.outras, nomes = (ls, n) => ls.slice(0,n).map(esc).join(", ") + (ls.length > n ? ` e mais ${ls.length-n}` : "");
   const faltam = (fD.length ? `<p class="hint" style="margin-top:12px"><b>${nomes(fD,8)}</b> ${fD.length>1?"passam":"passa"} perto de você e do destino, mas o app ainda não sabe por qual caminho nem em que sentido.</p>` : "")
     + (fO.length ? `<p class="hint" style="margin-top:12px">Também ${fO.length>1?"faltam os caminhos":"falta o caminho"} de ${nomes(fO,6)}, que ${fO.length>1?"passam":"passa"} perto de um dos dois lados.</p>` : "");
-  const quandoVista = ts => ts ? (Date.now()/1000-ts < 5400 ? "" : ` Vista pela última vez ${new Date(ts*1000).toDateString()===new Date().toDateString() ? "às "+fmtHora(ts) : "em "+new Date(ts*1000).toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"})}.`) : "";
+  const quandoVista = ts => ts ? (agoraSrv()-ts < 5400 ? "" : ` Vista pela última vez ${new Date(ts*1000).toDateString()===new Date().toDateString() ? "às "+fmtHora(ts) : "em "+new Date(ts*1000).toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"})}.`) : "";
   const sem = d.sem_hora.map((o,i)=>{
     const bus = o.etapas.filter(e=>e.tipo==="onibus"), so = bus.length === 1 ? bus[0] : null;
     return `<button type="button" class="card dn2${rotaSel===o.chave?" on":""}" aria-pressed="${rotaSel===o.chave}" onclick="verSemHora(${i})">
@@ -3509,7 +3645,7 @@ const AJ_CHAVES = {
   parada:["aviso_linha_parada","Linha sem ônibus na rua","No horário do trajeto, quando ela costuma ter"],
   resumo:["resumo_semana","Resumo da semana","Sábado de manhã, sem som"],
   onibus:["perguntar_onibus","Perguntar se estou num ônibus","Com o app aberto, pelo GPS do celular"],
-  sim:["simulacao","Simulação","Faz tudo, mas não envia nenhum aviso"],
+  sim:["simulacao","Não enviar avisos","O app faz todo o resto e anota em Atividade"],
   diag:["diagnostico","Registro detalhado","Anota cada decisão em Atividade"]};
 let ajPend = {}, ajTimer = null, ajEnviando = false;
 const ajNum = v => (+v||0).toLocaleString("pt-BR");
@@ -3525,12 +3661,12 @@ function renderAjustes(){
   const abre = (id, icone, tit, sub, dentro) => `<details class="db" id="${id}"><summary class="li">${ic(icone)}<span class="c"><b>${tit}</b><span class="meta">${sub}</span></span><span class="ir">${ic("ir")}</span></summary><div class="dn">${dentro}</div></details>`;
   const abertos = [...el.querySelectorAll("details[open]")].map(x=>x.id), foco = document.activeElement && el.contains(document.activeElement) ? document.activeElement.getAttribute("aria-label") : "";
   const max = +a.max_notificacoes_dia||0;
-  porHtml(el, `${a.simulacao ? `<div class="no vm">${ic("ale")}<span><b>Simulação ligada.</b> Nenhum aviso chega ao celular.</span></div>` : ""}<div class="duas">
+  porHtml(el, `${a.simulacao ? `<div class="no vm">${ic("ale")}<span><b>Avisos desligados.</b> Nenhum chega ao celular.</span></div>` : ""}<div class="duas">
     <div class="gr">${passo("sair")}${passo("descer")}${passo("margem")}</div>
     <div class="gr">${chave("ultimo")}${chave("parada")}${chave("resumo")}${chave("onibus")}${aquiAviso()}</div>
     <div class="gr">${abre("ajd-pe","walk","Caminhada",`${ajNum(a.velocidade_caminhada_kmh)} km/h, até ${fmtDist(+a.dist_max_embarque_m||0)}`, passo("vel")+passo("dist"))}
       ${abre("ajd-max","bell","Limite por dia", max ? ajNum(max)+" avisos por pessoa" : "Sem limite", passo("max")+'<p class="hint">O app do Home Assistant aceita 500 por dia em cada celular, somando tudo que ele envia. O aviso de descer sai mesmo depois do limite.</p>')}
-      ${abre("ajd-diag","cog","Teste e diagnóstico", a.simulacao ? "Simulação ligada" : "Simulação desligada", chave("sim")+chave("diag"))}</div></div>`);
+      ${abre("ajd-diag","cog","Teste e diagnóstico", a.simulacao ? "Os avisos não são enviados" : "Avisos e registro", chave("sim")+chave("diag"))}</div></div>`);
   abertos.forEach(id=>{ const x = document.getElementById(id); if (x) x.open = true; });
   if (foco){ const x = [...el.querySelectorAll("button")].find(b=>b.getAttribute("aria-label")===foco); if (x) x.focus({preventScroll:true}); }
 }
@@ -3642,7 +3778,7 @@ function renderCompartilhar(d){
 function exportarAprendizado(){
   // link comum: o app do celular só sabe baixar assim, não de um blob
   const a = document.createElement("a");
-  a.href = BASE + "api/exportar?linhas=" + encodeURIComponent(cpD.linhas.map(l=>l.id).filter(l=>!cpFora.has(l)).join(",")) + "&_=" + Date.now();
+  a.href = RAIZ + "api/exportar?linhas=" + encodeURIComponent(cpD.linhas.map(l=>l.id).filter(l=>!cpFora.has(l)).join(",")) + "&_=" + Date.now();
   a.download = "";
   document.body.appendChild(a); a.click(); a.remove();
   msg("cp-msg", "Preparando o arquivo. Se o download não começar, abra o Home Assistant no navegador do computador.");
@@ -3650,7 +3786,7 @@ function exportarAprendizado(){
 async function enviarArquivo(conferir){
   reqInicio();
   try {
-    const r = await fetch(BASE + "api/importar" + (conferir ? "?conferir=1" : ""),
+    const r = await fetch(RAIZ + "api/importar" + (conferir ? "?conferir=1" : ""),
       {method:"POST", headers:{"Content-Type":"application/octet-stream"}, body:cpArq});
     return await r.json();
   } catch(e){ return {ok:false, erro:"Não consegui enviar o arquivo. Tente de novo."}; }
@@ -4247,8 +4383,9 @@ function aprimorarDatalist(inp){
     .observe(dl, {childList:true, subtree:true});
 }
 
-setInterval(()=>carregarMapa(), 12000);
-setInterval(atualizarPontos, 20000);
+setInterval(()=>carregarMapa(), SIM ? 3000 : 12000);
+if (SIM){ simVez(); setInterval(simVez, 1000); }
+setInterval(atualizarPontos, SIM ? 6000 : 20000);
 setInterval(atualizarRota, 30000);
 setInterval(carregarEstado, 60000);
 carregarRotinas();

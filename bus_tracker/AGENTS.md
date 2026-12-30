@@ -47,6 +47,8 @@ guia a pessoa até descer. O comportamento para o usuário está em `DOCS.md`.
 | `rotas.py`, `geo.py` | Caminhada por ruas (OSRM) e geometria |
 | `ha.py` | REST e eventos do Home Assistant |
 | `store.py` | Configuração e padrões (`/data/bus_tracker.json`) |
+| `simulacao.py` | Modo desenvolvedor: lista as viagens, copia os dados e abre o simulador; repassa `/sim/...` |
+| `simulador.py` | Processo à parte: o mesmo `Motor` com relógio, HA e cidade de mentira |
 | `webapp.py`, `web/index.html` | API do painel e o painel (sem build) |
 | `web/rede.js` | Tela Rede neural: a conta refeita no aparelho (`RedeConta`) e os desenhos |
 
@@ -227,6 +229,10 @@ segundo detecta embarque, passagem no ponto e chegada.
 57. O menu do HA some pelo `kioskMode` que o painel do HA oferece ao iframe (`menuHA`), nunca mexendo no DOM de fora. O botão só
     aparece depois da resposta `home-assistant/properties`. A escolha é de cada aparelho (`localStorage`), não vai para `store`.
     O app do iPhone desliga o `kioskMode` a cada reconexão: o `resize` do iframe é o sinal para pedir de novo.
+58. A simulação roda em outro processo porque troca `time.time` e `datetime` antes de importar o app. Ela só escreve na
+    pasta temporária e nunca recebe o token do HA. Função nova que fala com o HA ou com a cidade precisa de resposta em
+    `simulador.py`. Arquivo novo do aprendizado entra em `main.carregar_dados`. Na tela, "agora" é `agoraSrv()`, nunca
+    `Date.now()`, e o roxo (`--sim`) só existe na simulação.
 
 ## Testar
 

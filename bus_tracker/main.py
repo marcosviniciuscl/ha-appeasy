@@ -43,6 +43,7 @@ import previsoes
 import rotina
 import saidas
 import semgps
+import simulacao
 import rotas
 import siumobile as api
 import tempos
@@ -99,8 +100,8 @@ def laco_rastreio(motor):
         time.sleep(15)
 
 
-def main():
-    cfg = store.carregar()
+def carregar_dados():
+    """Lê do disco o que o App aprendeu. A cópia da simulação também passa por aqui."""
     consultas.carregar()
     percurso.carregar()
     tempos.carregar()
@@ -117,6 +118,11 @@ def main():
     rotina.carregar()
     semgps.carregar()
     caminhada.carregar()
+
+
+def main():
+    cfg = store.carregar()
+    carregar_dados()
     opcoes = opcoes_app()
 
     salva = cfg.get("cidade") if isinstance(cfg.get("cidade"), dict) else None
@@ -182,6 +188,7 @@ def main():
             consultas.salvar(force=True)
             voltas.fechar_todas()
             caminhada.salvar(force=True)
+            simulacao.parar()
         except Exception:
             pass
         # httpd.shutdown() aqui travaria: o sinal roda na mesma thread do servidor
