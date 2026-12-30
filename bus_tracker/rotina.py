@@ -347,10 +347,18 @@ def ler(pessoa, agora, tz):
     return len(novas)
 
 
+def pronta():
+    """Já conhece o caminho de quase todas as linhas? Antes disso, uma viagem lida seria perdida."""
+    if not api.liberada():
+        return False
+    n = cidade.andamento()
+    return bool(n["total"]) and n["vistas"] >= .95 * n["total"]
+
+
 def laco(motor):
     while True:
         try:
-            for pessoa in list(motor.cfg.get("pessoas", [])):
+            for pessoa in list(motor.cfg.get("pessoas", [])) if pronta() else []:
                 # desligada ou apagada enquanto lia as outras: não volta
                 if pessoa in motor.cfg["pessoas"] and pessoa.get("aprender", True) and pessoa.get("entidade"):
                     n = ler(pessoa, time.time(), motor.fuso())
@@ -630,4 +638,4 @@ def tela(motor, agora_ts, quem=None):
              "aprendidas": [nome(s) for s in r["linhas"] if _acompanha(r) and norm_sigla(s) not in minhas]}
             for r in rs]})
     return {"ok": True, "pessoas": saida, "dias_min": DIAS_MIN, "certa": round(CERTA * 100),
-            "sem_cidade": api.cidade_atual()["nome"] if not cidade.paradas() else None}
+            "sem_cidade": not pronta()}

@@ -53,6 +53,8 @@ def salvos(motor):
             if s.get("entity_id", "").startswith("zone."):
                 a = s.get("attributes", {})
                 casa = s["entity_id"] == "zone.home"
+                if casa and motor.posicao_casa():      # a pessoa pode ter movido a casa só no App
+                    a = {**a, **dict(zip(("latitude", "longitude"), motor.posicao_casa()))}
                 saida.append(_lugar("Casa" if casa else a.get("friendly_name") or s["entity_id"][5:],
                                     a.get("latitude"), a.get("longitude"), "casa" if casa else "zona"))
     except Exception as e:

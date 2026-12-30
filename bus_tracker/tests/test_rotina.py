@@ -259,6 +259,17 @@ def test_painel_mostra_responde_e_esquece(mundo, monkeypatch):
         httpd.server_close()
 
 
+def test_espera_conhecer_as_linhas(monkeypatch):
+    n = {"total": 100, "vistas": 40}
+    monkeypatch.setattr(rotina.cidade, "andamento", lambda: n)
+    monkeypatch.setattr(rotina.api, "liberada", lambda: True)
+    assert not rotina.pronta()
+    n["vistas"] = 96
+    assert rotina.pronta()
+    monkeypatch.setattr(rotina.api, "liberada", lambda: False)
+    assert not rotina.pronta()
+
+
 def test_historico_le_a_resposta_do_ha(monkeypatch):
     pedido = {}
 

@@ -1011,12 +1011,13 @@ class Motor:
             log.debug(f"previsão x real ({vid}): {e}")
 
     def _chovendo(self, agora):
-        """Chove agora, segundo a primeira entidade de clima do HA? Lê a cada 10 min."""
+        """Chove agora, segundo a entidade escolhida (ou a primeira do HA)? Lê a cada 10 min."""
         ts, chuva = self._chuva
         if agora - ts > 600:
             try:
-                clima = next((e["state"] for e in ha.estados()
-                              if e.get("entity_id", "").startswith("weather.")), "")
+                climas = {e["entity_id"]: e["state"] for e in ha.estados()
+                          if e.get("entity_id", "").startswith("weather.")}
+                clima = climas.get(self.cfg["ajustes"].get("clima")) or next(iter(climas.values()), "")
                 chuva = clima in ("rainy", "pouring", "lightning-rainy")
             except Exception as e:
                 log.debug(f"clima: {e}")

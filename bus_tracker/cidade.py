@@ -164,7 +164,7 @@ def passo():
 def laco(hora):
     while True:
         try:
-            pausa = PAUSA_DEPOIS_S if hora() in MADRUGADA and not _frente else passo()
+            pausa = PAUSA_DEPOIS_S if not api.liberada() or (hora() in MADRUGADA and not _frente) else passo()
             salvar()
         except Exception as e:
             log.debug("linhas da cidade: %s", e)
@@ -218,6 +218,11 @@ def priorizar(siglas):
         _frente.extend(novas)
     if novas:
         _acorda.set()
+
+
+def acordar():
+    """A cidade acabou de ser confirmada: começa já, sem esperar a pausa longa."""
+    _acorda.set()
 
 
 def andamento():
