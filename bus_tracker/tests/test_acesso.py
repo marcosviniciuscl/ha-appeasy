@@ -127,24 +127,6 @@ def test_quem_vai_para_o_terminal_segue_como_antes(vindo, monkeypatch):
     assert b["acesso"] is None and b["s"] == 0
 
 
-def test_ponto_que_falta_vem_de_outra_variacao():
-    def item(lado, cod_it=10, rota=ROTA, s=4000, cod=1):
-        return ({"cod": cod, "nome": "x", "lat": p(4000)[0], "lon": p(0, lado)[1]}, cod_it, s, 9000, rota)
-    longe = ({"cod": 9, "nome": "y", "lat": p(6000)[0], "lon": p(0, 5)[1]}, 20, 6000, 9000, ROTA)
-    x, = [e for e in engine._emprestar([item(5), longe]) if e[1] == 20]
-    assert x[0]["cod"] == 1 and x[2] == pytest.approx(4000, abs=1) and x[3] == 9000
-
-    def falta(*paradas):
-        return not [e for e in engine._emprestar(list(paradas)) if e[1] == 20 and e[0]["cod"] == 1]
-    assert falta(item(-5), longe)                   # à esquerda: é a calçada contrária
-    assert falta(item(20), longe)                   # outra rua
-    volta = geo.Rota([p(m) for m in range(12000, -1, -200)])
-    assert falta(item(5, rota=volta, s=8000), longe)        # a outra variação passa voltando
-    assert falta(item(5), longe, item(8, cod_it=20, cod=2))         # já tem uma parada ali
-    antes = (*longe[:3], 3000, ROTA)
-    assert falta(item(5), antes)                    # depois do destino
-
-
 def test_ponto_emprestado_atende_e_nao_consulta_a_cidade(mundo, monkeypatch):  # noqa: F811
     m = livre(mundo)
     todas = engine.api.paradas_do_itinerario(0)

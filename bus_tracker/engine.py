@@ -2,7 +2,6 @@
 
 import copy
 import hashlib
-import math
 import json
 import logging
 import re
@@ -14,6 +13,7 @@ from zoneinfo import ZoneInfo
 
 import acesso
 import avisos
+import calcadas
 import clima
 import desvios
 import diario
@@ -63,9 +63,6 @@ VEL_MEDIA_KMH = 18.0        # sem ônibus na rua nem tempos aprendidos
 RETOMAR_MAX_S = 3 * 3600    # viagem guardada há mais tempo que isso já acabou
 TENTAR_ENVIO_S = 600        # HA fora do ar: insiste no mesmo aviso por este tempo
 DESTINO_TOL_M = 500         # a linha atende o destino se passar a menos que isso
-LADO_MAX_M = 60             # dois pontos mais perto que isso são os dois lados da rua
-EMPRESTA_M = 15             # a variação passa rente a um ponto que só outra da linha tem
-LADO_MIN_M = 6              # e um está à direita do outro com pelo menos isso
 CHEGADA_M = 200
 PASSOU_M = 60
 FOLGA_BOA_MIN = 5           # chegar ao ponto com mais folga que isso não vale andar mais
@@ -158,69 +155,6 @@ def _rumo_mapa(b, rota):
         rumo = min([rumo] + [r for r in outros if r is not None],
                    key=lambda r: geo.diferenca_rumo(r, d))
     return None if rumo is None else round(rumo) % 360
-
-
-def _rumo_curto(rota, s):
-    return geo.bearing(rota.ponto_em(max(0, s - 30)), rota.ponto_em(min(rota.comprimento, s + 30)))
-
-
-def _lado_certo(paradas):
-    """Troca a parada cadastrada na calçada contrária pela do lado em que o ônibus passa.
-
-    A cidade repete, em algumas variações da linha, os pontos do outro sentido. O ônibus anda
-    pela direita: se outra variação que vai no mesmo rumo tem um ponto logo à direita, é nele
-    que se espera. `paradas` = [(parada, cod_it, s, s_dest, rota)].
-    """
-    com_rumo = [(x, _rumo_curto(x[4], x[2])) for x in paradas]
-    saida = []
-    for x, r in com_rumo:
-        p, cod_it, _, s_dest, rota = x
-        certa, longe = None, LADO_MAX_M
-        for (q, outro, *_), r2 in com_rumo:
-            if outro == cod_it or q.get("cod") == p.get("cod") or abs(q["lat"] - p["lat"]) > .001 \
-                    or abs(q["lon"] - p["lon"]) > .001 or geo.diferenca_rumo(r, r2) > 45:
-                continue
-            d = geo.haversine((p["lat"], p["lon"]), (q["lat"], q["lon"]))
-            ang = math.radians(geo.bearing((p["lat"], p["lon"]), (q["lat"], q["lon"])) - r)
-            if d < longe and d * math.sin(ang) >= LADO_MIN_M:
-                certa, longe = q, d
-        if certa:
-            x = (certa, cod_it, rota.projetar((certa["lat"], certa["lon"]))[0], s_dest, rota)
-        saida.append(x)
-    return saida
-
-
-def _emprestar(paradas, sigla=None):
-    """Paradas que faltam na lista de uma variação, tiradas de outra da mesma linha.
-
-    A cidade deixa pontos de fora em algumas variações, e o ônibus para neles do mesmo jeito.
-    Vale o ponto a até `EMPRESTA_M` do traçado, à direita dele, com as duas variações no mesmo
-    rumo, antes do destino e sem outra parada da variação a menos de `LADO_MAX_M`. Vale também o
-    ponto à direita de um desvio confirmado (`desvios`): o ônibus passa nele, embora o traçado não.
-    Mesmo formato de `_lado_certo`; devolve só as emprestadas.
-    """
-    its, donos = {}, {}
-    for p, cod_it, s, s_dest, rota in paradas:
-        its.setdefault(cod_it, (rota, s_dest, []))[2].append(p)
-        donos.setdefault(p.get("cod") or (p["lat"], p["lon"]), []).append((p, rota, s))
-    saida = []
-    for cod_it, (rota, s_dest, tem) in its.items():
-        for de in donos.values():
-            p = de[0][0]
-            pos = (p["lat"], p["lon"])
-            if any(geo.haversine(pos, (q["lat"], q["lon"])) <= LADO_MAX_M for q in tem):
-                continue
-            aqui = [(s, longe, _rumo_curto(rota, s), rota.ponto_em(s)) for s, longe in rota.projecoes(pos, EMPRESTA_M)]
-            no_desvio = desvios.situar_ponto(voltas.chave(sigla, cod_it), rota, pos, EMPRESTA_M) if sigla else None
-            for s, longe, rumo, na_rua in aqui + ([no_desvio] if no_desvio else []):
-                # em cima da linha não dá para dizer o lado
-                direita = longe < 1 or math.sin(math.radians(
-                    geo.bearing(na_rua, pos) - rumo)) > 0
-                if s <= s_dest + 50 and direita and any(
-                        geo.diferenca_rumo(rumo, _rumo_curto(r, x)) <= 45 for _, r, x in de):
-                    saida.append((p, cod_it, s, s_dest, rota))
-                    break
-    return saida
 
 
 class Motor:
@@ -730,6 +664,7 @@ class Motor:
             self.itinerarios.clear()
             self._lidos.clear()
             self._cand_cache.clear()
+            calcadas.limpar()
             self.trilhas.clear()
             self.vazias.clear()
             self.ultimo_ciclo = 0.0
@@ -763,10 +698,10 @@ class Motor:
         s_bus = b.get("s")
         paradas = []
         try:
-            for p in api.paradas_do_itinerario(cod_it):
+            for p in calcadas.paradas(self, b.get("linha"), cod_it, rota):
                 d = s_p = None
                 if rota and s_bus is not None:
-                    s_p, _ = rota.projetar((p["lat"], p["lon"]))
+                    s_p = p["s"] if "s" in p else rota.projetar((p["lat"], p["lon"]))[0]
                     d = s_p - s_bus
                 paradas.append({
                     "cod": p.get("cod"), "nome": p["nome"], "lat": p["lat"], "lon": p["lon"],
@@ -774,7 +709,7 @@ class Motor:
                     "dist_m": round(max(self._falta_m(b, s_p), 0)) if d is not None else None,
                     "eta_min": round(self._minutos_do_onibus(b, s_bus, s_p), 1) if d is not None else None,
                     "passou": bool(d is not None and d < -40),
-                    "s": s_p,
+                    "s": s_p, "_cod": p.get("cod_cidade", p.get("cod")),
                 })
             # a API devolve as paradas por código, não na ordem da viagem
             if all(p["s"] is not None for p in paradas):
@@ -785,10 +720,11 @@ class Motor:
         # Previsão "oficial" (como o app: "6 Minutos" / "SAÍDA: HH:MM") por parada
         previsao = acessivel = sentido = None
         for p in [x for x in paradas if not x["passou"]][:4] if perguntar else []:
-            if not p.get("cod"):
+            cod = p["_cod"]
+            if not cod:
                 continue
             try:
-                for pv in api.previsoes_recentes(p["cod"], ttl=PREVISAO_TELA_S):
+                for pv in api.previsoes_recentes(cod, ttl=PREVISAO_TELA_S):
                     if str(pv.get("numVeicGestor")) == str(b.get("id")):
                         p["prev"] = pv.get("prev")
                         p["acessivel"] = api.acessivel(pv)
@@ -800,6 +736,9 @@ class Motor:
                         break
             except Exception as e:
                 log.debug(f"previsão da parada {p.get('cod')}: {e}")
+
+        for p in paradas:
+            p.pop("_cod", None)
 
         caminhos = desvios.do_mapa(voltas.chave(b.get("linha"), cod_it), self.fuso(), rota) if rota else []
         usa, pula = desvios.partir(caminhos, rota.comprimento) if rota else ([], [])
@@ -1362,39 +1301,27 @@ class Motor:
         agora = time.time()
         base = self._cand_cache.get(chave)
         if not base or (agora - base["ts"]) > 1800 or base["cod_its"] != its_atuais:
-            paradas = []
+            lidos, paradas = [], []
             for cod_it in its_atuais:
                 try:
-                    rota = api.rota_do_itinerario(cod_it)
-                    s_dest, off_dest = rota.projetar(destino) if rota else (None, None)
-                    if s_dest is None or off_dest > DESTINO_TOL_M:
-                        continue  # esta direção não passa no destino
-                    lista = api.paradas_do_itinerario(cod_it)
+                    rota, lista = api.rota_do_itinerario(cod_it), api.paradas_do_itinerario(cod_it)
                 except Exception:
                     continue
-                if not lista:
-                    continue
+                if rota and lista:
+                    calcadas.anotar(sigla, cod_it, rota, lista)     # todos antes da conta
+                    lidos.append((cod_it, rota))
+            for cod_it, rota in lidos:
+                s_dest, off_dest = rota.projetar(destino)
+                if off_dest > DESTINO_TOL_M:
+                    continue  # esta direção não passa no destino
                 real = percurso.percurso_real(rota, sigla, cod_it)
-                for p in lista:
-                    if p.get("lat") is None or p.get("lon") is None:
-                        continue
-                    s_p, _ = rota.projetar((p["lat"], p["lon"]))
-                    if s_p is None or s_p > s_dest + 50:
+                for p in calcadas.lista(sigla, cod_it) or ():
+                    if p["s"] > s_dest + 50:
                         continue  # parada depois do destino: sentido errado
-                    if not percurso.atende(real, s_p, (p["lat"], p["lon"])):
+                    if not percurso.atende(real, p["s"], (p["lat"], p["lon"])):
                         continue  # na prática os ônibus desviam e não passam nela
-                    paradas.append((p, cod_it, s_p, s_dest, rota))
-            paradas = _lado_certo(paradas)
-            reais = {}
-            extras = []
-            for x in _emprestar(paradas, sigla):
-                p, cod_it, s_p, _, rota = x
-                if cod_it not in reais:
-                    reais[cod_it] = percurso.percurso_real(rota, sigla, cod_it)
-                if percurso.atende(reais[cod_it], s_p, (p["lat"], p["lon"])):
-                    extras.append(x)
-            base = {"ts": agora, "cod_its": its_atuais, "paradas": paradas + extras,
-                    "extras": {(id(x[0]), x[1]) for x in extras}}
+                    paradas.append((p, cod_it, p["s"], s_dest, rota))
+            base = {"ts": agora, "cod_its": its_atuais, "paradas": paradas}
             self._cand_cache[chave] = base
             if len(self._cand_cache) > 80:   # limpeza simples
                 for k in sorted(self._cand_cache, key=lambda k: self._cand_cache[k]["ts"])[:20]:
@@ -1407,11 +1334,11 @@ class Motor:
             e = validas.get(k)
             if not e:
                 e = {"parada": p, "dist": geo.haversine(ref, (p["lat"], p["lon"])),
-                     "its": {}, "extras": set(), "oficial": True}
+                     "its": {}, "extras": {}, "oficial": True}
                 validas[k] = e
             e["its"][cod_it] = (s_p, s_dest, rota)
-            if (id(p), cod_it) in base["extras"]:
-                e["extras"].add(cod_it)
+            if "cod_cidade" in p:       # a cidade responde pela parada do cadastro, se for ao lado
+                e["extras"][cod_it] = p["cod_cidade"] if abs(p["cidade_m"]) <= calcadas.LADO_MAX_M else None
         return validas, sorted(validas.values(), key=lambda e: e["dist"])
 
     def _melhor_parada(self, opcoes, atual=None):
@@ -1490,9 +1417,10 @@ class Motor:
                 continue
             base = marcada if marcada in suas else suas[0]
             # vindo por fora ou num ponto emprestado, a cidade não tem previsão para dar
-            if not b.get("acesso") and b["cod_it"] not in base["extras"]:
-                consultada = consultada or base
-            cod = base["parada"].get("cod") if base is consultada else None
+            cod = base["extras"].get(b["cod_it"], base["parada"].get("cod"))
+            if not b.get("acesso") and cod is not None:
+                consultada = consultada or cod
+            cod = cod if cod == consultada else None
             s_base = base["its"][b["cod_it"]][0]
             eta, b["fonte"] = self._eta(b, s_base, cod)
             vel = VEL_MEDIA_KMH if b["fonte"] == "saida" else None
@@ -3245,14 +3173,13 @@ class Motor:
             return {}
         try:
             rota = api.rota_do_itinerario(r["cod_it"])
-            paradas = api.paradas_do_itinerario(r["cod_it"])
+            paradas = calcadas.paradas(self, r["linha"], r["cod_it"], rota)
         except Exception:
             return {}
         if not rota:
             return {}
         s, fim = r["s_bordo"], rota.projetar(r["destino"])[0]
-        faltam = sorted((x, p["nome"]) for p in paradas
-                        for x in [rota.projetar((p["lat"], p["lon"]))[0]] if s + 40 < x <= fim + 60)
+        faltam = sorted((p["s"], p["nome"]) for p in paradas if "s" in p and s + 40 < p["s"] <= fim + 60)
         # as horas seguem a de chegada, que já tem o ritmo desta viagem
         base = {"linha": r["linha"], "cod_it": r["cod_it"]}
         total = self._minutos(base, s, fim, VEL_MEDIA_KMH) if fim > s else 0

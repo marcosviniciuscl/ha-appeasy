@@ -15,6 +15,7 @@ import threading
 import time
 import unicodedata
 
+import calcadas
 import geo
 import siumobile as api
 import store
@@ -50,6 +51,7 @@ def limpar():
         _olhou.clear()
         _frente.clear()
         _chave, _sujo, _salvo = None, False, 0.0
+    calcadas.limpar()
 
 
 def _cidade():
@@ -76,11 +78,19 @@ def carregar():
             _chave = d["cidade"]
             _its.update({int(k): v for k, v in d["its"].items() if v["ts"] > time.time() - ESQUECER_S})
             _olhou.update(d["olhou"])
+            for c, x in _its.items():
+                _anotar(c, x)
     except FileNotFoundError:
         pass
     except Exception as e:
         log.warning("linhas_cidade.json inválido: %s", e)
         limpar()
+
+
+def _anotar(cod_it, d):
+    if d.get("p"):
+        calcadas.anotar(d["s"], cod_it, _RotaGuardada(d["r"], d["c"]),
+                        [{"cod": p[0], "nome": p[1], "lat": p[2], "lon": p[3]} for p in d["p"]])
 
 
 def salvar(force=False):
@@ -125,6 +135,7 @@ def _tracar(cod_it):
                       round(rota.projetar((p["lat"], p["lon"]))[0])] for p in paradas), key=lambda p: p[4])
         with _lock:
             d.update(c=round(rota.comprimento), p=ps, r=";".join(f"{a:.5f},{b:.5f}" for a, b in rota.pts))
+            _anotar(cod_it, d)
 
 
 def passo():
@@ -286,7 +297,8 @@ def linhas(destino_fn, cods=None, perto=None, raio=0):
                 abs(p[2] - a) <= grau and geo.haversine((p[2], p[3]), (a, b)) <= raio
                 for a, b in perto or () for p in d["p"]):
             continue
-        ps = [{"cod": p[0], "nome": p[1], "lat": p[2], "lon": p[3], "s": p[4]} for p in d["p"]]
+        ps = [{**p, "s": round(p["s"])} for p in calcadas.lista(d["s"], c) or ()] or [
+            {"cod": p[0], "nome": p[1], "lat": p[2], "lon": p[3], "s": p[4]} for p in d["p"]]
         saida.append({"sigla": d["s"], "cod_it": c, "rota": _RotaGuardada(d["r"], d["c"]), "paradas": ps,
                       "destino": destino_fn(d["s"], ps), "minha": False, "vista": d["ts"]})
     return saida

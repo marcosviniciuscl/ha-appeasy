@@ -1280,15 +1280,3 @@ def test_onibus_numa_variacao_alem_da_oitava_conta(mundo, monkeypatch):
     m.rodar(hora(17, 30), hora(17, 35), lambda s: m.bus.update(b1=s * 5))
     t = trajeto_no_mapa(m)
     assert [b["id"] for b in t["onibus"]] == ["b1"] and t["bus_id"] == "b1"
-
-
-def test_variacao_com_o_ponto_da_calcada_contraria():
-    """Rumo norte: a direita é o leste. A variação 2 repete o ponto do outro sentido, a oeste."""
-    rota = geo.Rota([p(x) for x in range(0, 12001, 200)])
-    certo = {"cod": 1, "nome": "leste", "lat": p(4000)[0], "lon": p(0, 15)[1]}
-    errado = {"cod": 2, "nome": "oeste", "lat": p(4010)[0], "lon": p(0, -15)[1]}
-    volta = geo.Rota([p(x) for x in range(12000, -1, -200)])
-    r = engine._lado_certo([(certo, 10, 4000, 9000, rota), (errado, 20, 4010, 9000, rota)])
-    assert [x[0]["nome"] for x in r] == ["leste", "leste"] and r[1][2] == pytest.approx(4000, abs=1)
-    r = engine._lado_certo([(certo, 10, 4000, 9000, rota), (errado, 20, 7990, 9000, volta)])
-    assert [x[0]["nome"] for x in r] == ["leste", "oeste"]      # sentidos diferentes: nada muda

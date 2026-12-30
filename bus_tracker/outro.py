@@ -7,6 +7,7 @@ Não consulta a cidade.
 
 import time
 
+import calcadas
 import embarque
 import geo
 import rotina
@@ -160,7 +161,7 @@ class OutroTransporte:
         for cod_it, (rota, _, sigla) in self.motor._itinerarios_destino(self.motor._trajeto(r["trajeto_id"]))[0].items():
             try:
                 x = semgps.subida(fixes, fixes[-3].ts, r.get("no_ponto"), sigla, cod_it, rota,
-                                  api.paradas_do_itinerario(cod_it))
+                                  calcadas.paradas(self.motor, sigla, cod_it, rota))
             except Exception:
                 continue
             if x:

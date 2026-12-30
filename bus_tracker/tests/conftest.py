@@ -1,6 +1,7 @@
 import pytest
 
 import acesso
+import calcadas
 import caminhada
 import clima
 import consultas
@@ -42,4 +43,5 @@ def disco_limpo(monkeypatch, tmp_path):
 
 @pytest.fixture(autouse=True)
 def sem_variacoes():
+    calcadas.limpar()
     variacoes.limpar()

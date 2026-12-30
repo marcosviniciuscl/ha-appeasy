@@ -7,6 +7,7 @@ tela ficam na memória, à parte das que as regras de embarque usam, e nunca vã
 
 import time
 
+import calcadas
 import embarque
 import geo
 import siumobile as api
@@ -190,9 +191,8 @@ class NoOnibus:
         rota, s = api.rota_do_itinerario(bus["cod_it"]), bus.get("s")
         if not rota or s is None:
             return []
-        falta = [(rota.projetar((p["lat"], p["lon"]))[0], p)
-                 for p in api.paradas_do_itinerario(bus["cod_it"])
-                 if p.get("lat") is not None and p.get("lon") is not None]
+        falta = [(p["s"], p) for p in calcadas.paradas(self.motor, bus.get("linha"), bus["cod_it"], rota)
+                 if "s" in p]
         return [p for s_p, p in sorted(falta, key=lambda x: x[0]) if s_p > s + JUNTOS_M]
 
     def nao(self, pessoa, ids):

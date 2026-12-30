@@ -7,6 +7,7 @@ muda aviso ou previsão.
 import logging
 from datetime import datetime
 
+import calcadas
 import desvios
 import percurso
 import saidas
@@ -34,14 +35,15 @@ def situacao(foi, pulou, dias):
     return "vai" if foi >= VAI * total else "nao_vai" if foi <= NAO_VAI * total else "as_vezes"
 
 
-def _paradas(cod_it, rota):
+def _paradas(sigla, cod_it, rota):
     try:
-        lista = api.paradas_do_itinerario(cod_it)
+        calcadas.anotar(sigla, cod_it, rota, api.paradas_do_itinerario(cod_it))
+        lista = calcadas.lista(sigla, cod_it) or []
     except Exception as e:
         log.debug(f"paradas {cod_it}: {e}")
         return []
     com_s = [{"nome": p["nome"], "lat": p["lat"], "lon": p["lon"],
-              "s": rota.projetar((p["lat"], p["lon"]))[0]} for p in lista]
+              "s": p["s"]} for p in lista]
     return sorted(com_s, key=lambda p: p["s"])
 
 
@@ -74,13 +76,14 @@ def itinerarios(siglas, nome_sigla):
     """Itinerários com algo aprendido, das linhas monitoradas agora."""
     siglas = {(s or "").upper().lstrip("0") or "0" for s in siglas}
     chaves = voltas.chaves() | saidas.chaves() | tempos.chaves() | set(percurso.resumo())
-    lista = []
-    for k in sorted(chaves):
+    lista, chaves = [], [k for k in sorted(chaves) if k.split("|")[0] in siglas]
+    for k in chaves:            # todos antes da conta: uma variação corrige a outra
         sigla, cod = k.split("|")
-        if sigla not in siglas:
-            continue
+        calcadas.conhecer(sigla, [int(cod)])
+    for k in chaves:
+        sigla, cod = k.split("|")
         rota = _rota(int(cod))
-        paradas = _paradas(int(cod), rota) if rota else []
+        paradas = _paradas(sigla, int(cod), rota) if rota else []
         lista.append({"id": k, "linha": nome_sigla(sigla),
                       "de": paradas[0]["nome"] if paradas else "",
                       "para": paradas[-1]["nome"] if paradas else f"itinerário {cod}",
@@ -136,7 +139,7 @@ def detalhe(k, tipo, tz):
     rota = _rota(cod)
     if not rota:
         return {"ok": False, "erro": "a cidade não respondeu com o traçado desta linha agora"}
-    paradas = _paradas(cod, rota)
+    paradas = _paradas(sigla, cod, rota)
     n = int(rota.comprimento // voltas.PASSO_M) + 1
     variacoes.anotar(k, rota)
     iguais = [c for c in variacoes.iguais(k) if c == k or voltas.listar(c)]

@@ -2,8 +2,8 @@
 
 import pytest
 
+import calcadas
 import desvios
-import engine
 import geo
 import guardado
 import percurso
@@ -148,18 +148,21 @@ def test_ponto_do_retorno_vale_para_a_variacao_igual(monkeypatch):
     rs = confirmar(monkeypatch)
     ponto = {"cod": 9, "nome": "Ponto", "lat": PARADA[0], "lon": PARADA[1]}
     fim = {"cod": 1, "nome": "Fim", "lat": q(3015, 2000)[0], "lon": q(3015, 2000)[1]}
-    lista = [(ponto, 50, OUTRA.projetar(PARADA)[0], 5000, OUTRA), (fim, 10, 5000, 5500, ROTA)]
-    assert not [x for x in engine._emprestar(lista, "85") if x[0] is ponto]     # ainda não confirmado
+    calcadas.anotar("85", 50, OUTRA, [ponto])
+    calcadas.anotar("85", 10, ROTA, [fim])
+    achar = lambda: [x["s"] for x in calcadas.lista("85", 10) if x["cod"] == 9]      # noqa: E731
+    assert not achar()                              # ainda não confirmado
     desvios.provar(rs, TZ)
-    (x,) = [x for x in engine._emprestar(lista, "85") if x[0] is ponto]
+    (s,) = achar()
     (g,) = desvios.certos("85|10")
-    assert x[1] == 10 and g["a"] < x[2] < g["b"]
-    assert desvios.onde_para("85|10", ROTA, PARADA) == x[2]
+    assert g["a"] < s < g["b"] and desvios.onde_para("85|10", ROTA, PARADA) == s
     # 1000 m de rota, 700 de ida, o retorno e mais 400 de volta
-    assert desvios.metros("85|10", 2000, x[2]) == pytest.approx(1000 + 700 + 28 + 400, abs=60)
+    assert desvios.metros("85|10", 2000, s) == pytest.approx(1000 + 700 + 28 + 400, abs=60)
     # a calçada contrária não vale
-    outro = {**ponto, "lat": q(0, 30)[0]}
-    assert not [x for x in engine._emprestar([(outro, 50, 3700, 5000, OUTRA), lista[1]], "85") if x[0] is outro]
+    calcadas.limpar()
+    calcadas.anotar("85", 50, OUTRA, [{**ponto, "lat": q(0, 30)[0]}])
+    calcadas.anotar("85", 10, ROTA, [fim])
+    assert not achar()
 
 
 @pytest.mark.parametrize("fase", [0.0, 60.0, 130.0, 190.0])

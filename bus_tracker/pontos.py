@@ -10,6 +10,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 
+import calcadas
 import chance
 import cidade
 import geo
@@ -80,12 +81,14 @@ def _linhas(motor, extras=()):
     pares += sorted({(s, c) for s, c in extras if c not in minhas})
     rotas = list(_pool.map(lambda p: _seguro(api.rota_do_itinerario, p[1]), pares))
     listas = list(_pool.map(lambda p: _seguro(api.paradas_do_itinerario, p[1], padrao=[]), pares))
+    lidos = [(par, rota, lista) for par, rota, lista in zip(pares, rotas, listas) if rota and lista]
+    for (sigla, cod_it), rota, lista in lidos:
+        calcadas.anotar(sigla, cod_it, rota, lista)         # todos antes da conta: um corrige o outro
     saida = []
-    for (sigla, cod_it), rota, lista in zip(pares, rotas, listas):
-        if not rota or not lista:
+    for (sigla, cod_it), rota, _ in lidos:
+        paradas = calcadas.lista(sigla, cod_it)
+        if not paradas:
             continue
-        paradas = sorted(({**p, "s": rota.projetar((p["lat"], p["lon"]))[0]} for p in lista),
-                         key=lambda p: p["s"])
         saida.append({"sigla": sigla, "cod_it": cod_it, "rota": rota, "paradas": paradas,
                       "destino": _destino(motor, sigla, paradas), "minha": cod_it in minhas})
     return saida
@@ -163,10 +166,16 @@ def _ao_vivo(motor, passam):
     return list(saida.values())
 
 
-def _da_cidade(motor, cods, passam, ja):
-    """O que a cidade prevê no ponto e o app não acompanha. (lista, falhou?)"""
+def _da_cidade(motor, cods, passam, ja, outra=(None, {})):
+    """O que a cidade prevê no ponto e o app não acompanha. (lista, falhou?)
+
+    `outra` é a parada em que a cidade cadastrou variações que param aqui (`calcadas.pelo_cadastro`).
+    """
     cods = _numeros(cods)
-    listas = list(_pool.map(api.previsoes_recentes, cods))
+    listas = [[pv for pv in lista if not calcadas.fora_daqui(pv.get("sgLin"), _seguro(int, pv.get("codItinerario")), c)]
+              for c, lista in zip(cods, _pool.map(api.previsoes_recentes, cods))]
+    if outra[0] is not None:
+        listas.append([pv for pv in api.previsoes_recentes(outra[0]) if _seguro(int, pv.get("codItinerario")) in outra[1]])
     with motor.lock:
         frota = {str(v) for v in motor.onibus}
     por_it = {li["cod_it"]: (li, s) for li, s, _, _ in passam}
@@ -185,7 +194,7 @@ def _da_cidade(motor, cods, passam, ja):
             li, s = por_it.get(cod_it, (None, None))
             eta, hora = None, None
             if lido[0] == "min":
-                eta = float(lido[1])
+                eta = max(0.0, float(lido[1]) + outra[1].get(cod_it, 0) / 1000 / 18 * 60)
             else:
                 hora = "%02d:%02d" % lido[1]
                 if li:
@@ -304,10 +313,10 @@ def _confianca(motor, passam, lista):
             o["chance"] = c if c["dias"] else None
 
 
-def _vindo(motor, cods, passam):
+def _vindo(motor, cods, passam, outra=(None, {})):
     vivos = _ao_vivo(motor, passam)
-    cidade, falhou = _da_cidade(motor, cods, passam, {o["id"] for o in vivos})
-    acessiveis = _acessiveis(cods)
+    cidade, falhou = _da_cidade(motor, cods, passam, {o["id"] for o in vivos}, outra)
+    acessiveis = _acessiveis([*cods, *([outra[0]] if outra[0] is not None else [])])
     for o in vivos + cidade:
         o["acessivel"] = o["id"] in acessiveis
     lista = _sem_repetir(vivos + cidade)
@@ -466,7 +475,8 @@ def ponto(motor, cods, lat, lon, nome, pid=None):
     """Tudo o que se sabe de um ponto: quem vem, se dá tempo e o que costuma passar."""
     pos, idade, _ = _pessoa(motor, pid)
     passam = _passam(_linhas(motor), cods)
-    vindo, falhou = _vindo(motor, cods, passam)
+    linhas = _atendem(motor, cods, passam)
+    vindo, falhou = _vindo(motor, cods, passam, calcadas.pelo_cadastro(linhas, cods))
     pe = _a_pe(motor, pos, {"lat": lat, "lon": lon})
     for o in vindo:
         o["tempo"] = _dar_tempo(motor, o, pe)
@@ -490,6 +500,6 @@ def ponto(motor, cods, lat, lon, nome, pid=None):
             "idade_s": None if idade is None else round(idade), "pos": pos,
             "destaque": destaque, "vindo": vindo, "trecho": trecho,
             "depois": depois, "talvez": _talvez(motor, lat, lon, todos, depois),
-            "linhas": _atendem(motor, cods, passam),
+            "linhas": linhas,
             "acompanhadas": sorted({motor.sigla_exib(li["sigla"]) for li, _, _, _ in passam}),
             "aviso": _situacao_leitura(motor, falhou)}
