@@ -15,6 +15,7 @@ guia a pessoa até descer. O comportamento para o usuário está em `DOCS.md`.
 | `diario.py` | Previsto e real de cada viagem (`/data/diario.json`) |
 | `embarque.py` | Filtro de estados que calcula a chance de embarque; em teste, só grava (`/data/embarque.jsonl`) |
 | `no_onibus.py` | Com a tela aberta, pergunta se a pessoa está num ônibus e começa a viagem pelo "Sim" |
+| `rotina.py` | Reconhece as viagens de ônibus no histórico do GPS, aprende as linhas e sugere o trajeto (`/data/rotina.json`) |
 | `tempos.py` | Tempo real por trecho (`/data/tempos.json`) |
 | `acesso.py` | Ônibus que ainda vem por fora do traçado: onde entra e em quanto tempo (`/data/acessos.json`) |
 | `voltas.py` | Cada viagem dos ônibus: passou, pulou ou sem leitura (`/data/voltas.jsonl`) |
@@ -182,6 +183,8 @@ segundo detecta embarque, passagem no ponto e chegada.
     tem `acesso`: a hora é a da saída de lá.
 46. Ponto emprestado de outra variação (`_emprestar`) vale só no trajeto e nunca pergunta a previsão à cidade, que não
     a tem para aquela variação.
+47. `rotina` nunca consulta a cidade nem grava o rastro do GPS. Linha aprendida só entra em `Motor.linhas_observadas`
+    na hora da rotina; quem quer as que a pessoa marcou usa `linhas_marcadas`. O trajeto só nasce do toque da pessoa.
 
 ## Testar
 

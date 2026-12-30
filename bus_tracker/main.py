@@ -36,6 +36,7 @@ import ha
 import modelos
 import percurso
 import previsoes
+import rotina
 import saidas
 import rotas
 import siumobile as api
@@ -102,6 +103,7 @@ def main():
     diario.carregar()
     embarque.carregar()
     linhas_cidade.carregar()
+    rotina.carregar()
     opcoes = opcoes_app()
 
     salva = cfg.get("cidade") if isinstance(cfg.get("cidade"), dict) else None
@@ -150,6 +152,8 @@ def main():
 
     threading.Thread(target=linhas_cidade.laco, args=(lambda: motor._hora(time.time()),),
                      daemon=True, name="cidade").start()
+
+    threading.Thread(target=rotina.laco, args=(motor,), daemon=True, name="rotina").start()
 
     httpd = webapp.criar(motor, INTERVALO_INGRESS, escutador)
 

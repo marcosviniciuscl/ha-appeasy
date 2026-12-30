@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.557.0
+
+- **O App aprende as linhas que você usa e sugere o trajeto**: pelo GPS que o Home Assistant já guarda, ele reconhece as
+  viagens de ônibus (onde você sobe, onde desce e a que horas) e as linhas que ligam os dois pontos. Com 3 dias parecidos,
+  sugere o trajeto em **Agora** e em **Trajetos**, já preenchido. Nada é criado sem o seu toque; "Não" vale 60 dias.
+- Para não confundir com carro, conta como ônibus o caminho que segue uma linha depois de uma espera no ponto. Sem
+  espera vista, se o caminho se repetir, o App pergunta.
+- **Linhas aprendidas** são acompanhadas sozinhas, só até 1 h antes e depois da hora da rotina. Aparecem em **Linhas** com
+  a marca "aprendida", saem com um toque e também depois de 30 dias sem uso.
+- **Mais > Rotinas** mostra cada viagem reconhecida, o motivo e a chance, e desliga o aprendizado de cada pessoa. O App
+  guarda pontos e horas, nunca o caminho do GPS, e nada disso vai no arquivo de compartilhar.
+- Reconhecer as viagens não consulta a cidade. Só o acompanhamento das linhas aprendidas consulta, e só na hora delas.
+
 ## 0.555.0
 
 - **Nome da linha junto do número**, para quem procura pelo nome e não pelo número. O nome fica em destaque e o

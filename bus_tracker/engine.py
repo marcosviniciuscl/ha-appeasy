@@ -25,6 +25,7 @@ import no_onibus
 import percurso
 import previsoes
 import rotas as rotas_ruas
+import rotina
 import saidas
 import siumobile as api
 import store
@@ -589,6 +590,10 @@ class Motor:
             log.debug(f"percurso real ({sigla}): {e}")
 
     def linhas_observadas(self):
+        """As marcadas e, na hora da rotina, as que o app aprendeu que a pessoa usa."""
+        return sorted(set(self.linhas_marcadas()) | rotina.linhas_agora(self.cfg, time.time(), self.fuso()))
+
+    def linhas_marcadas(self):
         siglas = set()
         for sigla in self.cfg.get("mapa", {}).get("onibus", []):
             siglas.add(norm_sigla(sigla))

@@ -14,7 +14,8 @@ import socket
 import ssl
 import threading
 import time
-from urllib.parse import urlparse
+from datetime import datetime, timezone
+from urllib.parse import quote, urlparse
 
 import requests
 
@@ -98,6 +99,28 @@ def estado(entity_id, ttl=ESTADO_TTL):
             for k in sorted(_estado_cache, key=lambda k: _estado_cache[k][0])[:100]:
                 _estado_cache.pop(k, None)
     return st
+
+
+def historico(entity_id, ini, fim):
+    """[(ts, lat, lon, precisão)] que o HA gravou da entidade entre dois instantes; None se não respondeu."""
+    def iso(ts):
+        return datetime.fromtimestamp(ts, timezone.utc).strftime("%Y-%m-%dT%H:%M:%S+00:00")
+    try:
+        r = requests.get(_url(f"/history/period/{quote(iso(ini))}"), headers=_headers(), timeout=30, params={
+            "filter_entity_id": entity_id, "end_time": iso(fim), "significant_changes_only": "0"})
+        if r.status_code != 200:
+            return None
+        saida = []
+        for st in (r.json() or [[]])[0]:
+            a = st.get("attributes") or {}
+            if a.get("latitude") is None or a.get("longitude") is None:
+                continue
+            ts = datetime.fromisoformat(st.get("last_updated") or st["last_changed"]).timestamp()
+            saida.append((ts, float(a["latitude"]), float(a["longitude"]), float(a.get("gps_accuracy") or 0)))
+        return saida
+    except Exception as e:
+        log.debug(f"histórico {entity_id}: {e}")
+        return None
 
 
 _imagens = {}

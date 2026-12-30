@@ -4,6 +4,7 @@ import acesso
 import consultas
 import guardado
 import rotas
+import rotina
 import tracado
 
 
@@ -18,6 +19,8 @@ def disco_limpo(monkeypatch, tmp_path):
     monkeypatch.setattr(tracado, "_formas", {})
     monkeypatch.setattr(acesso, "ARQ", str(tmp_path / "acessos.json"))
     monkeypatch.setattr(rotas, "de_carro", lambda *_: None)
+    monkeypatch.setattr(rotina, "ARQ", str(tmp_path / "rotina.json"))
+    rotina.limpar()
     acesso.limpar()
     guardado.limpar()
     yield

@@ -271,6 +271,32 @@ Aparece a partir de 3 viagens e 10% delas, e fica tracejado até ser visto em 3 
 nele para ver os detalhes. Com 10 viagens em 3 dias, e 80% delas por ali, o tempo desse
 trecho entra na previsão e nos avisos; abaixo de 60% ele deixa de valer.
 
+## Rotinas: linhas aprendidas e trajeto sugerido
+
+Você não precisa conhecer as linhas. O App lê, a cada 15 minutos, o GPS que o Home Assistant já guarda de cada pessoa (até
+10 dias na primeira vez) e faz a conta depois da chegada:
+
+1. separa os deslocamentos: saltos de mais de 250 m com menos de 15 min entre eles;
+2. compara cada um com o caminho das linhas da cidade. Conta quando segue uma linha por 1 km ou mais e por pelo menos 55%
+   do que a pessoa andou, sempre no sentido do ônibus;
+3. procura uma espera de 2 min ou mais ao lado de um ponto da linha, antes de andar. Com a espera, a chance de ter sido
+   ônibus é de 95%; sem ela, 44%, porque um carro pode fazer o mesmo caminho. Suas respostas ajustam essas contas;
+4. junta as viagens com os mesmos pontos (até 300 m) e a mesma hora (até 1 h da do meio). Vira rotina com 3 dias
+   diferentes e frequência mínima de 30%, com margem para poucos dias (limite inferior de Wilson, z = 1,28). Só contam os
+   dias com GPS, nas últimas 5 semanas. Feriado conta como domingo.
+
+Servem todas as linhas que passam no ponto onde a pessoa sobe e depois no ponto onde ela desce.
+
+- **Sugestão**: aparece em **Agora** e em **Trajetos**. **Criar** salva o trajeto, **Ajustar** abre a edição já preenchida e
+  **Não** some com ela por 60 dias. Se já existe trajeto para o mesmo destino e hora, não há sugestão.
+- **Linhas aprendidas**: acompanhadas só até 1 h antes e depois da hora da rotina. Se o trajeto dela já tem linhas
+  escolhidas, valem as escolhidas. Saem com um toque ou depois de 30 dias sem uso.
+- **Mais > Rotinas**: cada viagem reconhecida, com o motivo. Nas que ficaram em dúvida, diga se foi de ônibus. Ali também se
+  desliga o aprendizado de cada pessoa, o que apaga o que foi aprendido dela.
+
+O App guarda pontos, horas e chances por até 60 dias, nunca o caminho do GPS. Se o celular ficar sem posição durante a
+viagem ou a espera, ela pode não ser reconhecida.
+
 ## Consultas à cidade
 
 O App pergunta o mínimo ao sistema da cidade. A posição dos ônibus que estão no mapa é lida

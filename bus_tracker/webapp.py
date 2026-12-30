@@ -36,6 +36,7 @@ import modelos
 import planejador
 import pontos
 import previsoes
+import rotina
 import saidas
 import siumobile as api
 import store
@@ -357,6 +358,9 @@ class Handler(BaseHTTPRequestHandler):
         if caminho == "/api/diario":
             return self._json({"viagens": diario.listar(),
                                "resumo": avisos.resumir(diario.listar(), time.time())})
+        if caminho == "/api/rotina":
+            eu = motor.pessoa_do_usuario(self.headers.get("X-Remote-User-Id"))
+            return self._json(rotina.tela(motor, time.time(), (eu or {}).get("id")))
         if caminho == "/api/modelos":
             return self._json(modelos.tela(previsoes.notas, previsoes.resumo(), time.time(),
                                            self.motor.fuso(), motor.sigla_exib))
@@ -511,6 +515,8 @@ class Handler(BaseHTTPRequestHandler):
             for chave in ("onibus", "pessoas"):
                 if chave in corpo:
                     mapa[chave] = sorted({str(x) for x in (corpo[chave] or [])})
+            for sigla in mapa.get("onibus", []):
+                rotina.acompanhar_de_novo(sigla)
             motor.salvar(cfg)
             return self._json({"ok": True, "mapa": mapa})
 
@@ -532,6 +538,9 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 lista.append(pessoa)
             motor.salvar(cfg)
+            if not pessoa["aprender"]:
+                rotina.esquecer(pessoa["id"])
+            rotina.mudou()
             motor.registrar(f"Pessoa salva: {pessoa['nome']}")
             return self._json({"ok": True, "pessoa": pessoa})
 
@@ -541,6 +550,7 @@ class Handler(BaseHTTPRequestHandler):
             cfg.setdefault("mapa", {}).setdefault("pessoas", [])
             cfg["mapa"]["pessoas"] = [x for x in cfg["mapa"]["pessoas"] if x != pid]
             motor.salvar(cfg)
+            rotina.esquecer(pid)
             return self._json({"ok": True})
 
         if caminho == "/api/trajetos":
@@ -558,6 +568,7 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 lista.append(trajeto)
             motor.salvar(cfg)
+            rotina.mudou()
             linhas_txt = ", ".join(trajeto["linhas"]) or "as monitoradas"
             motor.registrar(f"Trajeto salvo: {linhas_txt} · "
                             f"{len(trajeto['horarios'])} horário(s)")
@@ -567,6 +578,7 @@ class Handler(BaseHTTPRequestHandler):
             tid = caminho.rsplit("/", 1)[-1]
             cfg["trajetos"] = [x for x in cfg.get("trajetos", []) if x.get("id") != tid]
             motor.salvar(cfg)
+            rotina.mudou()
             motor.registrar("Trajeto removido")
             return self._json({"ok": True})
 
@@ -606,6 +618,14 @@ class Handler(BaseHTTPRequestHandler):
             if acao not in ("PEGUEI", "NAOPEGUEI", "DESCI", "AVISAR", "VOLTAR", "DESCIMESMO"):
                 return self._erro("resposta desconhecida")
             motor.tratar_acao(f"{acao}|{caminho.rsplit('/', 1)[-1]}")
+            return self._json({"ok": True})
+
+        if caminho == "/api/rotina":
+            vista = corpo.get("viagem")
+            if not motor._pessoa(str(corpo.get("pessoa") or "")) or not rotina.responder(
+                    str(corpo["pessoa"]), corpo.get("id"), corpo.get("acao"), cfg, time.time(), motor.fuso(),
+                    linha=str(corpo.get("linha") or ""), vista=vista if isinstance(vista, int) else None):
+                return self._erro("Esta rotina mudou. Abra a tela de novo.")
             return self._json({"ok": True})
 
         if caminho in ("/api/aqui", "/api/no_onibus"):
@@ -656,6 +676,7 @@ class Handler(BaseHTTPRequestHandler):
             "notify": str(pessoa.get("notify") or "").strip(),
             "entidade": str(pessoa.get("entidade") or "").strip(),
             "atividade": str(pessoa.get("atividade") or "").strip(),
+            "aprender": pessoa.get("aprender") is not False,
         }
 
     def _limpa_trajeto(self, t):
