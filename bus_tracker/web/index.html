@@ -335,6 +335,7 @@
   .pt-ac{width:15px;height:15px;fill:currentColor;vertical-align:-2px;margin-left:6px}
   .bola{display:inline-flex;gap:3px;vertical-align:1px;margin-right:6px}
   .bola i{width:7px;height:7px;border-radius:50%;background:var(--card3)} .bola i.on{background:var(--ok)}
+  .bola.rara i.on{background:var(--erro)} .conf-p{margin-top:16px}
   .bola.as_vezes i.on,.bola.aprendendo i.on{background:var(--txt2)}
   .esq{border-radius:8px;background:var(--card3);height:14px;margin-top:14px;animation:pulsa 1.4s ease-in-out infinite}
   @keyframes pulsa{50%{opacity:.45}}
@@ -1954,7 +1955,11 @@ function desenharMapa(){
 /* ------------------------------------------------ ônibus selecionado */
 const nomeCurto = s => { s = String(s||""); return s.length>42 ? s.slice(0,41).trim()+"…" : s; };
 let onibusSelD = null, verPassadas = false, verResto = false;
-async function selecionarOnibus(id){
+/* `o` vem da lista de um ponto e não é acompanhado: um veículo que só a cidade vê, ou uma saída ainda sem veículo */
+let previstoSel = null;
+const abrirPrevisto = o => selecionarOnibus(o.id || `saida-${o.cod_it}-${o.hora_saida}`, o);
+async function selecionarOnibus(id, o){
+  previstoSel = o || null;
   onibusSel = id;
   onibusSelD = null;
   rotaAjustada = verPassadas = verResto = false;
@@ -1972,7 +1977,8 @@ async function desenharRotaSel(){
   if (!onibusSel){ rotaSelLayer.clearLayers(); return; }
   const id = onibusSel;
   let d;
-  try { d = await api("/api/onibus/"+encodeURIComponent(id)); }
+  const px = previstoSel;
+  try { d = await api(px ? `/api/previsto?id=${encodeURIComponent(px.id||"")}&cod_it=${px.cod_it}&hora=${encodeURIComponent(px.hora_saida||"")}` : "/api/onibus/"+encodeURIComponent(id)); }
   catch(e){ return; }
   if (id !== onibusSel) return;                 // trocou de ônibus enquanto a resposta vinha
   if (!d || !d.ok){ limparSelecao(); return; }
@@ -1989,9 +1995,12 @@ async function desenharRotaSel(){
   if (d.desvios) pontilhada(d.rota);
   (d.apagadas||[]).forEach(pontilhada);           // trecho oficial que quase nenhum ônibus faz
   // o que ele já fez fica mais fraco, por baixo do que falta
-  const {feito, falta} = partirRota((mkOnibus[id]||{}).b, d.linhas||[], paradas.filter(p=>p.passou));
+  const {feito, falta} = partirRota((mkOnibus[id]||{}).b || (o.lat != null ? o : null), d.linhas||[], paradas.filter(p=>p.passou));
   feito.forEach(pts=>linhaRota(pts, "r-bus feita", rotaSelLayer));
-  falta.forEach(pts=>linhaRota(pts, "r-bus", rotaSelLayer));
+  // sem veículo ainda não há viagem: a rota aparece fraca
+  const semVeic = px && o.lat == null;
+  falta.forEach(pts=>linhaRota(pts, semVeic ? "r-bus fraca" : "r-bus", rotaSelLayer));
+  if (px && !semVeic){ const b = noTraco(o, d.linhas||[]); L.marker([b.lat,b.lon], {icon:busIcon(b, true), interactive:false, zIndexOffset:1000}).addTo(rotaSelLayer); }
   (d.linhas||[]).forEach(pts=>{ if (pts.length > 1) bounds = bounds ? bounds.extend(pts) : L.latLngBounds(pts); });
   (d.caminhos||[]).forEach((x,i)=>{ desenharDesvio(x, x, rotaSelLayer, i < 3); if (bounds) bounds.extend(x.pts); });
   rotaSelMarkers = paradas.map((p, idx)=>L.circleMarker([p.lat,p.lon], {radius:5, weight:3, className:"r-parada"+(p.passou?" foi":""), bubblingMouseEvents:false})
@@ -2012,8 +2021,9 @@ function textoEta(p){
   return n == null ? esc(p.prev||"") : n < 1 ? "agora" : "em "+n+" min";
 }
 function renderOnibusSel(){
-  const d = onibusSelD, vivo = (mkOnibus[onibusSel]||{}).b, o = (d && d.onibus) || {linha:vivo && vivo.linha};
-  const onde = !vivo ? "" : vivo.sem_sinal ? textoSemSinal(vivo)
+  const d = onibusSelD, px = previstoSel, o = (d && d.onibus) || px || {}, vivo = (mkOnibus[onibusSel]||{}).b || (px && d && o.lat != null ? o : null);
+  if (!o.linha && vivo) o.linha = vivo.linha;
+  const onde = !vivo ? (px ? px.hora_saida ? `Sai do terminal às ${esc(px.hora_saida)}, sem ônibus definido ainda` : "A cidade não mandou a posição agora" : "") : vivo.sem_sinal ? textoSemSinal(vivo)
     : (vivo.vel_kmh ? Math.round(vivo.vel_kmh)+" km/h" : "Parado")+", posição de "+(vivo.parado_s < 90 ? "agora" : fmtIdade(vivo.parado_s)+" atrás");
   const nd = nomeEDestino(o.linha||"", o.destino);
   const topo = `<div class="grab" aria-hidden="true"></div><div class="lh" style="align-items:flex-start"><span class="pt-l a g">${esc(o.linha||"")}</span>
@@ -2044,7 +2054,7 @@ function renderOnibusSel(){
   }
   const bus = vivo ? `<div class="pr bus"><span class="lh"><span class="c">${vivo.sem_sinal ? "Última posição do ônibus" : "O ônibus está aqui"}</span></span></div>` : "";
   const antes = !foi ? "" : verPassadas || foi < 2 ? ps.slice(0, foi).map((_,i)=>linha(i)).reverse().join("") : ver(foi+" paradas já passaram", "verPassadas=true;renderOnibusSel()", " f");
-  porHtml(info, topo + `<div class="corpo"><div style="margin-top:20px">${ps.length ? falta + bus + antes : '<div class="vazio">Sem paradas previstas.</div>'}</div>
+  porHtml(info, topo + `<div class="corpo">${px && !px.id ? `<div class="no conf-p">${confianca(px, true)}</div>` : ""}<div style="margin-top:20px">${ps.length ? falta + bus + antes : '<div class="vazio">Sem paradas previstas.</div>'}</div>
     <button class="bt sec larga" type="button" onclick="criarTrajetoNoPonto(-1)">Criar trajeto com esta linha</button></div>`);
 }
 
@@ -2068,7 +2078,7 @@ function criarTrajetoNoPonto(idx){
   trocarAba("trajeto");
 }
 function limparSelecao(){
-  onibusSel = onibusSelD = null;
+  onibusSel = onibusSelD = previstoSel = null;
   rotaAjustada = false;
   if (rotaSelLayer) rotaSelLayer.clearLayers();
   fecharPainel(document.getElementById("rota-info"));
@@ -2633,6 +2643,16 @@ function ptLinha(g){
     <span class="c"><b class="nl">${esc(nd.a)}</b>${nd.b ? `<span class="meta uma">${esc(nd.b)}</span>` : ""}<span class="meta uma">${pePerto(p)}, ${esc(ruaDoPonto(p.nome))}</span></span>
     <span class="fim">${hora}<span class="meta">${sub}</span></span></button>`;
 }
+/* Quanto dá para confiar que o ônibus existe. Com veículo, a cidade já o vê. Sem veículo é só o quadro de horários,
+   e vale o que o app viu em dias parecidos (`chance`). */
+const CONF = {alta:["alta","bom"], boa:["boa","bom"], as_vezes:["média","medio"], rara:["baixa","ruim"], aprendendo:["ainda incerta",""]};
+function confianca(o, longa){
+  const h = o.chance;
+  if (!h || !h.dias) return `<span>${longa ? "<b>Só o quadro da cidade diz que ele passa.</b> O app não acompanha esta linha, então não sabe se ela cumpre o horário." : "Só no quadro, sem confirmação"}</span>`;
+  const [txt, cor] = CONF[h.situacao], tipo = h.dias === 1 ? ["dia útil","sábado","domingo ou feriado"][h.tipo] : PT_DIAS[h.tipo];
+  const bolas = longa && h.dias <= 8 ? `<span class="bola ${h.situacao}" aria-hidden="true">${Array.from({length:h.dias},(_, i)=>`<i class="${i<h.vezes?"on":""}"></i>`).join("")}</span>` : "";
+  return `<span>${bolas}${longa ? "<b>" : ""}<span class="${cor}">Confiança ${txt}</span>${longa ? `.</b> Passou perto desta hora em ${h.vezes} de ${h.dias} ${tipo}.` : `, ${h.vezes} de ${h.dias} ${h.dias===1?"dia":"dias"}`}</span>`;
+}
 /* uma linha igual para cada ônibus do ponto: destino, se dá tempo e quantos minutos faltam */
 function ptOnibus(o){
   const t = o.tempo||{}, extra = [], nd = nomeEDestino(o.linha, o.destino);
@@ -2640,14 +2660,16 @@ function ptOnibus(o){
   if (da) extra.push(da);
   if (o.termina) extra.push("Termina aqui");
   if (o.no_terminal) extra.push("Parado no terminal, sem hora de sair");
-  else if (o.hora_saida) extra.push(`Sai do terminal às ${esc(o.hora_saida)}`);
+  else if (o.hora_saida) extra.push(`Terminal às ${esc(o.hora_saida)}`);
   if (o.sem_sinal_s) extra.push(`Sem sinal há ${fmtIdade(o.sem_sinal_s)}`);
   if (!extra.length && o.ao_vivo && o.dist_m != null) extra.push("A "+fmtDist(o.dist_m));
-  const fonte = o.sem_sinal_s ? "estimado" : o.ao_vivo && !o.saida ? vivoTxt("ao vivo") : "previsto";
+  const fonte = o.sem_sinal_s ? "estimado" : o.ao_vivo && !o.saida ? vivoTxt("ao vivo") : o.id ? "a caminho" : "previsto";
+  if (!o.id && nd.b) nd.b = "";          // sem veículo, a confiança vale mais que o destino repetido
+  const conf = o.id ? "" : `<span class="meta">${confianca(o)}</span>`;
   const dentro = `<span class="pt-l${o===pontoD.destaque ? " a" : ""}">${esc(o.linha)}</span><span class="c"><b class="nl">${esc(nd.a)}${o.acessivel ? ACESSIVEL : ""}</b>${nd.b ? `<span class="meta uma">${esc(nd.b)}</span>` : ""}
-    <span class="meta">${extra.slice(0,2).join(". ")}</span></span><span class="fim">${o.no_terminal || o.eta_min == null ? '<span class="meta">sem hora</span>' : ptMin(o.eta_min)+`<span class="meta">${fonte}</span>`}</span>`;
-  // só os ônibus acompanhados têm posição e rota para mostrar
-  return o.ao_vivo ? `<button type="button" class="li" onclick="selecionarOnibus('${esc(o.id)}')">${dentro}</button>` : `<div class="li">${dentro}</div>`;
+    <span class="meta">${extra.slice(0,2).join(". ")}</span>${conf}</span><span class="fim">${o.no_terminal || o.eta_min == null ? '<span class="meta">sem hora</span>' : ptMin(o.eta_min)+`<span class="meta">${fonte}</span>`}</span>`;
+  const i = [pontoD.destaque, ...pontoD.vindo].indexOf(o);
+  return `<button type="button" class="li" onclick="${o.ao_vivo ? `selecionarOnibus('${esc(o.id)}')` : `abrirPrevisto([pontoD.destaque, ...pontoD.vindo][${i}])`}">${dentro}</button>`;
 }
 function ptDepois(h){
   const txt = {alta:"Quase sempre passa", boa:"Costuma passar", as_vezes:"Às vezes passa", aprendendo:"Ainda aprendendo"}[h.situacao];
