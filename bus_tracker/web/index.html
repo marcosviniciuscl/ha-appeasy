@@ -522,6 +522,11 @@
   .leaflet-container .r-pe{stroke:var(--azul)} .leaflet-container .r-oficial{stroke:var(--txt2)}
   .leaflet-container .r-parada{stroke:var(--acento);fill:var(--card);fill-opacity:1} .leaflet-container .r-parada.foi{stroke:var(--txt2)}
   .leaflet-container .r-foco{stroke:var(--azul);fill:var(--azul);fill-opacity:.15} .leaflet-container .r-pick{stroke:#fff;fill:var(--acento);fill-opacity:1}
+  .nl,.li .c b.nl{white-space:normal;overflow:hidden;display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.25}
+  .tj-p.v{flex-wrap:wrap} .tj-p.v>.c{flex-basis:100%}
+  .ln-n{display:flex;align-items:center;gap:10px;min-width:0;font-size:14px;padding:4px 0} .ln-n .c{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .cab-l{min-width:0} .cab-l>*{display:block} .cab-l b{font-weight:620;font-size:15px}
+  #tr-linhas .chip{max-width:100%} #tr-linhas .chip .uma{min-width:0;font-weight:500}
   .uma{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .pto.com .et{transform:translate(-50%,-50%);cursor:pointer}
   .sub{margin:5px 0 0;font-size:14.5px} .amt{color:var(--acento-t)}
@@ -1173,7 +1178,7 @@ function mudouTrajeto(sujo=true){
   porHtml(elTr("trv-limite"), tj.limite ? "Até "+esc(tj.limite) : "Sem limite");
   porHtml(elTr("tr-pessoas"), P.length ? P.map(p=>`<button type="button" class="chip${p.id===tj.pessoa?" on":""}" aria-pressed="${p.id===tj.pessoa}" onclick="escolherPessoa('${esc(p.id)}')">${esc(p.nome)}</button>`).join("")
     : `<button type="button" class="bt sec sm" onclick="novaPessoa(true);trocarAba('pessoas')">Adicionar pessoa</button>`);
-  porHtml(elTr("tr-linhas"), linhas.map(s=>`<button type="button" class="chip on" data-l="${esc(s)}" title="Tirar a linha ${esc(s)}" onclick="tirarLinhaTrajeto(this.dataset.l)">${esc(s)}${ic("close","ic x")}</button>`).join(""));
+  porHtml(elTr("tr-linhas"), linhas.map(s=>`<button type="button" class="chip on" data-l="${esc(s)}" title="Tirar a linha ${esc(s)}" onclick="tirarLinhaTrajeto(this.dataset.l)"><b>${esc(s)}</b><span class="uma">${esc(nomeLinha(s))}</span>${ic("close","ic x")}</button>`).join(""));
   porHtml(elTr("tr-dias"), DIA_LETRA.map((l,i)=>`<button type="button" class="chip${tj.dias.includes(i)?" on":""}" aria-label="${DIA_NOME[i]}" aria-pressed="${tj.dias.includes(i)}" onclick="alternarDia(${i})">${l}</button>`).join(""));
   porHtml(elTr("tr-tipo"), TJ_TIPOS.map(([k,t])=>`<button type="button" class="${k===tj.tipo?"on":""}" aria-pressed="${k===tj.tipo}" onclick="tj.tipo='${k}';mudouTrajeto()">${t}</button>`).join(""));
   porHtml(elTr("tr-horas"), tj.horarios.map((h,i)=>`<span class="tr-h"><input type="time" value="${esc(h)}" aria-label="Horário ${i+1}" onchange="tj.horarios[${i}]=this.value;mudouTrajeto()">${
@@ -1336,7 +1341,7 @@ function renderTrajetos(){
         <span class="mi">${hs.length ? esc(hs.slice(0,2).join(", "))+(hs.length>2 ? ` <small>+${hs.length-2}</small>` : "") : "Sem hora"}</span>${hs.length < 2 && hs.length ? dias : ""}
         <button type="button" class="sw fim" role="switch" aria-checked="${!!t.ativo}" aria-label="Trajeto ligado" onclick="ligarTrajeto('${esc(t.id)}',event)"></button></div>
       <div class="st">${esc(ruaComNumero((t.destino||{}).nome)||"Sem destino")}</div><div class="meta">${esc(quando)}</div>${hs.length < 2 && hs.length ? "" : `<div class="lh tj-p">${dias}</div>`}
-      <div class="lh tj-p">${linhas.length ? linhas.slice(0,4).map(l=>`<span class="pt-l${s.linha===l?" a":""}">${esc(l)}</span>`).join("")+(linhas.length>4 ? `<span class="meta">+${linhas.length-4}</span>` : "") : '<span class="meta">Linhas que você acompanha</span>'}
+      <div class="lh tj-p v">${linhas.length ? `<span class="c">${linhas.slice(0,3).map(l=>linhaComNome(l, s.linha===l?" a":"")).join("")}${linhas.length>3 ? `<span class="meta">e mais ${linhas.length-3}</span>` : ""}</span>` : '<span class="meta">Linhas que você acompanha</span>'}
         <span class="fim ${s.cls||"meta"}">${esc(s.txt)}</span></div></div>`;
   }).join("")).join(""));
 }
@@ -1854,8 +1859,9 @@ function renderOnibusSel(){
   const d = onibusSelD, vivo = (mkOnibus[onibusSel]||{}).b, o = (d && d.onibus) || {linha:vivo && vivo.linha};
   const onde = !vivo ? "" : vivo.sem_sinal ? textoSemSinal(vivo)
     : (vivo.vel_kmh ? Math.round(vivo.vel_kmh)+" km/h" : "Parado")+", posição de "+(vivo.parado_s < 90 ? "agora" : fmtIdade(vivo.parado_s)+" atrás");
+  const nd = nomeEDestino(o.linha||"", o.destino);
   const topo = `<div class="grab" aria-hidden="true"></div><div class="lh" style="align-items:flex-start"><span class="pt-l a g">${esc(o.linha||"")}</span>
-    <div class="c"><div class="st">${esc(nomeBonito(o.destino)||"Linha "+(o.linha||""))}</div><div class="meta">${onde}${o.acessivel===true ? ACESSIVEL : ""}</div></div>
+    <div class="c"><div class="st">${esc(nd.a)}</div>${nd.b ? `<div class="meta">${esc(nd.b)}</div>` : ""}<div class="meta">${onde}${o.acessivel===true ? ACESSIVEL : ""}</div></div>
     <button class="btn-x" type="button" title="Fechar" onclick="limparSelecao()">${ic("close")}</button></div>`;
   const info = document.getElementById("rota-info");
   if (!d) return porHtml(info, topo + `<div class="corpo">${ESQUELETO}</div>`);
@@ -2021,7 +2027,7 @@ function htmlNoOnibus(){
   if (q.voltar) return cartao(`Você ainda está n${artigo(q.linha)}?`, `A viagem foi encerrada às ${fmtHora(q.ts)}, mas você e o ônibus continuam andando juntos.`,
     `<div class="bts">${botaoResposta({r:{chave:q.voltar}},"VOLTAR","Voltar à viagem")}${botaoResposta({r:{chave:q.voltar}},"DESCIMESMO","Desci mesmo",true)}</div>`);
   const os = q.onibus, nao = {sim:false, ids:os.map(o=>o.id)};
-  if (os.length > 1) return cartao("Em qual ônibus você está?", "Dois ônibus estão andando junto com você.",
+  if (os.length > 1) return cartao("Em qual ônibus você está?", `Dois ônibus estão andando junto com você.${[...new Set(os.map(o=>o.linha).filter(Boolean))].map(l=>linhaComNome(l)).join("")}`,
     `<div class="bts">${os.map(o=>bt("s"+o.id, o.rotulo, {sim:true, id:o.id})).join("")}${bt("nao", "Nenhum", nao, true)}</div>`);
   const o = os[0];
   return cartao(`Você está n${artigo(o.linha)}?`, `Você e o ônibus ${esc(o.id)} andaram ${fmtDist(o.metros)} juntos.${o.desce ? ` Desce em ${esc(nomeBonito(o.desce))}.` : ""}`,
@@ -2045,7 +2051,7 @@ async function tentarAgora(b){ b.disabled = true; b.textContent = "Tentando…";
 function htmlViagem(v){
   const {t, r, b} = v, linha = v.estado==="bordo" ? r.linha : v.estado==="pergunta" ? r.passou.linha : b ? b.linha : t.linha;
   const quem = quemE(v), para = destinoDe(v);
-  const cab = (sub, tag="") => `<div class="lh">${linha ? `<span class="pt-l a">${esc(linha)}</span>` : ""}<span class="c meta">${sub}</span>${tag}</div>`;
+  const cab = (sub, tag="") => `<div class="lh">${linha ? `<span class="pt-l a">${esc(linha)}</span>` : ""}<span class="c cab-l">${linha && nomeLinha(linha) ? (NL_DESTINO ? `<b>${sub}</b><span class="meta uma">${esc(nomeLinha(linha))}</span>` : `<b class="nl">${esc(nomeLinha(linha))}</b><span class="meta uma">${sub}</span>`) : `<span class="meta">${sub}</span>`}</span>${tag}</div>`;
   const parar = r ? `<button class="bt lk seg" type="button" data-seg="pararViagem" data-k="${esc(r.chave)}" data-aviso="Os avisos desta viagem param por hoje.">Parar de acompanhar</button>` : "";
   const erro = semDados() ? caixaErro() : "";
   const deQuem = quem ? esc(quem)+", " : "", paraTxt = para ? (quem ? "para " : "Para ")+esc(para) : t.tipo_horario ? "Sem destino" : "";
@@ -2094,7 +2100,7 @@ function htmlViagem(v){
   const topo = !v.noPonto ? cab(deQuem+paraTxt, tag) : `<div class="nop"><i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i>
     <span class="c"><b>${quem ? esc(quem)+" está" : "Você está"} no ponto certo</b><span class="meta">${esc(ruaComNumero((b.ponto||t.ponto).nome))}</span></span><span class="pt-l a">${esc(linha)}</span></div>`;
   return topo + `<div class="hero">${titulo}</div>
-    <p class="meta sub">A ${esc(linha)} ${v.noPonto && para ? "para "+esc(para)+" " : ""}${b.sem_sinal && b.atraso_min >= 1 ? "devia passar" : "passa"} às ${fmtHora(h.passa)} ${v.noPonto ? "aqui" : "em "+esc(ruaDoPonto((b.ponto||t.ponto).nome))}.</p>
+    <p class="meta sub">A ${esc(linha)} ${v.noPonto && para ? "para "+esc(para)+" " : ""}${b.sem_sinal && b.atraso_min >= 1 ? "devia passar" : "passa"} às ${fmtHora(h.passa)} ${v.noPonto ? "aqui" : "em "+esc(ruaDoPonto((b.ponto||t.ponto).nome))}.</p>${v.noPonto && nomeLinha(linha) ? `<p class="meta sub">Linha ${esc(nomeLinha(linha))}</p>` : ""}
     ${h.chega ? fita(partes, horas) : ""}
     ${erro || (b.sem_sinal ? caixa("ale", `Sem posição nova desde ${fmtHora(b.sem_sinal)}. A hora é uma estimativa.`, "am") : "")}
     ${antes && t.comparacao ? caixa("bus", esc(t.comparacao).replace(/~/g, "às ").replace("Chega às", "Você chega às")) : ""}
@@ -2115,7 +2121,7 @@ function linhaViagem(v){
   const dir = v.estado==="bordo" ? (v.r.chega_ts ? "desce às "+fmtHora(v.r.chega_ts) : "no ônibus") : v.estado==="pergunta" ? "pegou?"
     : !h ? "procurando" : v.noPonto ? daquiA(h.passa,"passa em","passa agora","passa às") : daquiA(h.sair,"sair em","sair agora","sair às");
   return `<button type="button" class="li" onclick="abrirViagem('${esc(v.id)}')">${l ? `<span class="pt-l">${esc(l)}</span>` : ic("bus")}
-    <span class="c"><b>${esc(v.t.pessoa)}</b><span class="meta">${destinoDe(v) ? "Para "+esc(destinoDe(v)) : ""}</span></span><span class="fim" style="font-weight:650;font-size:14px">${dir}</span></button>`;
+    <span class="c"><b>${esc(v.t.pessoa)}</b>${l && nomeLinha(l) ? `<span class="meta uma">${esc(nomeLinha(l))}</span>` : ""}<span class="meta">${destinoDe(v) ? "Para "+esc(destinoDe(v)) : ""}</span></span><span class="fim" style="font-weight:650;font-size:14px">${dir}</span></button>`;
 }
 /* enquadra a viagem quando ela aparece ou muda de fase, a não ser que a pessoa tenha mexido no mapa */
 function enquadrarViagem(){
@@ -2152,6 +2158,17 @@ function nomeBonito(s){
   return s.toLowerCase().replace(/[^\s\/(.-]+/g, (p, i)=>
     /^(i{2,3}|iv|vi{1,3}|uefs|cis|br)$/.test(p) ? p.toUpperCase() : i && /^(d[aeo]s?|e|via)$/.test(p) ? p : p[0].toUpperCase()+p.slice(1));
 }
+/* nome oficial da linha, da lista da cidade que já vem em /api/estado: quem é novo na cidade procura pelo nome, não pelo número */
+const nomeLinha = l => nomeBonito(String(((est.linhas||[]).find(x=>mesmaLinha(x.sigla, l))||{}).nome||"").replace(/\s*\/\s*/g, " / ").replace(/\s+-\s*/g, " - ").trim());
+const NL_DESTINO = new URLSearchParams(location.search).get("nl") === "destino";
+/* duas linhas de texto: o nome da linha e para onde este ônibus vai */
+function nomeEDestino(l, destino){
+  const n = nomeLinha(l), d = destino ? nomeBonito(destino) : "";
+  if (!n || !d || d === n) return {a: n || d || "Linha "+l, b: ""};
+  return NL_DESTINO ? {a:d, b:n} : {a:n, b:"Para "+d};
+}
+const ondeLinha = l => { const n = nomeLinha(l); return n ? `<span class="meta nl">${esc(n)}</span>` : ""; };
+const linhaComNome = (l, cls="") => `<span class="ln-n"><span class="pt-l${cls}">${esc(l)}</span><span class="c">${esc(nomeLinha(l)||"Linha "+l)}</span></span>`;
 const ptMin = m => m < 1 ? '<span class="mi">agora</span>' : m < 60 ? `<span class="mi">${Math.round(m)} <small>min</small></span>`
   : `<span class="mi">${fmtHora(agoraSrv()+m*60)}</span>`;
 const ptTexto = m => m < 1 ? "agora" : m < 60 ? "em "+Math.round(m)+" min" : "às "+fmtHora(agoraSrv()+m*60);
@@ -2401,18 +2418,18 @@ function htmlPontos(fora, junto){
 }
 const vivoTxt = t => `<i class="dot"></i>${t}`;
 function ptLinha(g){
-  const p = pontosD.pontos[g.ponto], o = g.vindo[0], seg = g.vindo[1];
+  const p = pontosD.pontos[g.ponto], o = g.vindo[0], seg = g.vindo[1], nd = nomeEDestino(g.linha, g.destino);
   const hora = o ? ptMin(o.eta_min) : `<span class="mi">~${ptHora(g.depois.min)}</span>`;
   const pe = p.pe && !p.pe.no_ponto ? p.pe.min : 0;
   const sub = !o ? {alta:"quase sempre", boa:"costuma passar", as_vezes:"às vezes", aprendendo:"aprendendo"}[g.depois.situacao]
     : o.eta_min < pe ? '<span class="medio">só correndo</span>' : seg ? (o.ao_vivo ? vivoTxt("") : "")+"depois "+ptTexto(seg.eta_min) : o.ao_vivo ? vivoTxt("ao vivo") : o.hora_saida ? "sai às "+o.hora_saida : "previsto";
   return `<button type="button" class="li" onclick="abrirPonto(pontosD.pontos[${g.ponto}])"><span class="pt-l">${esc(g.linha)}</span>
-    <span class="c"><b>${esc(nomeBonito(g.destino)||"Linha "+g.linha)}</b><span class="meta uma">${pePerto(p)}, ${esc(ruaDoPonto(p.nome))}</span></span>
+    <span class="c"><b class="nl">${esc(nd.a)}</b>${nd.b ? `<span class="meta uma">${esc(nd.b)}</span>` : ""}<span class="meta uma">${pePerto(p)}, ${esc(ruaDoPonto(p.nome))}</span></span>
     <span class="fim">${hora}<span class="meta">${sub}</span></span></button>`;
 }
 /* uma linha igual para cada ônibus do ponto: destino, se dá tempo e quantos minutos faltam */
 function ptOnibus(o){
-  const t = o.tempo||{}, extra = [];
+  const t = o.tempo||{}, extra = [], nd = nomeEDestino(o.linha, o.destino);
   const da = {da:`<span class="bom">Dá tempo</span>, saia em até ${t.sair_min} min`, saia:'<span class="medio">Saia agora</span>', nao_da:'<span class="ruim">Não dá tempo</span> a pé'}[t.como];
   if (da) extra.push(da);
   if (o.termina) extra.push("Termina aqui");
@@ -2421,7 +2438,7 @@ function ptOnibus(o){
   if (o.sem_sinal_s) extra.push(`Sem sinal há ${fmtIdade(o.sem_sinal_s)}`);
   if (!extra.length && o.ao_vivo && o.dist_m != null) extra.push("A "+fmtDist(o.dist_m));
   const fonte = o.sem_sinal_s ? "estimado" : o.ao_vivo && !o.saida ? vivoTxt("ao vivo") : "previsto";
-  const dentro = `<span class="pt-l${o===pontoD.destaque ? " a" : ""}">${esc(o.linha)}</span><span class="c"><b>${esc(nomeBonito(o.destino)||"Linha "+o.linha)}${o.acessivel ? ACESSIVEL : ""}</b>
+  const dentro = `<span class="pt-l${o===pontoD.destaque ? " a" : ""}">${esc(o.linha)}</span><span class="c"><b class="nl">${esc(nd.a)}${o.acessivel ? ACESSIVEL : ""}</b>${nd.b ? `<span class="meta uma">${esc(nd.b)}</span>` : ""}
     <span class="meta">${extra.slice(0,2).join(". ")}</span></span><span class="fim">${o.no_terminal || o.eta_min == null ? '<span class="meta">sem hora</span>' : ptMin(o.eta_min)+`<span class="meta">${fonte}</span>`}</span>`;
   // só os ônibus acompanhados têm posição e rota para mostrar
   return o.ao_vivo ? `<button type="button" class="li" onclick="selecionarOnibus('${esc(o.id)}')">${dentro}</button>` : `<div class="li">${dentro}</div>`;
@@ -2429,7 +2446,7 @@ function ptOnibus(o){
 function ptDepois(h){
   const txt = {alta:"Quase sempre passa", boa:"Costuma passar", as_vezes:"Às vezes passa", aprendendo:"Ainda aprendendo"}[h.situacao];
   const bolas = h.dias <= 8 ? `<span class="bola ${h.situacao}" aria-hidden="true">${Array.from({length:h.dias},(_, i)=>`<i class="${i<h.vezes?"on":""}"></i>`).join("")}</span>` : "";
-  return `<div class="li"><span class="pt-l">${esc(h.linha)}</span><span class="c"><b>${txt}</b>
+  return `<div class="li"><span class="pt-l">${esc(h.linha)}</span><span class="c"><b class="nl">${esc(nomeLinha(h.linha)||"Linha "+h.linha)}</b><span class="meta">${txt}</span>
     <span class="meta">${bolas}${h.vezes} de ${h.dias} ${h.dias===1 ? ["dia útil","sábado","domingo ou feriado"][h.tipo] : PT_DIAS[h.tipo]}</span></span>
     <span class="fim"><span class="mi">${ptHora(h.min)}</span>${h.ate - h.de >= 4 ? `<span class="meta">${ptHora(h.de)} a ${ptHora(h.ate)}</span>` : ""}</span></div>`;
 }
@@ -2450,7 +2467,7 @@ function htmlPonto(){
     ${d.aviso ? caixa("ale", esc(d.aviso), "am") : ""}
     <div style="margin-top:12px">${vindo.length ? vindo.map(ptOnibus).join("") : '<p class="hint">Nenhum ônibus vindo agora.</p>'}</div>
     <div class="sec">Mais tarde, pelo que o app já viu</div>${depois}
-    ${(d.linhas||[]).length ? `<div class="sec">Todas as linhas deste ponto</div><div class="chips">${d.linhas.map(l=>`<span class="pt-l">${esc(l)}</span>`).join("")}</div>` : ""}
+    ${(d.linhas||[]).length ? `<div class="sec">Todas as linhas deste ponto</div><div>${d.linhas.map(l=>linhaComNome(l)).join("")}</div>` : ""}
     ${pe && d.idade_s >= 90 ? `<p class="hint">${ptIdade(d)}.</p>` : ""}</div>`;
 }
 
@@ -2728,6 +2745,7 @@ function htmlRota(){
   const cards = d.opcoes.map((o,i)=>`<button type="button" class="card dn2${i || rotaSel?"":" on"}" onclick="abrirOpcao(${i})">
       <span class="lh"><span class="st c">${saiaTxt(o)}</span><span class="st">${minTxt(o.min)}</span></span>
       ${fitaDe(o, [`<b>${fmtHora(o.sair)}</b>`, `chega às <b>${fmtHora(o.chegar)}</b>`])}
+      ${o.linhas.map(l=>linhaComNome(l)).join("")}
       <span class="meta" style="display:block;margin-top:8px">${CONF_TXT[o.conf]}, ${esc(minusc(o.porque))}</span></button>`).join("");
   const temBus = d.opcoes.some(o=>o.linhas.length), falta = d.cidade.total - d.cidade.vistas;
   const nada = temBus ? "" : `<p class="hint" style="margin-top:12px">${d.sem_hora.length
@@ -2742,7 +2760,7 @@ function htmlRota(){
     const bus = o.etapas.filter(e=>e.tipo==="onibus"), so = bus.length === 1 ? bus[0] : null;
     return `<button type="button" class="card dn2${rotaSel===o.chave?" on":""}" aria-pressed="${rotaSel===o.chave}" onclick="verSemHora(${i})">
       ${fitaDe(o, [`<b>${minTxt(o.min)}</b>, mais a espera`])}
-      ${bus.map(e=>`<span class="meta" style="display:block;margin-top:6px">${so?"":`<b>${esc(e.linha)}</b>: `}Pegue em ${esc(ruaComNumero(e.de))}, desça em ${esc(ruaComNumero(e.ate))}</span>`).join("")}
+      ${bus.map(e=>linhaComNome(e.linha)+`<span class="meta" style="display:block;margin-top:2px">${so?"":`<b>${esc(e.linha)}</b>: `}Pegue em ${esc(ruaComNumero(e.de))}, desça em ${esc(ruaComNumero(e.ate))}</span>`).join("")}
       <span class="meta" style="display:block">Sem hora prevista agora.${so ? (so.minha ? " O app ainda aprende os horários dela." : quandoVista(so.vista)) : ""}</span></button>`;
   }).join("");
   return topo + `<div class="corpo">${quando}${d.aviso ? caixa("ale", esc(d.aviso), "am") : ""}${nada}${cards}
@@ -2770,7 +2788,7 @@ function htmlOpcao(o){
     }
     const [de, ate] = e.faixa;
     return passo("", fmtHora(e.ini), `Pegue a <b class="amt">${esc(e.linha)}</b>${e.destino ? " para "+nome(e.destino) : ""}`,
-      [ate - de >= 240 ? `Costuma passar entre ${fmtHora(de)} e ${fmtHora(ate)}` : e.fonte==="vivo" ? vivoTxt("Vindo agora") : "",
+      [esc(nomeLinha(e.linha)), ate - de >= 240 ? `Costuma passar entre ${fmtHora(de)} e ${fmtHora(ate)}` : e.fonte==="vivo" ? vivoTxt("Vindo agora") : "",
        e.minha ? "" : "Linha que o app não acompanha: a hora é a previsão da cidade",
        `${minTxt(e.min)}, ${e.paradas} ${e.paradas===1?"parada":"paradas"}. Desça em ${nome(e.ate)}`, conf(e)]);
   }).join("");
@@ -2904,9 +2922,10 @@ function renderLinhas(){
   porHtml(el, '<div class="sec">Você acompanha</div>' + linhas.map(l=>{
     const s = sentidosDaLinha(l), n = (apItens||[]).filter(x=>mesmaLinha(x.linha, l)).reduce((t,x)=>t+x.viagens, 0);
     const meus = bus.filter(b=>mesmaLinha(b.linha, l)).sort((a,b)=>a.sem_sinal-b.sem_sinal);
-    const nome = s.length ? s.slice(0,2).map(x=>esc(fimDaLinha(x.para))).join(", ") : esc(nomeBonito(((est.linhas||[]).find(x=>mesmaLinha(x.sigla, l))||{}).nome)||"Linha "+l);
+    const of = nomeLinha(l), fins = s.slice(0,2).map(x=>esc(fimDaLinha(x.para))).join(" e ");
+    const nome = of ? (NL_DESTINO && fins ? fins : esc(of)) : s.length ? s.slice(0,2).map(x=>esc(fimDaLinha(x.para))).join(", ") : esc(nomeBonito(((est.linhas||[]).find(x=>mesmaLinha(x.sigla, l))||{}).nome)||"Linha "+l);
     return `<div class="card ln-c${aberta && mesmaLinha(aberta,l)?" sel":""}"><button type="button" class="li semb" onclick="abrirLinha('${esc(l)}')"><span class="pt-l g">${esc(l)}</span>
-        <span class="c"><b class="q">${nome}</b><span class="meta">${!apItens ? (apItensErro ? "Não consegui ler o que já foi visto" : "Lendo o que já foi visto") : n ? apNum(n,"viagem vista","viagens vistas") : "Ainda não vi nenhuma viagem"}</span></span><span class="ir">${ic("ir")}</span></button>${
+        <span class="c"><b class="q">${nome}</b>${of && fins ? `<span class="meta">${NL_DESTINO ? esc(of) : "Vai para "+fins}</span>` : ""}<span class="meta">${!apItens ? (apItensErro ? "Não consegui ler o que já foi visto" : "Lendo o que já foi visto") : n ? apNum(n,"viagem vista","viagens vistas") : "Ainda não vi nenhuma viagem"}</span></span><span class="ir">${ic("ir")}</span></button>${
       meus.map(b=>{ const it = (apItens||[]).find(x=>x.id===normLinha(b.linha)+"|"+b.cod_it);
         return `<button type="button" class="li" onclick="trocarAba('mapa');selecionarOnibus('${esc(b.id)}')"><i class="dot${b.sem_sinal?" nada":""}" style="margin:0 2px 0 4px"></i><span class="c"><b>${it ? "Indo para "+esc(fimDaLinha(it.para)).replace("Fim da","o fim da") : "Veículo "+esc(b.id)}</b>
           <span class="meta">${b.sem_sinal ? textoSemSinal(b) : b.vel_kmh ? Math.round(b.vel_kmh)+" km/h, posição de agora" : "Parado, posição de agora"}</span></span><span class="ir">${ic("map")}</span></button>`; }).join("")
@@ -3117,7 +3136,7 @@ async function carregarCompartilhar(){
 function renderCompartilhar(d){
   cpD = d;
   document.getElementById("cp-linhas").innerHTML = !d.linhas.length ? '<div class="vazio">O app ainda não gravou nada para exportar.</div>'
-    : d.linhas.map(l=>`<div class="li"><span class="pt-l">${esc(l.linha)}</span><span class="c"><b>${cpN(l.viagens,"viagem","viagens")}</b></span><button type="button" class="sw" role="switch" aria-checked="${!cpFora.has(l.id)}" aria-label="Linha ${esc(l.linha)} no arquivo" data-l="${esc(l.id)}"></button></div>`).join("")
+    : d.linhas.map(l=>`<div class="li"><span class="pt-l">${esc(l.linha)}</span><span class="c"><b class="nl">${esc(nomeLinha(l.linha)||"Linha "+l.linha)}</b><span class="meta">${cpN(l.viagens,"viagem","viagens")}</span></span><button type="button" class="sw" role="switch" aria-checked="${!cpFora.has(l.id)}" aria-label="Linha ${esc(l.linha)} no arquivo" data-l="${esc(l.id)}"></button></div>`).join("")
       + `<p class="hint">Gravado${cpPeriodo(d).slice(1)}. Quem recebe vê estas linhas e em que horas o app estava ligado.</p>`;
   document.querySelectorAll("#cp-linhas .sw").forEach(c=>c.onclick = ()=>{
     cpFora.has(c.dataset.l) ? cpFora.delete(c.dataset.l) : cpFora.add(c.dataset.l);
@@ -3218,7 +3237,7 @@ async function carregarDiario(){
     (v.sem_sinal||[]).forEach(x=>ev.push([x[0], `Ônibus sem posição nova de ${fmtHora(x[0])} a ${fmtHora(x[1])}.`]));
     const l = ev.sort((a,b)=>b[0]-a[0]).map(x=>x[1]);
     return `<details class="db" data-id="${esc(id)}"${abertas.has(id)?" open":""}><summary class="li">${linha ? `<span class="pt-l">${esc(linha)}</span>` : ic("bus")}<span class="c"><b class="q">${esc(ruaComNumero(v.destino)||"Sem destino")}</b>
-        <span class="meta">${maiuscula(quandoFoi(e ? e[0] : v.inicio))}${dur > 0 ? `, ${dur} min` : ""}${varias ? ", "+esc(v.pessoa) : ""}</span></span>${d==null ? "" : `<span class="tag ${Math.abs(d) <= 3 ? "v" : "a"}">${txtErro(d)}</span>`}</summary>
+        ${linha && nomeLinha(linha) ? `<span class="meta uma">${esc(nomeLinha(linha))}</span>` : ""}<span class="meta">${maiuscula(quandoFoi(e ? e[0] : v.inicio))}${dur > 0 ? `, ${dur} min` : ""}${varias ? ", "+esc(v.pessoa) : ""}</span></span>${d==null ? "" : `<span class="tag ${Math.abs(d) <= 3 ? "v" : "a"}">${txtErro(d)}</span>`}</summary>
       <div class="dn"><p class="meta" style="margin:0 0 6px"><b>${esc(maiuscula(v.resultado))}</b>, de ${fmtHora(v.inicio)} a ${fmtHora(v.fim)}.</p>${l.map(x=>`<p class="meta" style="margin:0 0 6px">${x}</p>`).join("")}
         ${av.length ? `<details><summary class="bt sec larga">Ver ${av.length===1 ? "o aviso" : `os ${av.length} avisos`}, ${av.filter(a=>a[1]).length} com som</summary>${av.map(a=>`<div class="log-l"><span class="meta">${fmtHora(a[0])}</span><span>${esc(a[2])}${a[1] ? ' <span class="tag">som</span>' : ""}</span></div>`).join("")}</details>` : ""}</div></details>`;
   }).join("")}</div><p class="hint">A etiqueta compara a hora prevista com a hora em que o ônibus passou. Ficam guardadas as últimas 60 viagens, e a espera vem do GPS do celular, então pode variar alguns minutos.</p>`
@@ -3321,7 +3340,7 @@ function renderModelos(){
       piores:c.tem==null ? "–" : `${mdN(c.tem)} contra ${mdN(c.alvo)} min`, maioria:c.tem==null ? "–" : `${c.tem} de ${c.alvo}`}[c.nome]);
     h += `<div class="gr"><div class="sec">Linha por linha</div>${d.linhas.map((l,i)=>{
       const ok = n => l.placar[n].criterios.filter(c=>c.ok).length, n = l.uso || "base", m = l.uso && l.placar[l.uso];
-      return mdAbre("mdl-"+i, `<span class="pt-l">${esc(l.linha)}</span>`, nome[n], m ? `Erra ${mdPct(m.melhora)} menos: ${mdN(m.erro)} contra ${mdN(m.erro_base)} min` : `${Math.max(ok("arvore"), ok("rede"))} de 6 regras cumpridas`,
+      return mdAbre("mdl-"+i, `<span class="pt-l">${esc(l.linha)}</span>`, nome[n], (nomeLinha(l.linha) ? `<span class="uma" style="display:block">${esc(nomeLinha(l.linha))}</span>` : "") + (m ? `Erra ${mdPct(m.melhora)} menos: ${mdN(m.erro)} contra ${mdN(m.erro_base)} min` : `${Math.max(ok("arvore"), ok("rede"))} de 6 regras cumpridas`),
         ["arvore","rede"].map(n=>`<div class="md-leg"><span><i style="--c:${mdCor(n)}"></i><b style="color:var(--txt)">${nome[n]}</b></span></div>` + l.placar[n].criterios.map(c=>mdBarra(nomes[c.nome], c.tem, ["dias","viagens"].includes(c.nome) ? c.alvo : 0, c.ok, val(c))).join("")).join("")
         + '<p class="hint">Cada linha troca sozinha quando um modelo cumpre as seis regras nas viagens dela, para entrar e para sair.</p>');
     }).join("")}</div>`;
@@ -3545,7 +3564,7 @@ function apFora(faixas){
 function renderAprendizado(){
   const l = ap.linha||"", d = ap.d, topo = document.getElementById("ap-topo"), corpo = document.getElementById("ap-corpo"), filtros = document.getElementById("ap-filtros");
   const sentidos = sentidosDaLinha(l), it = (apItens||[]).find(x=>x.id===ap.id);
-  porHtml(topo, `${l ? `<span class="pt-l a g">${esc(l)}</span>` : ""}<div class="c"><div class="st">${it ? "Para "+esc(fimDaLinha(it.para)) : l ? "Linha "+esc(l) : "Linhas"}</div>
+  porHtml(topo, `${l ? `<span class="pt-l a g">${esc(l)}</span>` : ""}<div class="c"><div class="st">${nomeLinha(l) ? esc(nomeLinha(l)) : it ? "Para "+esc(fimDaLinha(it.para)) : l ? "Linha "+esc(l) : "Linhas"}</div>
     <div class="meta">${d ? (d.viagens_tipo ? `${apNum(d.viagens_tipo,"viagem","viagens")} em ${apNum(d.dias, AP_TIPO_TXT[ap.tipo], AP_TIPO_PL[ap.tipo])}` : `Nenhuma viagem em ${AP_TIPO_TXT[ap.tipo]} ainda`) : ap.falha ? "" : "Lendo o que já foi visto"}</div></div>`);
   if (sentidos.length && it && !sentidos.includes(it)) sentidos.push(it);
   const bt = (on, acao, t) => `<button type="button" class="${on?"on":""}" aria-pressed="${!!on}" onclick="${acao}">${t}</button>`;
