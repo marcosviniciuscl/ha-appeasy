@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.559.0
+
+- **Mais > Rotinas mostra a viagem no mapa**, para você lembrar se foi de ônibus: o caminho do GPS por cima da rota da
+  linha, a velocidade média, o pico e o tempo. A pergunta "Você faz este caminho de ônibus?" já traz o mapa da última vez.
+- Três sinais ajudam a responder: se houve espera no ponto, se um ônibus da linha fez o mesmo caminho junto e se o tempo
+  combina com o que a linha costuma levar. Eles não mudam a chance calculada; quem decide é a sua resposta.
+- O caminho é lido do Home Assistant quando você abre a viagem e não é gravado. Depois de 10 dias, fica só a rota da linha
+  com as velocidades. Nenhuma consulta a mais à cidade.
+
 ## 0.557.0
 
 - **O App aprende as linhas que você usa e sugere o trajeto**: pelo GPS que o Home Assistant já guarda, ele reconhece as

@@ -190,6 +190,7 @@ segundo detecta embarque, passagem no ponto e chegada.
     só o que `cidade` guardou: quem consulta é a fila dela.
 49. `rotina` nunca consulta a cidade nem grava o rastro do GPS. Linha aprendida só entra em `Motor.linhas_observadas`
     na hora da rotina; quem quer as que a pessoa marcou usa `linhas_marcadas`. O trajeto só nasce do toque da pessoa.
+    `rotina.mapa` lê o rastro do HA na hora e só o devolve à tela; os sinais dele não entram em `chance`.
 
 ## Testar
 

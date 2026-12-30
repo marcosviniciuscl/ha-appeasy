@@ -375,6 +375,11 @@ class Handler(BaseHTTPRequestHandler):
         if caminho == "/api/rotina":
             eu = motor.pessoa_do_usuario(self.headers.get("X-Remote-User-Id"))
             return self._json(rotina.tela(motor, time.time(), (eu or {}).get("id")))
+        if caminho == "/api/rotina/mapa":
+            q = parse_qs(urlparse(self.path).query)
+            i = (q.get("viagem") or [""])[0]
+            d = rotina.mapa(motor, (q.get("pessoa") or [""])[0], int(i)) if i.isdigit() else None
+            return self._json(d) if d else self._erro("Esta viagem não está mais guardada.")
         if caminho == "/api/modelos":
             return self._json(modelos.tela(previsoes.notas, previsoes.resumo(), time.time(),
                                            self.motor.fuso(), motor.sigla_exib))

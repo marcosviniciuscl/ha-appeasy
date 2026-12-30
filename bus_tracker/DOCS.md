@@ -311,7 +311,20 @@ Servem todas as linhas que passam no ponto onde a pessoa sobe e depois no ponto 
 - **Mais > Rotinas**: cada viagem reconhecida, com o motivo. Nas que ficaram em dúvida, diga se foi de ônibus. Ali também se
   desliga o aprendizado de cada pessoa, o que apaga o que foi aprendido dela.
 
-O App guarda pontos, horas e chances por até 60 dias, nunca o caminho do GPS. Se o celular ficar sem posição durante a
+**Ver no mapa** mostra o caminho do GPS por cima da rota da linha, com:
+
+- **média**, da última posição no ponto até a primeira na chegada; **pico**, o trecho mais rápido entre duas posições com
+  20 s ou mais entre elas; e o tempo no caminho. O celular manda posição a cada poucos minutos, então o pico real pode ser
+  maior;
+- **ônibus junto**: um ônibus que o App já acompanhava passou pelos mesmos lugares com até 2 min de diferença, em pelo
+  menos 3 posições e 1 km. A primeira e a última posição ficam de fora. Um traço quer dizer que não havia ônibus gravado
+  nessa hora;
+- **tempo da linha**: combina se ficou entre 70% e 150% do que os ônibus costumam levar nesse trecho e horário.
+
+Esses sinais ajudam a responder, mas não mudam a chance. O caminho é lido do Home Assistant na hora, que por padrão guarda
+10 dias; depois, o mapa mostra só a rota da linha.
+
+O App guarda pontos, horas, velocidades e chances por até 60 dias, nunca o caminho do GPS. Se o celular ficar sem posição durante a
 viagem ou a espera, ela pode não ser reconhecida.
 
 ## Consultas à cidade
