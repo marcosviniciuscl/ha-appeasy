@@ -2042,7 +2042,7 @@ function renderOnibusSel(){
     if (k-i > 1){ falta = ver(`Mais ${k-i} paradas`, "verResto=true;renderOnibusSel()", " mais") + falta; i = k; }
     else falta = linha(i++) + falta;
   }
-  const bus = vivo ? `<div class="pr bus"><span class="lh"><span class="c">O ônibus está aqui</span></span></div>` : "";
+  const bus = vivo ? `<div class="pr bus"><span class="lh"><span class="c">${vivo.sem_sinal ? "Última posição do ônibus" : "O ônibus está aqui"}</span></span></div>` : "";
   const antes = !foi ? "" : verPassadas || foi < 2 ? ps.slice(0, foi).map((_,i)=>linha(i)).reverse().join("") : ver(foi+" paradas já passaram", "verPassadas=true;renderOnibusSel()", " f");
   porHtml(info, topo + `<div class="corpo"><div style="margin-top:20px">${ps.length ? falta + bus + antes : '<div class="vazio">Sem paradas previstas.</div>'}</div>
     <button class="bt sec larga" type="button" onclick="criarTrajetoNoPonto(-1)">Criar trajeto com esta linha</button></div>`);

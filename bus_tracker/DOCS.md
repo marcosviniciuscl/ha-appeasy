@@ -34,6 +34,7 @@ detalhe ficam lado a lado.
 3. Em **Linhas**, escolha quais linhas acompanhar. Toque numa delas para ver o que o App aprendeu.
 4. Em **Mais > Avisos**, diga sua velocidade a pé, a folga no ponto e o limite de avisos.
 5. Abra **Agora**. **Toque em um ônibus** no mapa para ver a rota, as paradas e o tempo até cada uma.
+   A lista sobe com o ônibus: o fim da linha no topo, o ônibus embaixo e as que já passaram depois dele.
 
 ## A tela Agora
 

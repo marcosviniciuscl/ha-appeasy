@@ -98,6 +98,7 @@ segundo detecta embarque, passagem no ponto e chegada.
     `_tick_a_bordo` calcula. Não escolha a posição de novo na tela.
     Lista do que já aconteceu mostra o mais recente em cima (pedido do dono). O que ainda vai acontecer (paradas,
     próximos ônibus, passos da rota) segue a ordem natural, e gráfico vai da esquerda para a direita.
+    Exceção pedida pelo dono: as paradas do ônibus aberto sobem (`renderOnibusSel`), com o fim da linha no topo.
     Número de linha em lista vai com o nome (`nomeEDestino()`, `linhaComNome()`): quem é novo na cidade procura pelo nome.
     Os três desenhos do mapa se escolhem numa tela só, `s-marcador` (`MK_QUAIS`). O ponto é `htmlMarcaPonto()` (`marcador_pontos`).
     O desenho do ônibus é um dos 4 de `MARCAS` (`marcador_onibus`, lista também em `store.MARCADORES`). Marcador

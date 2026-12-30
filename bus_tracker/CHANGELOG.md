@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.570.0
+
+- **Paradas do ônibus de baixo para cima**: o fim da linha no topo, o ônibus embaixo e, depois dele, as que já passaram,
+  juntas numa linha. "O ônibus está aqui" separa o que falta do que já passou.
+- **Um formato só de tempo**: "em 7 min" é quanto falta para o ônibus chegar à parada.
+- **Seu ponto em destaque** e sempre à vista. Sem viagem nem ponto aberto, vale o ponto perto de você onde ele passa.
+- No mapa, o trecho que o ônibus aberto já fez fica com a cor mais fraca.
+
 ## 0.569.0
 
 - **Botão para esconder o menu do Home Assistant**, no canto esquerdo do topo. No computador some o menu lateral; no celular,
