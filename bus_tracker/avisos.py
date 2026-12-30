@@ -80,7 +80,7 @@ def avaliar(motor):
     for t in motor.cfg.get("trajetos", []):
         pessoa = motor._pessoa(t.get("pessoa"))
         if not t.get("ativo", True) or not pessoa or not pessoa.get("ativo", True) \
-                or (motor.rastreios.get(str(t.get("id"))) or {}).get("a_bordo"):
+                or any((motor.rastreios.get(str(t.get("id"))) or {}).get(k) for k in ("a_bordo", "outro")):
             continue
         for f in (linha_parada, ultimo_onibus):
             try:

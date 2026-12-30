@@ -662,6 +662,10 @@ class Handler(BaseHTTPRequestHandler):
             motor.tratar_acao(f"{acao}|{caminho.rsplit('/', 1)[-1]}")
             return self._json({"ok": True})
 
+        if caminho.startswith("/api/era_onibus/"):
+            linha = corpo.get("linha")
+            return self._json(motor.outro.era_onibus(caminho.rsplit("/", 1)[-1], None if linha is None else str(linha)))
+
         if caminho == "/api/rotina":
             vista = corpo.get("viagem")
             if not motor._pessoa(str(corpo.get("pessoa") or "")) or not rotina.responder(

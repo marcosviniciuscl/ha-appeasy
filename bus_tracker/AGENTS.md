@@ -15,6 +15,7 @@ guia a pessoa até descer. O comportamento para o usuário está em `DOCS.md`.
 | `diario.py` | Previsto e real de cada viagem (`/data/diario.json`) |
 | `embarque.py` | Filtro de estados que calcula a chance de embarque; em teste, só grava (`/data/embarque.jsonl`) |
 | `no_onibus.py` | Com a tela aberta, pergunta se a pessoa está num ônibus e começa a viagem pelo "Sim" |
+| `outro.py` | Pessoa em outro transporte (van, carona): quando entra, quando sai e a chegada pelo ritmo do GPS |
 | `rotina.py` | Reconhece as viagens de ônibus no histórico do GPS, aprende as linhas e sugere o trajeto (`/data/rotina.json`) |
 | `tempos.py` | Tempo real por trecho (`/data/tempos.json`) |
 | `acesso.py` | Ônibus que ainda vem por fora do traçado: onde entra e em quanto tempo (`/data/acessos.json`) |
@@ -190,6 +191,9 @@ segundo detecta embarque, passagem no ponto e chegada.
     só o que `cidade` guardou: quem consulta é a fila dela.
 49. `rotina` nunca consulta a cidade nem grava o rastro do GPS. Linha aprendida só entra em `Motor.linhas_observadas`
     na hora da rotina; quem quer as que a pessoa marcou usa `linhas_marcadas`. O trajeto só nasce do toque da pessoa.
+50. Embarque exige ônibus junto ou resposta da pessoa: seguir o traçado não prova nada, van e carona fazem o mesmo caminho.
+    `r["outro"]` (`outro.py`) pausa a espera como `a_bordo`; quem pula um precisa pular o outro. Só entra com a cidade
+    respondendo, senão todo ônibus pareceria outro veículo, e não sai só porque a chance caiu: no trânsito ela cai.
 
 ## Testar
 

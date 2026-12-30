@@ -362,6 +362,11 @@ Vale qualquer ônibus que vá ao destino, não só o que estava sendo acompanhad
 Quando o ônibus passa com você no ponto, o cartão pergunta se você **pegou**. Responder é
 opcional: **Peguei** confirma na hora e **Não peguei** faz o App procurar o próximo.
 
+Se o seu GPS mostrar você em um veículo, **longe de todos os ônibus** do mapa, o App mostra **Em outro transporte** (van,
+carona ou carro; ele não sabe qual) e a chegada aproximada. Os avisos de ônibus ficam em pausa e voltam se você ficar
+5 min parado longe do destino. Se era um ônibus que a cidade não mostrou, toque em **Estou num ônibus**.
+Uma van colada num ônibus ainda pode confundir.
+
 Se o celular não mandar posição depois que o ônibus passou por você, o App pede uma em silêncio,
 no máximo 3 vezes por hora. Nada aparece no celular, e o pedido não conta na cota do Home Assistant.
 Responder ajuda: um cálculo novo, ainda em teste, compara a chance de embarque com a sua resposta.

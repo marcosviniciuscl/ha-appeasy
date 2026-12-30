@@ -365,6 +365,9 @@
   .gnt.cartao{--av:36px;--fd:var(--card)} .gnt.cartao .cx{align-items:center;gap:9px;padding:5px 14px 5px 5px;background:var(--card);color:var(--txt);white-space:nowrap;box-shadow:0 0 0 1px rgba(140,150,165,.5)}
   .gnt.cartao .fs{display:flex} .gnt.cartao .tx b{display:block;font-size:13.5px;line-height:1.2} .gnt.cartao .tx span{display:block;font-size:12px;line-height:1.25;color:var(--txt2)}
   .gnt.inicial{--av:34px} .gnt.inicial .cx{bottom:auto;top:0;transform:translate(-50%,-50%)} .gnt.inicial .cx::after,.gnt.inicial .aq{display:none} .gnt.inicial .av{border-color:#fff}
+  .gnt .car{position:absolute;z-index:2;right:-7px;bottom:-5px;width:22px;height:22px;display:grid;place-items:center;border-radius:50%;background:#6b7280;color:#fff;border:2px solid #fff} .gnt .car .ic{width:13px;height:13px;color:#fff}
+  .gnt.cartao .car{right:auto;left:29px;bottom:-3px}
+  .lh .car-g{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:12px;background:#6b7280;color:#fff} .car-g .ic{width:24px;height:24px;color:#fff}
   .gnt .et{display:flex;align-items:center;gap:5px;transform:translate(-50%,10px)} .gnt.inicial .et{transform:translate(-50%,22px)} .gnt .et .ic{width:14px;height:14px;color:var(--txt2)}
   .mk-f.p3{grid-template-columns:1fr 1fr 1.35fr} .mk-f.p3 .mk-c{height:118px} .mk-f.p3 .mk-p{top:74px} .mk-f.p3.inicial .mk-c{height:92px} .mk-f.p3.inicial .mk-p{top:32px} .mk-f.p3.cartao{grid-template-columns:1fr 1.55fr} .mk-f.p3.cartao .mk-c{height:88px} .mk-f.p3.cartao .mk-p{top:66px;transform:scale(.84)}
   .lugar i{position:absolute;width:26px;height:26px;left:-13px;top:-13px;border-radius:50%;background:var(--card);border:1px solid var(--linha);
@@ -624,6 +627,7 @@
   <symbol id="ic-cog" viewBox="0 0 24 24"><path d="M12,15.5A3.5,3.5 0 0,1 8.5,12A3.5,3.5 0 0,1 12,8.5A3.5,3.5 0 0,1 15.5,12A3.5,3.5 0 0,1 12,15.5M19.43,12.97C19.47,12.65 19.5,12.33 19.5,12C19.5,11.67 19.47,11.34 19.43,11L21.54,9.37C21.73,9.22 21.78,8.95 21.66,8.73L19.66,5.27C19.54,5.05 19.27,4.96 19.05,5.05L16.56,6.05C16.04,5.66 15.5,5.32 14.87,5.07L14.5,2.42C14.46,2.18 14.25,2 14,2H10C9.75,2 9.54,2.18 9.5,2.42L9.13,5.07C8.5,5.32 7.96,5.66 7.44,6.05L4.95,5.05C4.73,4.96 4.46,5.05 4.34,5.27L2.34,8.73C2.21,8.95 2.27,9.22 2.46,9.37L4.57,11C4.53,11.34 4.5,11.67 4.5,12C4.5,12.33 4.53,12.65 4.57,12.97L2.46,14.63C2.27,14.78 2.21,15.05 2.34,15.27L4.34,18.73C4.46,18.95 4.73,19.03 4.95,18.95L7.44,17.94C7.96,18.34 8.5,18.68 9.13,18.93L9.5,21.58C9.54,21.82 9.75,22 10,22H14C14.25,22 14.46,21.82 14.5,21.58L14.87,18.93C15.5,18.67 16.04,18.34 16.56,17.94L19.05,18.95C19.27,19.03 19.54,18.95 19.66,18.73L21.66,15.27C21.78,15.05 21.73,14.78 21.54,14.63L19.43,12.97Z"/></symbol>
   <symbol id="ic-marker" viewBox="0 0 24 24"><path d="M12,2C8.13,2 5,5.13 5,9C5,14.25 12,22 12,22C12,22 19,14.25 19,9C19,5.13 15.87,2 12,2M12,11.5A2.5,2.5 0 1,1 12,6.5A2.5,2.5 0 0,1 12,11.5Z"/></symbol>
   <symbol id="ic-close" viewBox="0 0 24 24"><path d="M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z"/></symbol>
+  <symbol id="ic-car" viewBox="0 0 24 24"><path d="M5 11l1.5-4.5h11L19 11m-1.5 5a1.5 1.5 0 0 1-1.5-1.5 1.5 1.5 0 0 1 1.5-1.5 1.5 1.5 0 0 1 1.5 1.5 1.5 1.5 0 0 1-1.5 1.5m-11 0A1.5 1.5 0 0 1 5 14.500 1.5 1.5 0 0 1 6.500 13 1.5 1.5 0 0 1 8 14.500 1.5 1.5 0 0 1 6.500 16M18.920 6c-.200-.580-.760-1-1.420-1h-11c-.660 0-1.220.420-1.420 1L3 12v8a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-1h12v1a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-8l-2.080-6z"/></symbol>
   <symbol id="ic-walk" viewBox="0 0 24 24"><path d="M14.12,10H19V8.2H15.38L13.38,4.87C13.08,4.37 12.54,4.03 11.92,4.03C11.74,4.03 11.58,4.06 11.42,4.11L6,5.8V11H7.8V7.33L9.91,6.67L6,22H7.8L10.67,13.89L13,17V22H14.8V15.59L12.31,11.05L13.04,8.18M12,4.5A2,2 0 0,0 14,2.5A2,2 0 0,0 12,0.5A2,2 0 0,0 10,2.5A2,2 0 0,0 12,4.5Z"/></symbol>
   <symbol id="ic-clock" viewBox="0 0 24 24"><path d="M12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12.5,7V12.25L17,14.92L16.25,16.15L11,13V7H12.5Z"/></symbol>
   <symbol id="ic-home" viewBox="0 0 24 24"><path d="M10,20V14H14V20H19V12H22L12,3L2,12H5V20H10Z"/></symbol>
@@ -1352,6 +1356,7 @@ function situacaoTrajeto(t){
   const v = viagens().find(x=>x.id===String(t.id)), live = trajetosLive.find(x=>String(x.id)===String(t.id))||{};
   if (v && !v.semHora){
     if (v.estado==="bordo") return {txt:"No ônibus", on:1};
+    if (v.estado==="outro") return {txt:"Em outro transporte", on:1};
     if (v.estado==="pergunta") return {txt:"Pegou o ônibus?", on:1};
     if (v.estado==="procurando") return {txt:"Procurando ônibus", on:1};
     const h = horasDa(v), foi = v.noPonto || (v.r && ["indo","ponto","chegando"].includes(v.r.fase));
@@ -1528,7 +1533,7 @@ function htmlPessoas(ps, desenho, casa, nomear=true, baixo=false){
   const nomes = esc(juntarNomes(ps.map(p=>p.nome))), txt = ps.length > 1 && casa ? "Em casa" : nomes;
   const onde = casa ? "Em casa" : idadePessoa([...ps].sort((a,b)=>(b.idade_s||0)-(a.idade_s||0))[0]);
   return `<div class="gnt ${desenho}${baixo ? " baixo" : ""} g${corPessoa(ps[0].id)}"><i class="aq"></i><div class="cx">${desenho==="cartao"
-    ? `<span class="fs">${rostos}</span><span class="tx"><b>${nomes}</b>${onde ? `<span>${onde}</span>` : ""}</span>` : rostos}</div>${
+    ? `<span class="fs">${rostos}</span><span class="tx"><b>${nomes}</b>${onde ? `<span>${onde}</span>` : ""}</span>` : rostos}${ps.some(p=>p.outro) ? `<span class="car">${ic("car")}</span>` : ""}</div>${
     desenho!=="cartao" && (nomear || casa) ? `<span class="et">${casa ? ic("home") : ""}${txt}</span>` : ""}</div>`;
 }
 function desenharPessoas(){
@@ -1546,7 +1551,7 @@ function desenharPessoas(){
     const xy = mapa.latLngToLayerPoint(pos), pt = pontoDaViagem && mapa.latLngToLayerPoint(pontoDaViagem), dy = pt ? xy.y-pt.y : 0;
     const baixo = desenho!=="inicial" && dy > 12 && dy < 76 && Math.abs(pt.x-xy.x) < (desenho==="cartao" ? 90 : 42);
     const html = htmlPessoas(ps, desenho, casa, (mapaD.lugares||[]).length > 1, baixo);
-    const pop = ps.map(p=>popIco(esc(p.nome), p.idade_s==null ? "" : "Posição de "+(p.idade_s<90 ? "agora" : fmtIdade(p.idade_s)+" atrás"))).join("<br>");
+    const pop = ps.map(p=>popIco(esc(p.nome), (p.outro ? "Em outro transporte. " : "")+(p.idade_s==null ? "" : "Posição de "+(p.idade_s<90 ? "agora" : fmtIdade(p.idade_s)+" atrás")))).join("<br>");
     vistos.add(k); casaCoberta = casaCoberta || casa;
     const e = mkPessoas[k] || (mkPessoas[k] = {mk:L.marker(pos, {bubblingMouseEvents:false, zIndexOffset:200}).bindPopup("").addTo(camadaPessoas)});
     e.mk.getPopup().options.offset = [0, desenho==="inicial" ? -14 : -48];
@@ -1962,12 +1967,12 @@ function viagens(){
   trajetosLive.forEach(t=>{
     const r = rastreiosLive.find(x=>String(x.trajeto_id)===String(t.id)), semHora = !(t.horarios||[]).length;
     if (!r && (t.chegou || t.encerrada || t.fora_do_horario || t.longe || t.perto_destino || (!semHora && !t.agora) || (semHora && !t.bus_id))) return;
-    const bordo = !!(r && r.a_bordo), pergunta = !!(r && r.passou && !r.bus_id && !bordo);
-    const bus_id = bordo ? r.bus_id : pergunta ? null : (r && r.bus_id) || t.bus_id;
+    const bordo = !!(r && r.a_bordo), outro = !!(r && r.outro && !bordo), pergunta = !!(r && r.passou && !r.bus_id && !bordo && !outro);
+    const bus_id = bordo ? r.bus_id : pergunta || outro ? null : (r && r.bus_id) || t.bus_id;
     const b = bordo || !bus_id ? null : (t.onibus||[]).find(x=>String(x.id)===String(bus_id)) || null;
     vs.push({id:String(t.id), t, r, b, bus_id, semHora:semHora && !r, noPonto:!!(t.ponto && t.ponto.dist_m <= PONTO_M),
-      estado: bordo ? "bordo" : pergunta ? "pergunta" : b ? "espera" : "procurando",
-      peso: (pergunta ? 0 : bordo ? 1 : r ? 2 : semHora ? 4 : 3) + (minha && t.pessoa !== minha ? 10 : 0)});
+      estado: bordo ? "bordo" : outro ? "outro" : pergunta ? "pergunta" : b ? "espera" : "procurando",
+      peso: (pergunta ? 0 : bordo || outro ? 1 : r ? 2 : semHora ? 4 : 3) + (minha && t.pessoa !== minha ? 10 : 0)});
   });
   return vs.sort((a,b)=>a.peso-b.peso);
 }
@@ -2094,6 +2099,19 @@ function caixaErro(){
     + '<div class="bts"><button class="bt sec" type="button" onclick="tentarAgora(this)">Tentar agora</button></div><p class="hint">O app tenta de novo sozinho.</p>';
 }
 async function tentarAgora(b){ b.disabled = true; b.textContent = "Tentando…"; await carregarMapa(); document.getElementById("pt-conteudo")._h = null; renderPontos(); }
+/* em outro transporte, mas era um ônibus que a cidade não mostrou: o app segue pelo traçado da linha */
+let outroEscolhe = null, outroIndo = false, outroErro = null;
+const erroEra = k => outroErro && outroErro.k===k ? `<p class="meta" role="alert">${esc(outroErro.txt)}</p>` : "";
+const botaoEra = (k, linha, txt, sec) => `<button class="bt${sec ? " sec" : ""}" type="button"${outroIndo ? " disabled" : ""} onclick="eraOnibus(${esc(JSON.stringify(k))},${esc(JSON.stringify(linha))})">${outroIndo && sec ? "Enviando…" : txt}</button>`;
+async function eraOnibus(k, linha){
+  if (outroIndo) return;
+  outroIndo = true; outroErro = null; renderPontos();
+  let r; try { r = await api("/api/era_onibus/"+encodeURIComponent(k), {linha}); } catch(e){ r = {}; }
+  outroEscolhe = r.escolher ? {k, linhas:r.escolher} : null;
+  if (!r.ok) outroErro = {k, txt:r.erro || "Não consegui falar com o app. Toque de novo."};
+  else if (!r.escolher) await carregarMapa();
+  outroIndo = false; renderPontos();
+}
 function htmlViagem(v){
   const {t, r, b} = v, linha = v.estado==="bordo" ? r.linha : v.estado==="pergunta" ? r.passou.linha : b ? b.linha : t.linha;
   const quem = quemE(v), para = destinoDe(v);
@@ -2126,6 +2144,14 @@ function htmlViagem(v){
       <div class="bts">${contato && !r.contato ? botaoResposta(v,"AVISAR","Avisar "+contato) : ""}${botaoDesci(v)}</div>${erro}
       ${(r.proximas||[]).length ? `<div class="sec">Próximas paradas</div>${r.proximas.map((p,i)=>`<div class="pr"><div class="lh"><span class="c">${esc(ruaComNumero(p.nome))}</span><span class="fim">${
         p.eta_min < 1 ? "agora" : Math.round(p.eta_min)+" min"}</span></div>${i===r.faltam-1 ? '<div class="meta">Desça aqui</div>' : ""}</div>`).join("")}` : ""}`;
+  }
+  if (v.estado === "outro"){
+    const fim = r.outro.chega_ts, onde = para ? "Em "+esc(para)+". " : "", linhas = outroEscolhe && outroEscolhe.k===r.chave ? outroEscolhe.linhas : null;
+    const cabO = `<div class="lh"><span class="car-g">${ic("car")}</span><span class="c cab-l"><b class="nl">${quem ? esc(quem)+" está" : "Você está"} em outro transporte</b><span class="meta uma">Van, carona ou carro</span></span></div>`;
+    if (linhas) return cabO + `<div class="hero md">Em qual linha você está?</div><div class="bts">${linhas.map(l=>botaoEra(r.chave, l, esc(l))).join("")}<button class="bt sec" type="button" onclick="outroEscolhe=null;renderPontos()">Cancelar</button></div>${erroEra(r.chave)}`;
+    return cabO + (fim ? `<div class="hero">Chega às ${fmtHora(fim)}</div><p class="meta sub">${onde}Hora aproximada, pelo ritmo do GPS.</p>` : `<div class="hero md">A caminho</div><p class="meta sub">${onde}Ainda sem hora de chegada.</p>`)
+      + caixa("bus", `Os avisos de ônibus estão em pausa. Eles voltam se ${quem ? esc(quem) : "você"} parar no caminho.`)
+      + (quem ? "" : `<div class="bts">${botaoEra(r.chave, null, "Estou num ônibus", true)}</div>${erroEra(r.chave)}`) + erro + (quem ? "" : parar);
   }
   if (v.estado === "procurando"){
     // o texto é o mesmo do cartão no celular: a primeira frase é o título
@@ -2164,9 +2190,9 @@ function proximoDepois(v, passa){
 }
 function linhaViagem(v){
   const l = v.estado==="bordo" ? v.r.linha : v.b ? v.b.linha : v.t.linha, h = v.b && horasDa(v);
-  const dir = v.estado==="bordo" ? (v.r.chega_ts ? "desce às "+fmtHora(v.r.chega_ts) : "no ônibus") : v.estado==="pergunta" ? "pegou?"
+  const dir = v.estado==="bordo" ? (v.r.chega_ts ? "desce às "+fmtHora(v.r.chega_ts) : "no ônibus") : v.estado==="outro" ? (v.r.outro.chega_ts ? "chega às "+fmtHora(v.r.outro.chega_ts) : "em outro transporte") : v.estado==="pergunta" ? "pegou?"
     : !h ? "procurando" : v.noPonto ? daquiA(h.passa,"passa em","passa agora","passa às") : daquiA(h.sair,"sair em","sair agora","sair às");
-  return `<button type="button" class="li" onclick="abrirViagem('${esc(v.id)}')">${l ? `<span class="pt-l">${esc(l)}</span>` : ic("bus")}
+  return `<button type="button" class="li" onclick="abrirViagem('${esc(v.id)}')">${v.estado==="outro" ? ic("car") : l ? `<span class="pt-l">${esc(l)}</span>` : ic("bus")}
     <span class="c"><b>${esc(v.t.pessoa)}</b>${l && nomeLinha(l) ? `<span class="meta uma">${esc(nomeLinha(l))}</span>` : ""}<span class="meta">${destinoDe(v) ? "Para "+esc(destinoDe(v)) : ""}</span></span><span class="fim" style="font-weight:650;font-size:14px">${dir}</span></button>`;
 }
 /* enquadra a viagem quando ela aparece ou muda de fase, a não ser que a pessoa tenha mexido no mapa */
@@ -2251,7 +2277,7 @@ function atualizarPontos(){
   if (document.hidden || document.body.dataset.tab !== "mapa" || !pontosVisiveis()) return;
   // com viagem aberta a lista fica embaixo: basta 1 vez por minuto; a bordo e na pergunta ela nem aparece
   const v = pontoSel ? null : viagemAberta();
-  if (v && (v.estado === "bordo" || v.estado === "pergunta")) return;
+  if (v && ["bordo","pergunta","outro"].includes(v.estado)) return;
   if ((v || painelMinimizado(painelPontos())) && ++pontosVez % 3) return;
   carregarPontos();
 }
@@ -2405,7 +2431,7 @@ const htmlComeco = () => `<h1 class="tt">Vamos deixar pronto</h1><p class="meta 
 function htmlAgora(v){
   const outras = viagens().filter(x=>!v || x.id!==v.id), compactas = outras.map(linhaViagem).join("");
   if (!v) return (semDados() ? caixaErro() : "") + htmlPontos("") + (compactas ? `<div class="sec">Outros trajetos agora</div>${compactas}` : "");
-  const so = v.estado === "bordo" || v.estado === "pergunta";
+  const so = ["bordo","pergunta","outro"].includes(v.estado);
   return htmlViagem(v) + `<div class="corpo">${compactas ? `<div class="sec">Outros trajetos agora</div>${compactas}` : ""}${so ? "" : htmlPontos(v.b ? v.b.linha : "", true)}</div>`;
 }
 /* o próximo trajeto de hoje, para quem abre fora de hora */

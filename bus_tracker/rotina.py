@@ -137,6 +137,21 @@ def esquecer(pid):
     _salvar()
 
 
+def _em_outro(p, v):
+    """Mais da metade da viagem `v` foi num trecho que o app viu em outro transporte?"""
+    return any(min(v["f"], f) - max(v["i"], i) > (v["f"] - v["i"]) / 2 for i, f in p.get("fora", []))
+
+
+def fora_do_onibus(pid, ini, fim):
+    """De `ini` a `fim` a pessoa estava em outro transporte: não ensina linha nenhuma."""
+    _conferir_cidade()
+    with _lock:
+        p = _pessoa(pid)
+        p["fora"] = [x for x in p.get("fora", []) if x[1] > fim - GUARDAR_DIAS * DIA] + [[round(ini), round(fim)]]
+        p["viagens"] = [v for v in p["viagens"] if not _em_outro(p, v)]
+    _salvar()
+
+
 # --------------------------------------------------------- 1. deslocamentos
 def limpos(fixes):
     """Leituras utilizáveis, em ordem, sem repetir o lugar."""
@@ -337,6 +352,7 @@ def ler(pessoa, agora, tz):
     with _lock:
         if _d["pessoas"].get(pid) is not p:
             return 0                         # desligou o aprendizado enquanto lia
+        novas = [v for v in novas if not _em_outro(p, v)]
         dias = {datetime.fromtimestamp(f.ts, tz).date().isoformat() for f in fixes}
         corte = datetime.fromtimestamp(velho, tz).date().isoformat()
         p.update(lido=round(agora), ate=ate, dias=sorted(d for d in dias | set(p["dias"]) if d >= corte),

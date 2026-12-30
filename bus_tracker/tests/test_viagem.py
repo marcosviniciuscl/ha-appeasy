@@ -705,7 +705,7 @@ def test_onibus_congelado_no_mapa_nao_encerra_a_viagem(mundo, gps_s):
     assert any(a for a, _, _ in vistos) and any(e for _, e, _ in vistos)
     assert all(b is None for a, e, b in vistos if a or e)
     msgs = " ".join(x["msg"] for x in m.motor.log)
-    assert "sem sinal novo" in msgs or "pelo traçado" in msgs
+    assert "sem sinal novo" in msgs
     assert "saiu do ônibus" not in msgs
     assert m.titulos().count("🔔 Prepare-se para descer") <= 1
     assert m.titulos().count("🏁 Chegando ao destino") == 1

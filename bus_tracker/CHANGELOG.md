@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.558.0
+
+- **Van, carona ou carro não vira mais ônibus**: antes, bastava andar pelo caminho de uma linha para o App dizer que você
+  estava nela, mesmo sem nenhum ônibus por perto. Agora o embarque só é confirmado quando o seu GPS bate com o de um
+  ônibus do mapa ou quando você confirma.
+- **Em outro transporte**: quando a chance de estar em outro veículo chega a 95%, longe de todos os ônibus, a tela mostra
+  isso com a chegada aproximada, e o marcador da pessoa ganha um carrinho. Andar a pé não conta.
+- Os avisos de ônibus ficam em pausa e voltam se a pessoa ficar 5 min parada longe do destino.
+- **Estou num ônibus** corrige quando a cidade não mostrou o ônibus: o App segue pelo caminho da linha.
+- O trecho em outro transporte não conta como uso da linha em **Mais > Rotinas**.
+
 ## 0.557.0
 
 - **O App aprende as linhas que você usa e sugere o trajeto**: pelo GPS que o Home Assistant já guarda, ele reconhece as

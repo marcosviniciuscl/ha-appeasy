@@ -239,27 +239,6 @@ def mesmo_rumo(fixes, trilha, em_veiculo):
                               geo.bearing((ant.lat, ant.lon), (ult.lat, ult.lon))) <= 60
 
 
-def segue_rota(fixes, rota, s_dest=None):
-    """A pessoa anda pelo traçado da linha, no sentido certo, como veículo?
-
-    Reserva para quando o ônibus não aparece na API. É exigente de propósito:
-    três posições seguidas em cima do traçado, sempre avançando.
-    """
-    ult = fixes[-3:]
-    if len(ult) < 3:
-        return False
-    s = []
-    for f in ult:
-        s_f, off = rota.projetar((f.lat, f.lon))
-        if off > 60 + min(f.acc or 0, 40):
-            return False
-        s.append(s_f)
-    andou, dt = s[-1] - s[0], ult[-1].ts - ult[0].ts
-    if not s[0] < s[1] < s[2] or andou < 800 or andou / max(dt, 1) * 3.6 < 10:
-        return False
-    return s_dest is None or s[-1] < s_dest
-
-
 def passou_perto(fixes, destino, raio_m):
     """A última posição (ou o caminho desde a anterior) passou pelo destino?"""
     if not fixes:

@@ -22,6 +22,7 @@ import guardado
 import ha
 import modelos
 import no_onibus
+from outro import OutroTransporte
 import percurso
 import previsoes
 import rotas as rotas_ruas
@@ -251,6 +252,7 @@ class Motor:
         self._pedidos_gps = {}    # pessoa_id -> [ts] pedidos de posição da última hora
         self.desfazer = {}        # chave -> viagem que o "Já desci" encerrou, por VOLTAR_S
         self.no_onibus = no_onibus.NoOnibus(self)     # a pergunta da tela
+        self.outro = OutroTransporte(self)      # van, carona ou carro
         self._fotos = {}          # entidade de localização -> endereço da foto no HA
         self._usuarios = {}       # usuário do HA -> entidades de localização dele
         self._limpezas = []       # [pessoa_id, tag, ts] que falharam e serão refeitas
@@ -1944,6 +1946,7 @@ class Motor:
             else:
                 self.registrar(f"Viagem retomada: linha {r['linha']}, "
                                + ("a bordo" if r.get("a_bordo") else
+                                  "em outro transporte" if r.get("outro") else
                                   f"veículo {r['bus_id']}" if r["bus_id"] else "procurando ônibus"))
 
     # ------------------------------------------------- horário do trajeto
@@ -2173,7 +2176,7 @@ class Motor:
             trilha = trilhas[b["id"]]
             m = viagem.trecho_junto(fixes, trilha)
             if not m and (viagem.mesmo_rumo(fixes, trilha, em_veiculo)
-                          or self._seguiu_do_ponto(t, b["id"], fixes[-1], trilha)):
+                          or self._seguiu_do_ponto(t, b["id"], fixes[-1], trilha, its[b["cod_it"]][0])):
                 m = 1.0
             if m and (melhor is None or m > melhor[0]):
                 melhor = (m, b)
@@ -2181,19 +2184,19 @@ class Motor:
             b = melhor[1]
             return {"linha": b["linha"], "bus_id": b["id"], "cod_it": b["cod_it"],
                     "destino": destino}
-        for cod_it, (rota, s_dest, linha) in its.items():
-            if viagem.segue_rota(fixes, rota, s_dest):
-                return {"linha": linha, "bus_id": None, "cod_it": cod_it, "destino": destino}
+        # seguir o traçado sem ônibus junto não basta: van e carona fazem o mesmo caminho
         return None
 
-    def _seguiu_do_ponto(self, t, bus_id, fix, trilha):
+    def _seguiu_do_ponto(self, t, bus_id, fix, trilha, rota):
         """A pessoa estava no ponto quando este ônibus passou e agora está longe
-        dali, junto dele. Basta uma posição: no iPhone a segunda pode demorar 5 min."""
+        dali, junto dele. Basta uma posição: no iPhone a segunda pode demorar 5 min.
+
+        Se a cidade parou de atualizar o ônibus, vale ela ter seguido pela rota dele."""
         r = self.rastreios.get(str(t.get("id"))) or {}
         p = r.get("passou")
         return bool(p and p["bus_id"] == bus_id and 0 < fix.ts - p["ts"] < 900
                     and geo.haversine((fix.lat, fix.lon), (p["lat"], p["lon"])) >= 300
-                    and viagem.junto(trilha, fix))
+                    and (viagem.junto(trilha, fix) or viagem.onibus_sem_sinal(trilha, fix, rota)))
 
     def _filtro_em_paralelo(self, t, pessoa, r):
         """Roda o filtro de `embarque` ao lado das regras. Só grava e pede GPS: não decide nada."""
@@ -2217,7 +2220,9 @@ class Motor:
         if embarque.anotar(f, fixes, trilhas, est, agora):
             self.registrar(f"Filtro (em teste): {pessoa['nome']} teria embarcado no veículo "
                            f"{est['bus']}, chance de {est['embarcou']:.0%}")
-        if not r.get("a_bordo"):      # mesmo com o filtro certo: quem começa a viagem são as regras
+        if not r.get("a_bordo"):
+            self.outro.conferir(pessoa, r, fixes, trilhas, hist)
+        if not r.get("a_bordo") and not r.get("outro"):      # mesmo com o filtro certo: quem começa a viagem são as regras
             feitos = self._pedidos_gps.get(pessoa["id"]) or []
             if embarque.hora_de_pedir(fixes[-1], trilhas, feitos, agora):
                 self._pedir_gps(pessoa, f)
@@ -2256,6 +2261,7 @@ class Motor:
             if not r or r.get("bordo_ts"):
                 return
             fixes = self.fixes.get(pessoa["id"]) or []
+            r.pop("outro", None)
             r.update(a_bordo=True, bordo_ts=time.time(), linha=emb["linha"],
                      bus_id=emb["bus_id"], cod_it=emb["cod_it"], destino=pos,
                      destino_nome=d.get("nome") or "",
@@ -2279,8 +2285,8 @@ class Motor:
         for t in self.cfg.get("trajetos", []):
             chave = str(t.get("id"))
             r = self.rastreios.get(chave)
-            if chave not in ativos or (r and r.get("a_bordo")):
-                continue   # a bordo: quem cuida é o tick do rastreio
+            if chave not in ativos or (r and (r.get("a_bordo") or r.get("outro"))):
+                continue   # a bordo ou em outro transporte: quem cuida é o tick do rastreio
             pessoa = self._pessoa(t.get("pessoa"))
             if not pessoa or not pessoa.get("ativo", True):
                 self.parar_rastreio(chave, "pessoa desligada")
@@ -2676,7 +2682,8 @@ class Motor:
             "channel": "Bus Tracker",
             "alert_once": not som,             # Android
             "sticky": True,                    # Android: mantém ao tocar
-            "notification_icon": "mdi:walk" if fase in ("preparar", "sair", "indo", "correr") else "mdi:bus",
+            "notification_icon": "mdi:walk" if fase in ("preparar", "sair", "indo", "correr") else
+                                 "mdi:car" if fase == "outro" else "mdi:bus",
             "notification_icon_color": cor,    # iOS
             "color": cor,                      # Android
             "actions": [{"action": a, "title": n} for a, n in
@@ -2805,6 +2812,7 @@ class Motor:
             return False
         self.no_onibus.terminou(r)
         pessoa = self._pessoa(r.get("pessoa_id"))
+        self.outro.terminou(pessoa, r)
         if pessoa:
             self._limpar_alerta(pessoa, r)
             if r.get("fase") and not manter_cartao:
@@ -2859,6 +2867,9 @@ class Motor:
         if emb:
             self.marcar_embarque(t, pessoa, emb)
             self._tick_a_bordo(pessoa, r)
+            return
+        if r.get("outro"):
+            self.outro.tick(pessoa, t, r)
             return
         if r.get("ponto") and not r.get("passou"):
             with self.lock:
@@ -3291,7 +3302,8 @@ class Motor:
                                 "lat": pos[0], "lon": pos[1],
                                 # muda com a foto: é a versão no endereço dela, para o cache
                                 "foto": hashlib.md5(foto.encode()).hexdigest()[:8] if foto else "",
-                                "idade_s": None if idade_gps is None else round(idade_gps)}
+                                "idade_s": None if idade_gps is None else round(idade_gps),
+                                "outro": any(r.get("outro") and r.get("pessoa_id") == pid for r in rastreios)}
         trajetos = []
         for t in self.cfg.get("trajetos", []) + [r["avulsa"] for r in rastreios if r.get("avulsa")]:
             if not t.get("ativo", True):
@@ -3309,7 +3321,8 @@ class Motor:
                 info["rota"], info["feito"] = self._rota_da_viagem(info)
                 info["a_bordo"] = bool((self.rastreios.get(str(t.get("id"))) or {}).get("a_bordo"))
                 info["encerrada"] = self._viagem_encerrada(t)
-                if info["a_bordo"] or info["encerrada"]:
+                em_outro = bool((self.rastreios.get(str(t.get("id"))) or {}).get("outro"))
+                if info["a_bordo"] or info["encerrada"] or em_outro:
                     # já embarcou ou já terminou: não há ponto de embarque a mostrar
                     info["bus_id"], info["bus_ids"] = None, []
                     if not info["a_bordo"]:
