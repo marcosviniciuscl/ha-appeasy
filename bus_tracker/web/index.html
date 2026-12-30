@@ -51,7 +51,10 @@
          border-bottom:1px solid var(--linha);font-size:13px;font-weight:600;white-space:nowrap}
   header .info{display:inline-flex;align-items:center;gap:6px}
   header .info .ic{width:16px;height:16px;color:var(--txt2)}
+  #hdr-menu{width:44px;height:44px;margin:0 -8px 0 -14px;border:0;padding:0;background:none;display:grid;place-items:center;cursor:pointer;flex:none}
+  #hdr-menu[hidden]{display:none} #hdr-menu .ic{width:22px;height:22px;color:var(--txt)}
   .status{margin-left:auto;display:flex;align-items:center;gap:14px}
+  @media (max-width:359px){ header,.status{gap:8px!important} }
   .status .ruim{color:var(--erro)}
   .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:6px;flex:none}
   .dot.off{background:var(--erro)} .dot.nada{background:var(--txt2)}
@@ -675,12 +678,17 @@
   <symbol id="ic-nuv" viewBox="0 0 24 24"><path d="M6,19A5,5 0 0,1 1,14A5,5 0 0,1 6,9C7,6.65 9.3,5 12,5C15.43,5 18.24,7.66 18.5,11.03L19,11A4,4 0 0,1 23,15A4,4 0 0,1 19,19H6Z"/></symbol>
   <symbol id="ic-flag" viewBox="0 0 24 24"><path d="M14.4,6L14,4H5V21H7V14H12.6L13,16H20V6H14.4Z"/></symbol>
 </svg>
+<svg style="display:none" aria-hidden="true">
+  <symbol id="ic-menu" viewBox="0 0 24 24"><path d="M3,6H21V8H3V6M3,11H21V13H3V11M3,16H21V18H3V16Z"/></symbol>
+  <symbol id="ic-recolhe" viewBox="0 0 24 24"><path d="M21,15.61L19.59,17L14.58,12L19.59,7L21,8.39L17.44,12L21,15.61M3,6H16V8H3V6M3,13V11H13V13H3M3,18V16H16V18H3Z"/></symbol>
+</svg>
 <datalist id="dl-linhas"></datalist>
 <datalist id="dl-destinos"></datalist>
 <datalist id="dl-notify"></datalist>
 <datalist id="dl-entidades"></datalist>
 
 <header>
+  <button id="hdr-menu" type="button" hidden onclick="menuHA.toca()"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-recolhe"/></svg></button>
   <span class="info"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-bus"/></svg><span id="m-onibus">0 ônibus</span></span>
   <span class="info"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-account"/></svg><span id="m-pessoas">0 pessoas</span></span>
   <div class="status">
@@ -903,6 +911,36 @@ let paradasLayer, areaD = [], areaChave = null, areaTimer = null, mapaMexido = f
 let rotaPassos = null, rotaLayer, rotaDest = null, rotaD = null, rotaSel = null, rotaSair = null, rotaSeq = 0, rotaErro = false;
 let marcandoRota = false;
 
+/* ------------------------------------------------ menu do Home Assistant */
+/* O painel do HA escuta mensagens do iframe (ha-panel-app.ts). Ao assinar, ele responde com "properties":
+   é a prova de que estamos dentro dele, e só então o botão aparece. kioskMode esconde o menu lateral e a
+   barra do topo; ao sair do App o próprio HA os traz de volta. A escolha é de cada aparelho. */
+const menuHA = {
+  tem:false, estreito:false, some:false,
+  diz(tipo, d={}){ if (window.parent !== window) window.parent.postMessage({type:"home-assistant/"+tipo, ...d}, location.origin); },
+  assina(){ this.diz("subscribe-properties", this.some ? {kioskMode:true} : {}); },
+  comeca(){ try { this.some = localStorage.getItem("bt_menu_ha") === "0"; } catch(e){} this.assina(); },
+  ouve(e){
+    const d = e.data;
+    if (window.parent === window || e.source !== window.parent || !d || d.type !== "home-assistant/properties") return;
+    this.tem = true; this.estreito = !!d.narrow; this.desenha();
+  },
+  muda(some){
+    this.some = some;
+    try { localStorage.setItem("bt_menu_ha", some ? "0" : "1"); } catch(e){}
+    if (!some) this.diz("unsubscribe-properties");   // só a saída do quiosque; assina de novo para seguir a largura
+    this.assina(); this.desenha();
+  },
+  /* no celular, com a barra escondida, o toque só abre o menu por cima: a barra volta pela chave em Mais */
+  toca(){ if (this.some && this.estreito) this.diz("toggle-menu"); else this.muda(!this.some); },
+  desenha(){
+    const b = document.getElementById("hdr-menu"), n = this.some ? "Mostrar o menu do Home Assistant" : "Esconder o menu do Home Assistant";
+    b.hidden = !this.tem; b.title = n; b.setAttribute("aria-label", n);
+    b.querySelector("use").setAttribute("href", this.some ? "#ic-menu" : "#ic-recolhe");
+    if (document.body.dataset.aba === "mais") renderMais();
+  }};
+window.addEventListener("message", e=>menuHA.ouve(e)); menuHA.comeca();
+
 /* ------------------------------------------------ navegação */
 /* 4 abas. Cada uma tem uma tela de lista; as outras telas são detalhes dela.
    No celular aparece uma por vez; no computador, a lista e o detalhe lado a lado. */
@@ -1033,6 +1071,7 @@ function renderMais(){
     <div class="sec">O app</div><div class="gr">
       ${li("map", "Desenhos no mapa", "Ônibus, pessoas e pontos", "marcador")}
       ${li("cid", "Cidade e consultas", esc(((est.cidade||{}).nome||"Escolher a cidade").replace(/ \([A-Z]{2}\)$/, ""))+(maisD.consultas||""), "cidade")}
+      ${menuHA.tem ? `<div class="li">${ic("menu")}<span class="c"><b>Esconder o menu do HA</b><span class="meta">Só neste aparelho</span></span><button type="button" class="sw" role="switch" aria-checked="${menuHA.some}" aria-label="Esconder o menu do Home Assistant" onclick="menuHA.muda(!menuHA.some)"></button></div>` : ""}
       ${li("log", "Atividade", (e=>e ? apNum(e,"erro recente","erros recentes") : "Nenhum erro recente")(logD.filter(x=>LOG_ERRO.test(x.msg)).length), "atividade")}
       <button type="button" class="li" onclick="iniAbrir('rever')">${ic("flag")}<span class="c"><b>Rever o começo</b><span class="meta">Casa, celular, trajeto e como o app funciona</span></span><span class="ir">${ic("ir")}</span></button></div>`);
 }

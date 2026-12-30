@@ -244,3 +244,5 @@ Pelo Ingress: `/api/log` (atividade), `/api/diario` (viagens passadas), `/api/ap
 O Home Assistant instala o que está na `main`. Cada versão muda `version` em
 `config.yaml` e o `CHANGELOG.md`, e o `DOCS.md` se o uso mudar. Publicar na `main`
 depende do ok do dono.
+49. O menu do HA some pelo `kioskMode` que o painel do HA oferece ao iframe (`menuHA`), nunca mexendo no DOM de fora. O botão só
+    aparece depois da resposta `home-assistant/properties`. A escolha é de cada aparelho (`localStorage`), não vai para `store`.

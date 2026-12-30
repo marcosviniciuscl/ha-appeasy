@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.569.0
+
+- **Botão para esconder o menu do Home Assistant**, no canto esquerdo do topo. No computador some o menu lateral; no celular,
+  a barra "☰ Bus Tracker". O mesmo botão mostra de novo.
+- No celular, com a barra escondida, o botão abre o menu do Home Assistant por cima do App. A barra volta em
+  **Mais > Esconder o menu do HA**.
+- A escolha vale só no aparelho em que foi feita. Ao sair do App, o menu volta sozinho.
+
 ## 0.568.0
 
 - **A 085 para o aeroporto passa por cima do viaduto**: a cidade divide essa viagem em várias variações com o mesmo desenho

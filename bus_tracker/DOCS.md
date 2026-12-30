@@ -55,6 +55,15 @@ posição nova. Se a cidade parar de responder, o topo mostra **sem dados** e de
 Os dois botões do mapa são **Ver todos os ônibus** e **Onde estou**, que também volta para a lista perto
 de você. O tema claro ou escuro, inclusive do mapa, segue o do aparelho.
 
+### Esconder o menu do Home Assistant
+
+O botão no canto esquerdo do topo esconde o menu lateral do Home Assistant enquanto o App está aberto. No celular, some a
+barra com o nome do App. Toque de novo para mostrar: no computador o menu volta ao lugar, e no celular ele abre por cima do
+App. Para a barra do celular voltar de vez, desligue **Mais > Esconder o menu do HA**.
+
+A escolha fica guardada em cada aparelho. Ao sair do App, o Home Assistant mostra o menu de novo. O botão não aparece quando
+o App é aberto fora do Home Assistant.
+
 ## Pontos perto de você
 
 A gaveta de baixo de **Agora** lista os ônibus que dá para pegar perto de você, um por linha e

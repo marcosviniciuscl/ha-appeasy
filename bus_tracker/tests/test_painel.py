@@ -1,10 +1,14 @@
 import json
 import os
+import shutil
+import subprocess
 import sys
 import threading
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+import pytest
 
 import webapp
 
@@ -99,3 +103,10 @@ def test_foto_da_pessoa_vem_do_home_assistant(monkeypatch):
         httpd.server_close()
     assert pedidos == [ha._url("/image/serve/abc123/512x512")]
     assert ha.imagem("/api/image/serve/../states") is None
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="precisa do node")
+def test_menu_do_ha_esconde_mostra_e_lembra():
+    r = subprocess.run(["node", os.path.join(os.path.dirname(__file__), "menu_ha.js")], text=True, timeout=60,
+                       capture_output=True)
+    assert r.returncode == 0, r.stderr
