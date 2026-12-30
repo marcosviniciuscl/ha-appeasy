@@ -23,6 +23,7 @@ guia a pessoa até descer. O comportamento para o usuário está em `DOCS.md`.
 | `aprendizado.py` | Junta tudo para Linhas > Memória; só lê |
 | `pontos.py` | Pontos perto da pessoa e o que vem em cada um; não avisa nada |
 | `planejador.py` | Rota até um lugar, com a confiança de cada parte; não avisa nem cria viagem |
+| `inicio.py` | Primeiro uso: o que já vem preenchido, as linhas da casa ao destino e o trajeto sem linha (`completar`) |
 | `lugares.py` | Destinos: zonas do HA, pontos e endereço (Nominatim, só a pedido) |
 | `previsoes.py` | Anota previsto x real por ônibus (`/data/previsoes.jsonl`) e aplica o modelo em uso |
 | `cidade.py` | Itinerários de todas as linhas da cidade, consultados aos poucos (`/data/linhas_cidade.json`) |
@@ -182,6 +183,10 @@ segundo detecta embarque, passagem no ponto e chegada.
     tem `acesso`: a hora é a da saída de lá.
 46. Ponto emprestado de outra variação (`_emprestar`) vale só no trajeto e nunca pergunta a previsão à cidade, que não
     a tem para aquela variação.
+47. Até a pessoa confirmar a cidade, `api.liberada()` é falso e `_get` recusa toda consulta; os laços esperam. Quem já
+    tinha pessoa ou trajeto nasce com `inicio.feito` (`store.carregar`): instalação antiga nunca vê o primeiro uso.
+48. A tela de começo (`#ini`) tem um mapa só, que muda de lugar no HTML. Reler as linhas (`de_novo=1`) e `completar` usam
+    só o que `cidade` guardou: quem consulta é a fila dela.
 
 ## Testar
 

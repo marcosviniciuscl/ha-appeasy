@@ -7,6 +7,23 @@ enviar avisos no celular e acompanhar a viagem até você descer.
 Funciona com **Feira de Santana (BA)**, **Belo Horizonte (MG)** e **Teresina (PI)**, e aceita
 qualquer outra cidade que use o mesmo sistema por configuração manual.
 
+## Primeiro uso
+
+Ao abrir o painel pela primeira vez, o App pede quatro coisas, quase todas já preenchidas pelo Home Assistant:
+
+1. **Casa e cidade.** Confirme o pino ou arraste. A posição vale só para o App. A cidade sugerida é a mais próxima, até
+   50 km em linha reta. Sem nenhuma, você escolhe outra da lista ou informa o endereço da API (veja **Cidades**). Nada é
+   consultado na cidade antes disso.
+2. **Quem recebe os avisos.** O App reconhece você pelo usuário do Home Assistant. O botão **Enviar** manda um aviso de
+   teste.
+3. **Para onde você vai.** O App procura pontos a até 1,5 km da casa e do destino e mostra as linhas que passam nos dois,
+   no sentido certo, sem troca. A ordem é pela menor nota: minutos no ônibus, a 18 km/h, + 1,3 x minutos a pé. As duas
+   primeiras já vêm marcadas. O caminho de uma linha só aparece quando há ônibus dela previsto; até lá o trajeto fica
+   salvo e o App confere a cada 10 min o que descobriu, por 7 dias.
+4. **Ajustes.** Ritmo a pé, antecedência do aviso e a previsão do tempo.
+
+Para ver de novo, abra **Mais > Rever o começo**.
+
 ## Como usar
 
 O painel tem quatro abas: **Agora**, **Trajetos**, **Linhas** e **Mais**. No computador, a lista e o

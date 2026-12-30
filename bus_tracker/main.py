@@ -33,6 +33,7 @@ import desvios
 import diario
 import embarque
 import ha
+import inicio
 import modelos
 import percurso
 import previsoes
@@ -61,6 +62,9 @@ def opcoes_app():
 def laco_poll(motor, intervalo_fn):
     while True:
         t0 = time.monotonic()
+        if not api.liberada():          # primeiro uso: nada a ler até a pessoa confirmar a cidade
+            time.sleep(3)
+            continue
         try:
             motor.ciclo()
             motor.publicar_ha()
@@ -68,6 +72,7 @@ def laco_poll(motor, intervalo_fn):
             motor.guardar_viagens()
             motor.aprender_desvios()
             motor.treinar_modelos()
+            inicio.completar(motor)
             consultas.salvar()
             compartilhar.manter()
         except Exception as e:
@@ -116,6 +121,7 @@ def main():
             praca=opcoes.get("api_praca") or None,
             pacote=opcoes.get("app_package") or None,
         )
+    api.liberar(not inicio.falta_cidade(cfg, opcoes))
     cidade = api.cidade_atual()
     if not cfg["ajustes"].get("fuso"):
         cfg["ajustes"]["fuso"] = api.fuso_da_cidade() or "America/Sao_Paulo"

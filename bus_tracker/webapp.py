@@ -31,6 +31,7 @@ import embarque
 import geo
 import guardado
 import ha
+import inicio
 import lugares
 import modelos
 import planejador
@@ -103,6 +104,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def _usuario(self):
         return self.headers.get("X-Remote-User-Display-Name") or self.headers.get("X-Remote-User-Name") or ""
+
+    def _usuario_id(self):
+        """Quem abriu a tela, dito pelo ingress; nunca pelo corpo do pedido."""
+        return self.headers.get("X-Remote-User-Id") or ""
 
     def _arquivo(self, caminho):
         alvo = os.path.normpath(os.path.join(DIR_WEB, caminho.lstrip("/")))
@@ -248,6 +253,15 @@ class Handler(BaseHTTPRequestHandler):
             return self._foto(caminho.rsplit("/", 1)[-1])
         if caminho == "/api/estado":
             return self._json(self._estado())
+        if caminho == "/api/inicio":
+            return self._json(inicio.estado(motor, self._usuario_id()))
+        if caminho == "/api/inicio/linhas":
+            q = parse_qs(urlparse(self.path).query)
+            um = lambda k: (q.get(k) or [""])[0]        # noqa: E731
+            lugar = inicio._lugar({"lat": um("lat"), "lon": um("lon")})
+            if not lugar:
+                return self._erro("informe lat/lon")
+            return self._json(inicio.linhas(motor, lugar, um("pedido")[:40], bool(um("de_novo"))))
         if caminho == "/api/mapa":
             return self._json({**motor.estado_publico(), "painel": painel()[1]})
         if caminho.startswith("/api/onibus/"):
@@ -468,6 +482,8 @@ class Handler(BaseHTTPRequestHandler):
                             valor = int(valor) if isinstance(padrao, int) else float(valor)
                         except (TypeError, ValueError):
                             continue
+                    elif chave == "clima" and not re.fullmatch(r"(weather\.\w+)?", str(valor)):
+                        continue
                     elif chave == "marcador_onibus" and valor not in store.MARCADORES:
                         continue
                     elif chave == "marcador_pessoas" and valor not in store.MARCADORES_PESSOAS:
@@ -489,6 +505,15 @@ class Handler(BaseHTTPRequestHandler):
             motor.registrar("aprendizado importado removido")
             return self._compartilhar()
 
+        if caminho == "/api/inicio":
+            erro = inicio.mudar(motor, corpo, self._usuario_id())
+            return self._erro(erro) if erro else self._json(inicio.estado(motor, self._usuario_id()))
+
+        if caminho == "/api/inicio/trajeto":
+            ids, erro = inicio.salvar_trajetos(motor, corpo, self._limpa_trajeto)
+            return self._erro(erro) if erro else self._json({"ok": True, "ids": ids, "volta_sem_linha": any(
+                t.get("completar") for t in cfg["trajetos"] if t["id"] == ids.get("volta"))})
+
         if caminho == "/api/cidade":
             escolhida = str(corpo.get("cidade") or "").strip()
             base = str(corpo.get("api_base") or "").strip()
@@ -496,12 +521,25 @@ class Handler(BaseHTTPRequestHandler):
             pacote = str(corpo.get("app_package") or "").strip()
             if not escolhida and not base:
                 return self._erro("informe a cidade")
+            antes, solta = api.cidade_atual(), api.liberada()
             api.configurar(cidade=escolhida or None, base=base or None,
                            praca=praca or None, pacote=pacote or None)
+            api.liberar(True)
+            if corpo.get("conferir"):       # endereço digitado: só vale se responder com linhas
+                try:
+                    serve = bool(api.buscar_linhas())
+                except Exception as e:
+                    log.info(f"cidade digitada: {e}")
+                    serve = False
+                if not serve:
+                    api.configurar(cidade=antes["chave"], base=antes["base"], praca=antes["praca"], pacote=antes["pacote"])
+                    api.liberar(solta)
+                    return self._erro("Esse endereço não respondeu com as linhas de ônibus.")
             atual = api.cidade_atual()
             cfg["cidade"] = atual
             motor.salvar(cfg)
             motor.reiniciar()
+            cidade.acordar()
             compartilhar.aplicar()
             motor.registrar(f"Cidade alterada para {atual['nome']}")
             return self._json({"ok": True, "cidade": atual})
@@ -544,7 +582,11 @@ class Handler(BaseHTTPRequestHandler):
             return self._json({"ok": True})
 
         if caminho == "/api/trajetos":
-            trajeto = self._limpa_trajeto(corpo.get("trajeto") or corpo)
+            novo = corpo.get("trajeto") or corpo
+            antes = next((x for x in cfg.get("trajetos", []) if x.get("id") == novo.get("id")), {})
+            if all((novo.get("destino") or {}).get(k) == (antes.get("destino") or {}).get(k) for k in ("lat", "lon")):
+                novo = {**novo, "completar": antes.get("completar")}     # a edição não manda este campo
+            trajeto = self._limpa_trajeto(novo)
             if not trajeto.get("pessoa"):
                 return self._erro("informe a pessoa")
             if trajeto["avisar"] and motor.celular_existe(trajeto["avisar"]["notify"]) is False:
@@ -706,7 +748,15 @@ class Handler(BaseHTTPRequestHandler):
             "horarios": sorted(set(horarios)),
             "limite": self._hora(t.get("limite"), ""),
             "avisar": self._contato(t.get("avisar")),
+            # sem linha ainda: o App põe quando conhecer (inicio.completar)
+            "completar": t.get("completar") if not linhas and self._a_completar(t.get("completar")) else {},
         }
+
+    @staticmethod
+    def _a_completar(c):
+        return isinstance(c, dict) and isinstance(c.get("desde"), (int, float)) and all(
+            isinstance(c.get(k), list) and len(c[k]) == 2 and all(isinstance(x, (int, float)) for x in c[k])
+            for k in ("de", "ate"))
 
     @staticmethod
     def _contato(c):
@@ -742,7 +792,7 @@ class Handler(BaseHTTPRequestHandler):
         cfg = motor.cfg
         linhas = []
         try:
-            for l in api.buscar_linhas():
+            for l in api.buscar_linhas() if api.liberada() else []:
                 linhas.append({"sigla": l.get("sgl"), "nome": l.get("nom"), "cod": l.get("cod")})
         except Exception as e:
             motor.registrar(f"não consegui listar as linhas: {e}", "warning")

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.556.0
+
+- **Primeiro uso guiado**: quem abre o App pela primeira vez confirma, em 4 passos, a casa e a cidade, o celular que
+  recebe os avisos (com um aviso de teste), para onde vai e os ajustes básicos. Dá para parar no meio e continuar depois.
+- **Não precisa conhecer as linhas**: a pessoa diz o destino e o App mostra os ônibus que vão da casa até lá, com número
+  e nome. Se ainda não conhece alguma linha, o trajeto é salvo e as linhas entram sozinhas depois.
+- **Cidade**: o App sugere a mais próxima da casa, até 50 km, e só consulta depois da confirmação. Antes ele começava em
+  Feira de Santana. Se a cidade não é atendida, ele avisa.
+- **Previsão do tempo**: dá para escolher qual entidade do Home Assistant o App usa.
+- Quem já usa o App não vê nada disso. Outra pessoa da casa, ao abrir pela primeira vez, vê só os passos dela. Para ver de
+  novo: **Mais > Rever o começo**.
+
 ## 0.555.0
 
 - **Nome da linha junto do número**, para quem procura pelo nome e não pelo número. O nome fica em destaque e o

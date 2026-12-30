@@ -41,8 +41,11 @@ def _padroes():
             "marcador_onibus": "seta",      # desenho do ônibus no mapa: um de MARCADORES
             "marcador_pessoas": "foto",     # desenho das pessoas no mapa: um de MARCADORES_PESSOAS
             "aprender_percurso": True,      # aprende o percurso real dos ônibus
+            "clima": "",                    # entidade weather.*; vazio = a primeira do HA
         },
         "cidade": {},
+        # primeiro uso: onde a pessoa parou e quem disse "agora não" (ver inicio.py)
+        "inicio": {"feito": False, "passo": 0, "dispensados": []},
         "casa": {"entidade": "zone.home", "lat": None, "lon": None, "raio": 150},
         "pessoas": [],
         "trajetos": [],
@@ -56,6 +59,7 @@ MARCADORES_PESSOAS = ("foto", "cartao", "inicial")
 
 def carregar():
     cfg = _padroes()
+    salvo = {}
     if os.path.exists(ARQ_CONFIG):
         try:
             with open(ARQ_CONFIG, encoding="utf-8") as f:
@@ -67,6 +71,8 @@ def carregar():
                     cfg[chave] = valor
         except Exception as e:
             log.error(f"config corrompida, usando padrões: {e}")
+    if "inicio" not in salvo:            # quem já usava o App não vê o primeiro uso
+        cfg["inicio"]["feito"] = bool(cfg["pessoas"] or cfg["trajetos"])
     # sobras de versões antigas
     for chave in ("regras", "historico"):
         cfg.pop(chave, None)

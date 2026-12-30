@@ -78,6 +78,7 @@ _estado = {
     "praca": CIDADES[CIDADE_PADRAO]["praca"],
     "pacote": CIDADES[CIDADE_PADRAO]["pacote"],
     "centro": CIDADES[CIDADE_PADRAO]["centro"],
+    "liberada": True,           # False até a pessoa confirmar a cidade no primeiro uso
 }
 _lock = threading.Lock()
 
@@ -90,6 +91,14 @@ _rota_cache = {}                # cod_it -> (pontos guardados, Rota)
 def cidades():
     """Mapa chave -> nome das cidades embutidas."""
     return {chave: info["nome"] for chave, info in CIDADES.items()}
+
+
+def liberada():
+    return _estado["liberada"]
+
+
+def liberar(sim):
+    _estado["liberada"] = bool(sim)
 
 
 def configurar(cidade=None, base=None, praca=None, pacote=None):
@@ -163,6 +172,8 @@ def _guardar(o_que, cod, ttl, buscar):
 
 
 def _get(caminho):
+    if not _estado["liberada"]:
+        raise RuntimeError("a cidade ainda não foi confirmada")
     consultas.da_cidade(caminho)
     cabecalhos = {
         "User-Agent": _UA,
