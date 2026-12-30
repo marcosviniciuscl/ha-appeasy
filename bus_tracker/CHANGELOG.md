@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.558.0
+## 0.560.0
 
 - **Previsão do tempo no aprendizado**: em vez de "chove, sim ou não", os modelos recebem quantos mm de chuva estão
   previstos até o ônibus chegar ao ponto e quanto choveu nas últimas 2 horas (pista molhada).
