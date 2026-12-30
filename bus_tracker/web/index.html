@@ -827,8 +827,9 @@
     <div class="card" id="pe-form" style="display:none">
       <h2 id="pe-titulo">Nova pessoa</h2>
       <label class="f" for="pe-nome">Nome</label><input id="pe-nome" autocomplete="off">
-      <label class="f" for="pe-notify">Celular que recebe os avisos</label><input id="pe-notify" list="dl-notify" placeholder="Procurar celular">
-      <label class="f" for="pe-entidade">De onde vem a posição</label><input id="pe-entidade" list="dl-entidades" placeholder="Procurar pessoa ou rastreador">
+      <label class="f" for="pe-notify">Celular que recebe os avisos</label><input id="pe-notify" list="dl-notify" placeholder="Procurar celular" onchange="posDoCelular()">
+      <label class="f" for="pe-entidade">Rastreador do celular</label><input id="pe-entidade" list="dl-entidades" placeholder="Procurar rastreador" oninput="avisoRastreador()">
+      <div id="pe-ras" aria-live="polite"></div>
       <details class="db" style="margin-top:12px"><summary class="li"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-walk"/></svg><span class="c"><b>Sensor de movimento</b><span class="meta">Opcional, ajuda a perceber o embarque</span></span><span class="ir"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-ir"/></svg></span></summary>
         <div class="dn"><input id="pe-atividade" placeholder="sensor.iphone_activity" aria-label="Sensor de movimento" autocapitalize="off">
           <p class="hint">Precisa indicar <b>automotive</b> quando a pessoa está em um veículo. Em branco, o app procura o sensor de atividade do mesmo celular.</p></div></details>
@@ -1168,10 +1169,9 @@ function preencherSelects(){
   const nots = (est.ha&&est.ha.notificacoes)||[];
   document.getElementById("dl-notify").innerHTML = nots.map(n=>
     `<option value="notify.${esc(n.servico)}">${esc(n.nome)}</option>`).join("");
-  const pes = (est.ha&&est.ha.pessoas)||[], ras = (est.ha&&est.ha.rastreadores)||[];
+  const ras = (est.ha&&est.ha.rastreadores)||[];
   document.getElementById("dl-entidades").innerHTML = [
-    ...pes.map(p=>`<option value="${esc(p.entity_id)}">${esc(p.nome)} (pessoa)</option>`),
-    ...ras.filter(r=>r.tem_gps).map(r=>`<option value="${esc(r.entity_id)}">${esc(r.nome)} (rastreador)</option>`)
+    ...ras.filter(r=>r.tem_gps).map(r=>`<option value="${esc(r.entity_id)}">${esc(r.nome)}</option>`)
   ].join("");
 }
 let destinosLinha = [];
@@ -3437,10 +3437,30 @@ function renderPessoas(){
       <div class="bts"><button class="bt sec" type="button" onclick="testarPessoa('${id}')">Enviar teste</button><button class="bt sec" type="button" onclick="editarPessoa('${id}')">Editar</button></div></div>`;
   }).join(""));
 }
+// o rastreador tem o nome do celular que recebe os avisos, às vezes com "_2" no fim
+function rastreadorDoCelular(){
+  const cel = document.getElementById("pe-notify").value.trim().replace("notify.","").replace("mobile_app_","");
+  return cel && ((est.ha||{}).rastreadores||[]).find(r=>r.tem_gps && r.entity_id.replace("device_tracker.","").replace(/_\d+$/,"") === cel.replace(/_\d+$/,""));
+}
+function posDoCelular(){
+  const c = document.getElementById("pe-entidade"), r = rastreadorDoCelular();
+  // trocou de celular: o rastreador do anterior vai junto; um escolhido à mão fica
+  if (r && (!c.value.trim() || c.value === c.dataset.auto)) c.value = r.entity_id;
+  c.dataset.auto = (r||{}).entity_id||"";
+  avisoRastreador();
+}
+function avisoRastreador(){
+  const v = document.getElementById("pe-entidade").value.trim(), r = rastreadorDoCelular();
+  document.getElementById("pe-ras").innerHTML = v.startsWith("person.")
+    ? `<div class="no am">${ic("ale")}<span class="c">A pessoa do Home Assistant não informa a velocidade, e o app demora mais a perceber o embarque. Prefira o rastreador do celular.</span></div>${r ? `<div class="bts"><button class="bt sec" type="button" onclick="document.getElementById('pe-entidade').value='${esc(r.entity_id)}';avisoRastreador()">Usar ${esc(r.nome)}</button></div>` : ""}`
+    : `<p class="hint">Informa a posição e a velocidade, que o app usa para perceber o embarque.</p>`;
+}
 function formPessoa(p, aberto){
   editandoPessoa = p ? p.id : null;
   document.getElementById("pe-titulo").textContent = p ? "Editar "+p.nome : "Nova pessoa";
   Object.entries({"pe-nome":"nome", "pe-notify":"notify", "pe-entidade":"entidade", "pe-atividade":"atividade"}).forEach(([id,k])=>{ document.getElementById(id).value = (p||{})[k]||""; });
+  document.getElementById("pe-entidade").dataset.auto = (rastreadorDoCelular()||{}).entity_id||"";
+  avisoRastreador();
   document.getElementById("pe-excluir").style.display = p ? "" : "none";
   const f = document.getElementById("pe-form");
   f.style.display = aberto ? "block" : "none";

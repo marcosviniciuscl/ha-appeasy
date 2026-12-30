@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.577.0
+
+- **O cadastro de pessoas pede o rastreador do celular.** A lista mostra só rastreadores com GPS, que informam também a
+  velocidade, usada para perceber o embarque. Ao escolher o celular que recebe os avisos, o App já preenche o rastreador de
+  mesmo nome.
+- **Aviso para quem usa a pessoa do Home Assistant** (`person.`), que não informa a velocidade, com um botão para trocar. Quem
+  já está cadastrado assim continua funcionando.
+
 ## 0.576.0
 
 - **O ônibus aparece no ponto certo mesmo quando a cidade erra o cadastro.** Algumas variações de uma linha, como a 085 que
