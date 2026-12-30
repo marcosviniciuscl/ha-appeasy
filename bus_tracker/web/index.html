@@ -322,6 +322,12 @@
   .pr:last-child::before{display:none}
   .pr::after{content:"";position:absolute;left:4px;top:4px;width:12px;height:12px;border-radius:50%;background:var(--card);border:3px solid var(--acento);box-sizing:border-box}
   .pr .lh{align-items:baseline} .pr .c{overflow-wrap:anywhere} .pr .meta{font-weight:450;display:block}
+  /* paradas do ônibus aberto: o ponto da pessoa em destaque e o lugar do ônibus */
+  .pr.meu{margin:0 0 16px;padding-top:9px;padding-bottom:9px} .pr.meu .lh,.pr.meu .meta{position:relative;z-index:1} .pr.meu .meta b{color:var(--azul)}
+  .pr.meu .lh::before{content:"";position:absolute;inset:-9px -10px -30px -8px;border-radius:12px;background:color-mix(in srgb,var(--azul) 16%,transparent);z-index:-1}
+  .pr.meu::before{top:0;bottom:-24px} .pr.meu::after{top:13px}
+  .pr.bus{padding-top:3px;padding-bottom:22px} .pr.bus::before{background:color-mix(in srgb,var(--acento) 32%,var(--card));top:14px}
+  .pr.bus::after{left:-3px;top:0;width:26px;height:26px;border:0;background:var(--acento) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-13 -13 26 26'%3E%3Cpath fill='%2314171c' d='M0 -8L6.4 6.4Q0 3 -6.4 6.4Z'/%3E%3C/svg%3E") center/100% no-repeat}
   .pr.f{color:var(--txt2);font-weight:500} .pr.f::before{background:var(--card3)} .pr.f::after{border-color:var(--card3)}
   .pr.eu::after{background:var(--azul);border-color:var(--card);outline:3px solid var(--azul)}
   .pr.pe::before{background:repeating-linear-gradient(var(--azul) 0 4px,transparent 4px 9px)} .pr.pe::after{border-color:var(--azul)}
@@ -1549,13 +1555,13 @@ function noTraco(b, linhas){
   const my = 110540, mx = 111320*Math.cos(b.lat*Math.PI/180), xy = p => [(p[1]-b.lon)*mx, (p[0]-b.lat)*my];
   const ang = (p, q) => (Math.atan2(q[0]-p[0], q[1]-p[1])*180/Math.PI + 360) % 360;
   let m = null;
-  for (const P of linhas.map(l=>l.map(xy))) for (let i = 1; i < P.length; i++){
+  for (const [n, P] of linhas.map(l=>l.map(xy)).entries()) for (let i = 1; i < P.length; i++){
     const [x, y] = P[i-1], dx = P[i][0]-x, dy = P[i][1]-y, c = dx*dx+dy*dy;
     if (c < 1) continue;
     const f = Math.max(0, Math.min(1, -(x*dx+y*dy)/c)), q = [x+f*dx, y+f*dy], dist = Math.hypot(q[0], q[1]);
     // na rua de ida e volta, vale o lado que segue no rumo dele
     if (dist > PRESO_M || (m && dist >= m.dist) || (b.rumo != null && Math.abs(((ang(P[i-1], P[i])-b.rumo) % 360 + 540) % 360 - 180) > 100)) continue;
-    m = {P, i, q, dist, rumo:ang(P[i-1], P[i])};
+    m = {P, n, i, q, dist, rumo:ang(P[i-1], P[i])};
   }
   if (!m) return b;
   let resta = 40, de = m.q, fim = m.q;             // 40 m à frente: segue a curva sem tremer
@@ -1564,7 +1570,16 @@ function noTraco(b, linhas){
     const c = Math.hypot(P[i][0]-de[0], P[i][1]-de[1]), f = c > resta ? resta/c : 1;
     fim = [de[0]+(P[i][0]-de[0])*f, de[1]+(P[i][1]-de[1])*f]; resta -= c; de = P[i];
   }
-  return {...b, lat:b.lat+m.q[1]/my, lon:b.lon+m.q[0]/mx, rumo:Math.round(Math.hypot(fim[0]-m.q[0], fim[1]-m.q[1]) > 5 ? ang(m.q, fim) : m.rumo)};
+  return {...b, corte:{n:m.n, i:m.i}, lat:b.lat+m.q[1]/my, lon:b.lon+m.q[0]/mx, rumo:Math.round(Math.hypot(fim[0]-m.q[0], fim[1]-m.q[1]) > 5 ? ang(m.q, fim) : m.rumo)};
+}
+/* Separa a rota no lugar em que o ônibus está: o que ele já fez e o que falta. Os pedaços vêm na
+   ordem da viagem. Com o ônibus fora do traço, o corte é na última parada que ele já passou. */
+function partirRota(b, linhas, passadas){
+  const u = passadas[passadas.length-1], corta = x => { const p = x && noTraco(x, linhas); return p && p.corte ? p : null; };
+  const p = corta(b) || corta(u && {lat:u.lat, lon:u.lon});
+  if (!p) return {feito:[], falta:linhas};
+  const {n, i} = p.corte, l = linhas[n], q = [p.lat, p.lon];
+  return {feito:[...linhas.slice(0, n), [...l.slice(0, i), q]], falta:[[q, ...l.slice(i)], ...linhas.slice(n+1)]};
 }
 /* as linhas que estão desenhadas para este ônibus: a rota e os desvios dele */
 function tracoDe(b){
@@ -1973,10 +1988,14 @@ async function desenharRotaSel(){
   const pontilhada = pts => L.polyline(pts, {weight:3, dashArray:"2 7", className:"r-oficial", interactive:false}).addTo(rotaSelLayer);
   if (d.desvios) pontilhada(d.rota);
   (d.apagadas||[]).forEach(pontilhada);           // trecho oficial que quase nenhum ônibus faz
-  (d.linhas||[]).forEach(pts=>{ const l = linhaRota(pts, "r-bus", rotaSelLayer); if (l) bounds = bounds ? bounds.extend(l.getBounds()) : l.getBounds(); });
+  // o que ele já fez fica mais fraco, por baixo do que falta
+  const {feito, falta} = partirRota((mkOnibus[id]||{}).b, d.linhas||[], paradas.filter(p=>p.passou));
+  feito.forEach(pts=>linhaRota(pts, "r-bus feita", rotaSelLayer));
+  falta.forEach(pts=>linhaRota(pts, "r-bus", rotaSelLayer));
+  (d.linhas||[]).forEach(pts=>{ if (pts.length > 1) bounds = bounds ? bounds.extend(pts) : L.latLngBounds(pts); });
   (d.caminhos||[]).forEach((x,i)=>{ desenharDesvio(x, x, rotaSelLayer, i < 3); if (bounds) bounds.extend(x.pts); });
   rotaSelMarkers = paradas.map((p, idx)=>L.circleMarker([p.lat,p.lon], {radius:5, weight:3, className:"r-parada"+(p.passou?" foi":""), bubblingMouseEvents:false})
-    .bindPopup(popIco(esc(nomeBonito(p.nome)), p.passou ? "Já passou" : p.eta_min!=null || p.prev ? "Passa em "+textoEta(p) : "")
+    .bindPopup(popIco(esc(nomeBonito(p.nome)), p.passou ? "Já passou" : p.eta_min!=null || p.prev ? "Passa "+textoEta(p) : "")
       + `<div style="margin-top:10px"><button class="bt sm" onclick="criarTrajetoNoPonto(${idx})">Descer aqui num trajeto</button></div>`)
     .addTo(rotaSelLayer));
   renderOnibusSel();
@@ -1985,7 +2004,13 @@ async function desenharRotaSel(){
     rotaAjustada = true;
   }
 }
-const textoEta = p => p.prev ? esc(p.prev) : p.eta_min!=null ? (p.eta_min < 1 ? "agora" : Math.round(p.eta_min)+" min") : "";
+/* Quanto falta, sempre do mesmo jeito. A cidade manda "2 Minutos" ou "SAÍDA: 17:30"; a conta do app, minutos */
+function textoEta(p){
+  const m = /^\s*(\d+)\s*min/i.exec(p.prev||""), h = /(\d{1,2}:\d{2})/.exec(p.prev||"");
+  if (h) return "sai "+h[1];
+  const n = m ? +m[1] : p.eta_min!=null ? Math.round(p.eta_min) : null;
+  return n == null ? esc(p.prev||"") : n < 1 ? "agora" : "em "+n+" min";
+}
 function renderOnibusSel(){
   const d = onibusSelD, vivo = (mkOnibus[onibusSel]||{}).b, o = (d && d.onibus) || {linha:vivo && vivo.linha};
   const onde = !vivo ? "" : vivo.sem_sinal ? textoSemSinal(vivo)
@@ -1997,20 +2022,29 @@ function renderOnibusSel(){
   const info = document.getElementById("rota-info");
   if (!d) return porHtml(info, topo + `<div class="corpo">${ESQUELETO}</div>`);
   const ps = d.paradas||[], foi = ps.filter(p=>p.passou).length, prox = ps.findIndex(p=>!p.passou);
-  // o ponto da viagem aberta, ou o ponto que a pessoa estava olhando
-  const v = viagemAberta(), alvo = pontoSel || (v && v.estado !== "bordo" && v.t.ponto);
+  // o ponto da viagem aberta, o que a pessoa estava olhando ou o mais perto dela onde este ônibus passa
+  const v = viagemAberta(), perto = ((pontosD||{}).por_linha||[]).find(x=>(x.vindo||[]).some(y=>String(y.id)===String(onibusSel)));
+  const pp = perto && pontosD.pontos[perto.ponto];
+  const alvo = pontoSel || (v && v.estado !== "bordo" && v.t.ponto) || (pp && {lat:pp.lat, lon:pp.lon, tempo_min:(pp.pe||{}).min});
   let meu = -1;
   if (alvo) ps.forEach((p,i)=>{ const m = distM([p.lat,p.lon],[alvo.lat,alvo.lon]); if (m < 45 && (meu<0 || m < distM([ps[meu].lat,ps[meu].lon],[alvo.lat,alvo.lon]))) meu = i; });
-  const linha = (p, i) => `<button type="button" class="pr${p.passou?" f":""}${i===meu?" eu":""}" onclick="focarParada(${i})"><span class="lh"><span class="c">${esc(ruaComNumero(p.nome))}</span>
-    <span class="fim">${p.passou ? "" : textoEta(p)}</span></span>${i===meu ? `<span class="meta">Seu ponto${alvo.tempo_min ? `, ${Math.max(1,Math.round(alvo.tempo_min))} min a pé` : ""}</span>`
-      : i===prox ? '<span class="meta">Próxima parada</span>' : i===ps.length-1 ? '<span class="meta">Fim da linha</span>' : ""}</button>`;
+  const linha = i => { const p = ps[i], eu = i===meu;
+    const sub = eu ? `<b>Seu ponto</b>${alvo.tempo_min ? `, ${Math.max(1,Math.round(alvo.tempo_min))} min a pé` : ""}` : i===prox ? "Próxima parada" : i===ps.length-1 ? "Fim da linha" : "";
+    return `<button type="button" class="pr${p.passou?" f":""}${eu?" eu meu":""}" onclick="focarParada(${i})"><span class="lh"><span class="c">${esc(ruaComNumero(p.nome))}</span>
+    <span class="fim">${p.passou ? "" : textoEta(p)}</span></span>${sub ? `<span class="meta">${sub}</span>` : ""}</button>`; };
   const ver = (txt, acao, cls) => `<button type="button" class="pr${cls}" onclick="${acao}"><span class="lh"><span class="c">${txt}</span><span class="fim meta">mostrar</span></span></button>`;
-  const antes = !foi ? "" : verPassadas || foi < 2 ? ps.slice(0, foi).map(linha).join("") : ver(foi+" paradas já passaram", "verPassadas=true;renderOnibusSel()", " f");
-  const falta = ps.length - foi, corta = !verResto && falta > 9;
-  const ate = corta ? Math.max(foi+6, meu+1) : ps.length, some = ps.length-1-ate;
-  const depois = ps.slice(foi, ate).map((p,i)=>linha(p, foi+i)).join("")
-    + (corta ? (some > 0 ? ver(`Mais ${some} ${some===1?"parada":"paradas"}`, "verResto=true;renderOnibusSel()", "") : "") + linha(ps[ps.length-1], ps.length-1) : "");
-  porHtml(info, topo + `<div class="corpo"><div style="margin-top:20px">${ps.length ? antes + depois : '<div class="vazio">Sem paradas previstas.</div>'}</div>
+  /* De baixo para cima, como o ônibus anda no mapa: o fim da linha no topo, o ônibus embaixo e, depois
+     dele, o que já passou. Ficam à vista as próximas, o ponto da pessoa e o fim; o resto se junta. */
+  const vista = i => verResto || i < foi+(EH_CELULAR() ? 3 : 5) || i===meu || i===ps.length-1;
+  let falta = "";
+  for (let i = foi; i < ps.length;){
+    let k = i; while (k < ps.length && !vista(k)) k++;
+    if (k-i > 1){ falta = ver(`Mais ${k-i} paradas`, "verResto=true;renderOnibusSel()", " mais") + falta; i = k; }
+    else falta = linha(i++) + falta;
+  }
+  const bus = vivo ? `<div class="pr bus"><span class="lh"><span class="c">O ônibus está aqui</span></span></div>` : "";
+  const antes = !foi ? "" : verPassadas || foi < 2 ? ps.slice(0, foi).map((_,i)=>linha(i)).reverse().join("") : ver(foi+" paradas já passaram", "verPassadas=true;renderOnibusSel()", " f");
+  porHtml(info, topo + `<div class="corpo"><div style="margin-top:20px">${ps.length ? falta + bus + antes : '<div class="vazio">Sem paradas previstas.</div>'}</div>
     <button class="bt sec larga" type="button" onclick="criarTrajetoNoPonto(-1)">Criar trajeto com esta linha</button></div>`);
 }
 
