@@ -347,6 +347,8 @@
   /* z-index: o Leaflet põe 200 em todo svg do mapa */
   .busmark .et{z-index:201;transform:translate(-50%,0)}
   .busmark.longe{transform:scale(.8)}
+  .para{display:flex;align-items:center;gap:4px;font-weight:700;font-size:15px;margin:3px 0 2px} .para svg{width:17px;height:17px;flex:none;color:var(--acento)}
+  .r-seta{position:absolute;left:-8px;top:-8px;width:16px;height:16px;overflow:visible} .r-seta path{fill:#fff;stroke:#14171c;stroke-width:3;stroke-linejoin:round;paint-order:stroke}
   /* escolha do desenho, em Mais */
   .mk-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:12px;margin-top:14px}
   .mk-k{display:block;width:100%;text-align:left;padding:14px;border-radius:16px;background:var(--card);border:2px solid var(--linha);color:var(--txt);font:inherit;cursor:pointer}
@@ -1499,7 +1501,7 @@ function htmlMarca(b, cls, desenho){
       <rect class="ja" x="-5" y="-6" width="10" height="7" rx="2"/><rect class="ja" x="-5" y="5" width="10" height="7" rx="2"/>${tem ? '<rect class="vi" x="-6.5" y="16.3" width="13" height="2.6" rx="1.3"/>' : ""}</g>`
       + aoLado(Math.abs(s)*22+Math.abs(k)*10.5+4, Math.abs(k)*22+Math.abs(s)*10.5+4);
     baixo = 30;
-  } else d = '<circle class="co" r="15"/>' + (tem ? `<path class="de" transform="rotate(${r})" d="M0 -9.5L7.6 7.6Q0 3.4 -7.6 7.6Z"/>` : '<circle class="de" r="4.5"/>') + aoLado(19, 19);
+  } else d = '<circle class="co" r="15"/>' + (tem ? `<path class="de" transform="rotate(${r})" d="M0 -11L6.8 8.4Q0 3.6 -6.8 8.4Z"/>` : '<circle class="de" r="4.5"/>') + aoLado(19, 19);
   return `<div class="busmark ${cls}"><svg viewBox="-50 -50 100 100" aria-hidden="true">${d}</svg>${b.so_celular ? `<span class="et" style="top:${baixo}px">pelo celular</span>` : ""}</div>`;
 }
 /* O GPS do ônibus erra alguns metros para o lado. Quando a rota dele está desenhada, ele fica
@@ -1510,13 +1512,13 @@ function noTraco(b, linhas){
   const my = 110540, mx = 111320*Math.cos(b.lat*Math.PI/180), xy = p => [(p[1]-b.lon)*mx, (p[0]-b.lat)*my];
   const ang = (p, q) => (Math.atan2(q[0]-p[0], q[1]-p[1])*180/Math.PI + 360) % 360;
   let m = null;
-  for (const P of linhas.map(l=>l.map(xy))) for (let i = 1; i < P.length; i++){
+  for (const [n, P] of linhas.map(l=>l.map(xy)).entries()) for (let i = 1; i < P.length; i++){
     const [x, y] = P[i-1], dx = P[i][0]-x, dy = P[i][1]-y, c = dx*dx+dy*dy;
     if (c < 1) continue;
     const f = Math.max(0, Math.min(1, -(x*dx+y*dy)/c)), q = [x+f*dx, y+f*dy], dist = Math.hypot(q[0], q[1]);
     // na rua de ida e volta, vale o lado que segue no rumo dele
     if (dist > PRESO_M || (m && dist >= m.dist) || (b.rumo != null && Math.abs(((ang(P[i-1], P[i])-b.rumo) % 360 + 540) % 360 - 180) > 100)) continue;
-    m = {P, i, q, dist, rumo:ang(P[i-1], P[i])};
+    m = {P, n, i, q, dist, rumo:ang(P[i-1], P[i])};
   }
   if (!m) return b;
   let resta = 40, de = m.q, fim = m.q;             // 40 m à frente: segue a curva sem tremer
@@ -1525,7 +1527,39 @@ function noTraco(b, linhas){
     const c = Math.hypot(P[i][0]-de[0], P[i][1]-de[1]), f = c > resta ? resta/c : 1;
     fim = [de[0]+(P[i][0]-de[0])*f, de[1]+(P[i][1]-de[1])*f]; resta -= c; de = P[i];
   }
-  return {...b, lat:b.lat+m.q[1]/my, lon:b.lon+m.q[0]/mx, rumo:Math.round(Math.hypot(fim[0]-m.q[0], fim[1]-m.q[1]) > 5 ? ang(m.q, fim) : m.rumo)};
+  return {...b, corte:{n:m.n, i:m.i}, lat:b.lat+m.q[1]/my, lon:b.lon+m.q[0]/mx, rumo:Math.round(Math.hypot(fim[0]-m.q[0], fim[1]-m.q[1]) > 5 ? ang(m.q, fim) : m.rumo)};
+}
+/* Separa a rota no lugar em que o ônibus está: o que ele já fez e o que falta. Os pedaços vêm na
+   ordem da viagem. Fora do traço não dá para separar, e tudo conta como o que falta. */
+function partirRota(b, linhas){
+  const p = b && noTraco(b, linhas), c = p && p.corte;
+  if (!c) return {feito:[], falta:linhas};
+  const l = linhas[c.n], q = [p.lat, p.lon];
+  return {feito:[...linhas.slice(0, c.n), [...l.slice(0, c.i), q]], falta:[[q, ...l.slice(c.i)], ...linhas.slice(c.n+1)]};
+}
+/* Setas em cima da linha, para onde o ônibus vai. O espaço entre elas é medido na tela, então são
+   refeitas a cada zoom, e pulam os pontos para não cobrir. */
+const SETA_CADA = 46;
+function desenharSetas(){
+  if (!setasLayer) return;
+  setasLayer.clearLayers();
+  if (!onibusSel || !setasDe) return;
+  const evita = setasDe.pontos.map(p=>mapa.latLngToLayerPoint(p));
+  setasDe.linhas.forEach(l=>{
+    const P = l.map(p=>mapa.latLngToLayerPoint(p));
+    let resta = 36;                               // a primeira sai de baixo do ônibus
+    for (let i = 1; i < P.length; i++){
+      const a = P[i-1], dx = P[i].x-a.x, dy = P[i].y-a.y, c = Math.hypot(dx, dy);
+      let em = resta;
+      for (; em <= c; em += SETA_CADA){
+        const x = L.point(a.x+dx*em/c, a.y+dy*em/c);
+        if (evita.some(e=>e.distanceTo(x) < 14)){ em += 7-SETA_CADA; continue; }
+        L.marker(mapa.layerPointToLatLng(x), {interactive:false, keyboard:false, zIndexOffset:-500, icon:icone(
+          `<svg class="r-seta" viewBox="-8 -8 16 16" aria-hidden="true" style="transform:rotate(${Math.round(Math.atan2(dy, dx)*180/Math.PI)}deg)"><path d="M-4.5 -6.2L6.5 0L-4.5 6.2L-2 0Z"/></svg>`)}).addTo(setasLayer);
+      }
+      resta = em-c;
+    }
+  });
 }
 /* as linhas que estão desenhadas para este ônibus: a rota e os desvios dele */
 function tracoDe(b){
@@ -1788,7 +1822,8 @@ function iniciarMapa(){
   rotaLayer = L.layerGroup().addTo(mapa);
   mapa.on("dragstart", ()=>{ mapaMexido = true; });
   mapa.on("moveend", ()=>{ desenharParadas(); clearTimeout(areaTimer); areaTimer = setTimeout(carregarArea, 400); });
-  mapa.on("zoomend", desenharPessoas);
+  setasLayer = L.layerGroup().addTo(mapa);
+  mapa.on("zoomend", ()=>{ desenharPessoas(); desenharSetas(); });
   mapa.on("click", aoClicarMapa);
   PAINEIS.forEach(id=>{ const el = document.getElementById(id); ligarArrastoPainel(el); if (obsFolha) obsFolha.observe(el); });
 }
@@ -1845,7 +1880,7 @@ function desenharMapa(){
   const cx = mapa.getContainer().classList;
   cx.toggle("outro", !!onibusSel && !(v && String(onibusSel) === String(v.bus_id)));
   cx.toggle("perdeu", !!(v && v.b) && v.b.risco === "perdeu" && !v.noPonto && !limpo && !noTrajeto && !semDados());
-  outrosApagados = !!v && v.estado === "bordo" && !limpo && !onibusSel;
+  outrosApagados = !!onibusSel || (!!v && v.estado === "bordo" && !limpo);
   const comGente = onibusComGente(d), aBordo = new Set(Object.values(comGente).flatMap(b=>b.gente.map(g=>g.id)));
   const doTrajeto = new Set(viagens().map(x=>String(x.bus_id||"")));
   // com uma rota aberta, só os ônibus que ela usa
@@ -1899,6 +1934,7 @@ function desenharMapa(){
 
 /* ------------------------------------------------ ônibus selecionado */
 const nomeCurto = s => { s = String(s||""); return s.length>42 ? s.slice(0,41).trim()+"…" : s; };
+let setasLayer = null, setasDe = null;
 let onibusSelD = null, verPassadas = false, verResto = false;
 async function selecionarOnibus(id){
   onibusSel = id;
@@ -1915,7 +1951,7 @@ async function selecionarOnibus(id){
 }
 async function desenharRotaSel(){
   if (!rotaSelLayer) return;
-  if (!onibusSel){ rotaSelLayer.clearLayers(); return; }
+  if (!onibusSel){ rotaSelLayer.clearLayers(); setasLayer.clearLayers(); return; }
   const id = onibusSel;
   let d;
   try { d = await api("/api/onibus/"+encodeURIComponent(id)); }
@@ -1934,7 +1970,15 @@ async function desenharRotaSel(){
   const pontilhada = pts => L.polyline(pts, {weight:3, dashArray:"2 7", className:"r-oficial", interactive:false}).addTo(rotaSelLayer);
   if (d.desvios) pontilhada(d.rota);
   (d.apagadas||[]).forEach(pontilhada);           // trecho oficial que quase nenhum ônibus faz
-  (d.linhas||[]).forEach(pts=>{ const l = linhaRota(pts, "r-bus", rotaSelLayer); if (l) bounds = bounds ? bounds.extend(l.getBounds()) : l.getBounds(); });
+  // o que ele já fez fica apagado por baixo; o que falta fica forte, com setas no sentido dele
+  const {feito, falta} = partirRota((mkOnibus[id]||{}).b, d.linhas||[]);
+  feito.forEach(pts=>linhaRota(pts, "r-bus feita", rotaSelLayer));
+  falta.forEach(pts=>linhaRota(pts, "r-bus", rotaSelLayer, 8));
+  (d.linhas||[]).forEach(pts=>{ if (pts.length > 1) bounds = bounds ? bounds.extend(pts) : L.latLngBounds(pts); });
+  setasDe = {linhas:falta, pontos:paradas.filter(p=>!p.passou).map(p=>[p.lat,p.lon])};
+  desenharSetas();
+  const fim = paradas[paradas.length-1];
+  if (fim && !fim.passou) marcaDestino(fim, rotaSelLayer);
   (d.caminhos||[]).forEach((x,i)=>{ desenharDesvio(x, x, rotaSelLayer, i < 3); if (bounds) bounds.extend(x.pts); });
   rotaSelMarkers = paradas.map((p, idx)=>L.circleMarker([p.lat,p.lon], {radius:5, weight:3, className:"r-parada"+(p.passou?" foi":""), bubblingMouseEvents:false})
     .bindPopup(popIco(esc(nomeBonito(p.nome)), p.passou ? "Já passou" : p.eta_min!=null || p.prev ? "Passa em "+textoEta(p) : "")
@@ -1942,7 +1986,8 @@ async function desenharRotaSel(){
     .addTo(rotaSelLayer));
   renderOnibusSel();
   if (bounds && !rotaAjustada){
-    mapa.fitBounds(bounds, margensMapa(document.getElementById("rota-info")));
+    const m = margensMapa(document.getElementById("rota-info")), larg = Math.max(60, m.paddingTopLeft[0]);   // cabe o nome do fim da linha
+    mapa.fitBounds(bounds, {paddingTopLeft:[larg, m.paddingTopLeft[1]], paddingBottomRight:[Math.max(larg, m.paddingBottomRight[0]), m.paddingBottomRight[1]]});
     rotaAjustada = true;
   }
 }
@@ -1953,7 +1998,7 @@ function renderOnibusSel(){
     : (vivo.vel_kmh ? Math.round(vivo.vel_kmh)+" km/h" : "Parado")+", posição de "+(vivo.parado_s < 90 ? "agora" : fmtIdade(vivo.parado_s)+" atrás");
   const nd = nomeEDestino(o.linha||"", o.destino);
   const topo = `<div class="grab" aria-hidden="true"></div><div class="lh" style="align-items:flex-start"><span class="pt-l a g">${esc(o.linha||"")}</span>
-    <div class="c"><div class="st">${esc(nd.a)}</div>${nd.b ? `<div class="meta">${esc(nd.b)}</div>` : ""}<div class="meta">${onde}${o.acessivel===true ? ACESSIVEL : ""}</div></div>
+    <div class="c"><div class="st">${esc(nd.a)}</div>${nd.b ? `<div class="para">${ic("arrow_forward")}${esc(nd.b)}</div>` : ""}<div class="meta">${onde}${o.acessivel===true ? ACESSIVEL : ""}</div></div>
     <button class="btn-x" type="button" title="Fechar" onclick="limparSelecao()">${ic("close")}</button></div>`;
   const info = document.getElementById("rota-info");
   if (!d) return porHtml(info, topo + `<div class="corpo">${ESQUELETO}</div>`);
@@ -1997,7 +2042,7 @@ function criarTrajetoNoPonto(idx){
 function limparSelecao(){
   onibusSel = onibusSelD = null;
   rotaAjustada = false;
-  if (rotaSelLayer) rotaSelLayer.clearLayers();
+  if (rotaSelLayer){ rotaSelLayer.clearLayers(); setasLayer.clearLayers(); }
   fecharPainel(document.getElementById("rota-info"));
   if (mapaD) desenharMapa();
   voltarPontos();
