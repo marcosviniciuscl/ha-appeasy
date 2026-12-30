@@ -8,6 +8,7 @@ import entidades
 import guardado
 import rotas
 import rotina
+import semgps
 import tracado
 
 
@@ -26,7 +27,9 @@ def disco_limpo(monkeypatch, tmp_path):
     monkeypatch.setattr(caminhada, "ARQ", str(tmp_path / "caminhadas.json"))
     caminhada.limpar()
     entidades.limpar()
+    monkeypatch.setattr(semgps, "ARQ", str(tmp_path / "semgps.json"))
     rotina.limpar()
+    semgps.limpar()
     acesso.limpar()
     guardado.limpar()
     clima.limpar()

@@ -15,6 +15,7 @@ guia a pessoa até descer. O comportamento para o usuário está em `DOCS.md`.
 | `diario.py` | Previsto e real de cada viagem (`/data/diario.json`) |
 | `embarque.py` | Filtro de estados que calcula a chance de embarque; em teste, só grava (`/data/embarque.jsonl`) |
 | `no_onibus.py` | Com a tela aberta, pergunta se a pessoa está num ônibus e começa a viagem pelo "Sim" |
+| `semgps.py` | Ônibus sem GPS confirmado pela pessoa: o "talvez passe" e o dia que não conta como falta (`/data/semgps.json`) |
 | `outro.py` | Pessoa em outro transporte (van, carona): quando entra, quando sai e a chegada pelo ritmo do GPS |
 | `rotina.py` | Reconhece as viagens de ônibus no histórico do GPS, aprende as linhas e sugere o trajeto (`/data/rotina.json`) |
 | `caminhada.py` | Metros que faltam a pé e ritmo, pelo contador de passos (`/data/caminhadas.json`) |
@@ -204,6 +205,8 @@ segundo detecta embarque, passagem no ponto e chegada.
 53. Embarque exige ônibus junto ou resposta da pessoa: seguir o traçado não prova nada, van e carona fazem o mesmo caminho.
     `r["outro"]` (`outro.py`) pausa a espera como `a_bordo`; quem pula um precisa pular o outro. Só entra com a cidade
     respondendo, senão todo ônibus pareceria outro veículo, e não sai só porque a chance caiu: no trânsito ela cai.
+54. O que vem de `semgps` nunca vira aviso, `depois` nem opção do planejador: entra em `chance` só como leitura incerta. Se um
+    ônibus com GPS passou na mesma hora, a passagem já está em `voltas` e o talvez some.
 
 ## Testar
 

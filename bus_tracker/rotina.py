@@ -160,6 +160,15 @@ def fora_do_onibus(pid, ini, fim):
     _salvar()
 
 
+def era_onibus(pid, ini, fim):
+    """A pessoa disse que aquele trecho era ônibus: volta a valer, e a viagem é lida de novo."""
+    with _lock:
+        p = _pessoa(pid)
+        p["fora"] = [x for x in p.get("fora", []) if min(x[1], fim) <= max(x[0], ini)]
+        p.update(ate=min(p["ate"], round(ini)), lido=min(p["lido"], round(ini)))
+    _salvar()
+
+
 # --------------------------------------------------------- 1. deslocamentos
 def limpos(fixes):
     """Leituras utilizáveis, em ordem, sem repetir o lugar."""

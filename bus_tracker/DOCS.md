@@ -408,6 +408,10 @@ carona ou carro; ele não sabe qual) e a chegada aproximada. Os avisos de ônibu
 5 min parado longe do destino. Se era um ônibus que a cidade não mostrou, toque em **Estou num ônibus**.
 Uma van colada num ônibus ainda pode confundir.
 
+O App guarda a linha, o ponto e a hora do ônibus que você confirmou. Nos dias parecidos, ele mostra **Talvez a 059 passe
+às 10:13**, separado do que vem ao vivo e sem avisar no celular: com poucas viagens, é só uma pista. Se você chegou pelo
+caminho de uma linha sem dizer nada, a tela pergunta depois se era ônibus.
+
 Se o celular não mandar posição depois que o ônibus passou por você, o App pede uma em silêncio,
 no máximo 3 vezes por hora. Nada aparece no celular, e o pedido não conta na cota do Home Assistant.
 Responder ajuda: um cálculo novo, ainda em teste, compara a chance de embarque com a sua resposta.

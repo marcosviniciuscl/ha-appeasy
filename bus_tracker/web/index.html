@@ -2089,6 +2089,26 @@ function htmlNoOnibus(){
   return cartao(`Você está n${artigo(o.linha)}?`, `${o.metros ? `Você e o ônibus ${esc(o.id)} andaram ${fmtDist(o.metros)} juntos.` : `Pelo seu GPS, a chance de você estar no ônibus ${esc(o.id)} é de ${o.chance}%.`}${o.desce ? ` Desce em ${esc(nomeBonito(o.desce))}.` : ""}`,
     `<div class="bts">${bt("s"+o.id, "Sim, estou nela", {sim:true, id:o.id})}${bt("nao", "Não", nao, true)}</div>`);
 }
+/* chegou por outro transporte, mas pelo caminho de uma linha: quem responde ensina o app para a próxima vez */
+let foiIndo = "", foiErro = "";
+async function foiOnibus(id, linha){
+  if (foiIndo) return;
+  foiIndo = id; foiErro = ""; renderPontos();
+  let r; try { r = await api("/api/foi_onibus", {id, linha}); } catch(e){ r = {}; }
+  if (!r.ok) foiErro = r.erro || "Não consegui falar com o app. Toque de novo.";
+  await carregarMapa(); foiIndo = ""; renderPontos();
+}
+const htmlFoi = () => (mapaD.foi_onibus||[]).map(q=>{
+  const eu = (est.pessoas||[]).length < 2 || (pontosD||{}).pessoa === q.pessoa, uma = q.linhas.length === 1;
+  const bt = (l, txt, sec) => `<button class="bt${sec ? " sec" : ""}" type="button"${foiIndo ? " disabled" : ""} onclick="foiOnibus(${esc(JSON.stringify(q.id))},${esc(JSON.stringify(l))})">${esc(txt)}</button>`;
+  return `<div class="conf volta" role="status"><b>${eu ? "Você foi" : esc(q.pessoa)+" foi"} de ônibus ou em outro transporte?</b>
+    <span class="meta">Chegou às ${fmtHora(q.ts)} pelo caminho ${uma ? "da "+esc(q.linhas[0]) : "das linhas "+esc(q.linhas.join(", "))}, mas nenhum ônibus aparecia no mapa. A resposta ajuda na próxima viagem.</span>
+    ${foiErro ? `<span class="meta" role="alert">${esc(foiErro)}</span>` : ""}
+    <div class="bts">${q.linhas.map(l=>bt(l, (uma ? "Ônibus, na " : "Na ")+l)).join("")}${bt(null, "Outro transporte", true)}</div></div>`; }).join("");
+/* ônibus sem GPS que alguém já pegou: só uma pista, sempre separada do que vem ao vivo */
+const jaPegou = x => { const eu = (pontosD||{}).pessoa, q = x.quem.map(n=>n===eu ? "você" : n), s = juntarNomes(q.length ? q : ["alguém"]);
+  return `${esc(s.charAt(0).toUpperCase()+s.slice(1))} já ${x.quem.length > 1 ? "pegaram" : "pegou"} aqui ${x.vezes===1 ? "1 vez" : x.vezes+" vezes"}, sem GPS no mapa.`; };
+const caixaTalvez = v => (v.t.talvez||[]).slice(0,1).map(x=>caixa("clock", `<b>Talvez a ${esc(x.linha)} passe às ${ptHora(x.min)}.</b> ${jaPegou(x)}`)).join("");
 const htmlVoltar = () => (mapaD.encerrou||[]).filter(e=>e.ate > agoraSrv() && e.chave !== ((aquiD||{}).pergunta||{}).voltar).map(e=>`<div class="conf volta" role="status"><b>Viagem da ${esc(e.linha)} encerrada</b>
     <span class="meta">${(est.pessoas||[]).length > 1 && (pontosD||{}).pessoa !== e.pessoa && e.pessoa ? esc(e.pessoa) : "Você"} avisou que desceu às ${fmtHora(e.ts)}. Dá para voltar até ${fmtHora(e.ate)}.</span>
     <div class="bts">${botaoResposta({r:e},"VOLTAR","Voltar à viagem")}${botaoResposta({r:e},"DESCIMESMO","Desci mesmo",true)}</div></div>`).join("");
@@ -2162,7 +2182,7 @@ function htmlViagem(v){
     // o texto é o mesmo do cartão no celular: a primeira frase é o título
     const txt = r && r.texto && ["procurando","aguardando"].includes(r.fase) ? r.texto : "Procurando o ônibus. Aviso quando aparecer.";
     const i = txt.indexOf(". "), tit = i > 0 ? txt.slice(0, i) : txt.replace(/\.$/, "");
-    return cab(deQuem+paraTxt) + `<div class="hero md">${esc(tit)}</div>${i > 0 ? `<p class="meta sub">${esc(txt.slice(i+2))}</p>` : ""}${caixaPe(v)}${erro}${parar}`;
+    return cab(deQuem+paraTxt) + `<div class="hero md">${esc(tit)}</div>${i > 0 ? `<p class="meta sub">${esc(txt.slice(i+2))}</p>` : ""}${caixaPe(v)}${caixaTalvez(v)}${erro}${parar}`;
   }
   const h = horasDa(v), espera = Math.max(0, (h.passa - (v.noPonto ? agoraSrv() : h.sair))/60 - h.pe);
   const foi = v.noPonto || (r && ["indo","ponto","chegando"].includes(r.fase));
@@ -2428,7 +2448,7 @@ function renderPontos(){
   // na pergunta, a bordo e no primeiro uso, só uma coisa importa: a busca sai da frente
   document.body.classList.toggle("focado", !rotaDest && !onibusSel && !vendo && (zero || (!!v && (v.estado==="bordo" || v.estado==="pergunta"))));
   document.body.classList.toggle("na-rota", !!rotaDest || !!onibusSel || vendo);
-  porHtml(document.getElementById("pt-conteudo"), vendo ? htmlPonto() : !est.status ? `<h1 class="tt">Agora</h1>${ESQUELETO}` : zero ? htmlComeco() : (mapaD ? htmlNoOnibus()+htmlVoltar() : "") + (v ? "" : htmlSugestao()) + htmlAgora(v));
+  porHtml(document.getElementById("pt-conteudo"), vendo ? htmlPonto() : !est.status ? `<h1 class="tt">Agora</h1>${ESQUELETO}` : zero ? htmlComeco() : (mapaD ? htmlNoOnibus()+htmlVoltar()+htmlFoi() : "") + (v ? "" : htmlSugestao()) + htmlAgora(v));
 }
 /* o começo ficou para depois (ver "primeiro uso", no fim) */
 const htmlComeco = () => `<h1 class="tt">Vamos deixar pronto</h1><p class="meta sub">Diga onde você mora e para onde vai, e o app avisa a hora de sair.</p>
@@ -2535,6 +2555,7 @@ function htmlPonto(){
   return topo + `<div class="corpo">
     ${d.aviso ? caixa("ale", esc(d.aviso), "am") : ""}
     <div style="margin-top:12px">${vindo.length ? vindo.map(ptOnibus).join("") : '<p class="hint">Nenhum ônibus vindo agora.</p>'}</div>
+    ${(d.talvez||[]).length ? `<div class="sec">Talvez, sem GPS no mapa</div>${d.talvez.map(x=>`<div class="li"><span class="pt-l">${esc(x.linha)}</span><span class="c"><b class="nl">${esc(nomeLinha(x.linha)||"Linha "+x.linha)}</b><span class="meta">${jaPegou(x)}</span></span><span class="fim"><span class="mi">~${ptHora(x.min)}</span></span></div>`).join("")}` : ""}
     <div class="sec">Mais tarde, pelo que o app já viu</div>${depois}
     ${(d.linhas||[]).length ? `<div class="sec">Todas as linhas deste ponto</div><div>${d.linhas.map(l=>linhaComNome(l)).join("")}</div>` : ""}
     ${pe && d.idade_s >= 90 ? `<p class="hint">${ptIdade(d)}.</p>` : ""}</div>`;

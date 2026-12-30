@@ -40,6 +40,7 @@ import pontos
 import previsoes
 import rotina
 import saidas
+import semgps
 import siumobile as api
 import store
 
@@ -584,6 +585,7 @@ class Handler(BaseHTTPRequestHandler):
             motor.salvar(cfg)
             if not pessoa["aprender"]:
                 rotina.esquecer(pessoa["id"])
+                semgps.esquecer(pessoa["id"])
             rotina.mudou()
             motor.registrar(f"Pessoa salva: {pessoa['nome']}")
             return self._json({"ok": True, "pessoa": pessoa})
@@ -595,6 +597,7 @@ class Handler(BaseHTTPRequestHandler):
             cfg["mapa"]["pessoas"] = [x for x in cfg["mapa"]["pessoas"] if x != pid]
             motor.salvar(cfg)
             rotina.esquecer(pid)
+            semgps.esquecer(pid)
             return self._json({"ok": True})
 
         if caminho == "/api/trajetos":
@@ -666,6 +669,12 @@ class Handler(BaseHTTPRequestHandler):
             if acao not in ("PEGUEI", "NAOPEGUEI", "DESCI", "AVISAR", "VOLTAR", "DESCIMESMO"):
                 return self._erro("resposta desconhecida")
             motor.tratar_acao(f"{acao}|{caminho.rsplit('/', 1)[-1]}")
+            return self._json({"ok": True})
+
+        if caminho == "/api/foi_onibus":
+            linha = corpo.get("linha")
+            if not motor.outro.foi_onibus(str(corpo.get("id") or ""), None if linha is None else str(linha)):
+                return self._erro("Esta pergunta já foi respondida.")
             return self._json({"ok": True})
 
         if caminho.startswith("/api/era_onibus/"):

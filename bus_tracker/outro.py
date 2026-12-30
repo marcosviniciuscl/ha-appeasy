@@ -10,6 +10,8 @@ import time
 import embarque
 import geo
 import rotina
+import semgps
+import siumobile as api
 import viagem
 
 ATRASO_S = 40             # a posição da cidade chega atrasada: só julga o GPS que ela já alcançou
@@ -23,6 +25,7 @@ SEM_GPS_S = 900           # sem posição nova não se sabe mais se ainda está 
 MAX_S = 3 * 3600
 RITMO_S = 900             # trecho usado para medir o ritmo
 MS_MIN, MS_MAX = 2.0, 17.0
+SEGUIU_M = 800            # para perguntar se era ônibus: andou isto pelo caminho da linha
 NA_LINHA_M = 150          # "Estou num ônibus": linhas que passam a até isto da pessoa
 
 
@@ -82,6 +85,16 @@ def chegada(fixes, destino, desde, agora):
     return max(agora, fs[-1].ts + falta / min(MS_MAX, max(MS_MIN, andou / dt)))
 
 
+def segue(fixes, rota, s_dest=None):
+    """Fez o caminho da linha, no sentido certo? Só serve para perguntar: a van também faz."""
+    ps = [rota.projetar((f.lat, f.lon)) + (f,) for f in fixes]
+    ps = [x for x in ps if s_dest is None or x[0] < s_dest]       # a caminhada depois de descer fica de fora
+    if len(ps) < 3 or any(off > 60 + min(f.acc or 0, 40) for _, off, f in ps):
+        return False
+    ss = [s for s, _, _ in ps]
+    return all(b > a - 60 for a, b in zip(ss, ss[1:])) and ss[-1] - ss[0] >= SEGUIU_M
+
+
 class OutroTransporte:
     def __init__(self, motor):
         self.motor = motor
@@ -101,11 +114,13 @@ class OutroTransporte:
         chance = entrou(fixes, da_viagem, todas, atividades, agora)
         if chance is None:
             return
+        linhas = self._subidas(r, fixes)
         m._limpar_alerta(pessoa, r)
         m._largar_onibus(r)
         with m.lock:
             r.update(passou=None, espera_ate=0, outro={
-                "ts": agora, "desde": fixes[-3].ts, "chega_ts": None})
+                "ts": agora, "desde": fixes[-3].ts, "chega_ts": None,
+                "linhas": linhas})
             if r.get("no_ponto"):
                 r["no_ponto"]["saiu"] = r["no_ponto"]["saiu"] or agora
         m.registrar(f"{pessoa['nome']} está em outro transporte, chance de {chance:.0%}; "
@@ -120,6 +135,8 @@ class OutroTransporte:
         fim = "chegou em outro transporte" if dest and viagem.passou_perto(fixes, dest, raio) else \
             "viagem longa demais" if agora - o["ts"] > MAX_S else None
         if fim:
+            if fim.startswith("chegou"):
+                self._perguntar(pessoa, t, r, fixes)
             m.encerrar_viagem(r["trajeto_id"], fim)
             m.parar_rastreio(r["chave"], fim)
             return
@@ -136,6 +153,44 @@ class OutroTransporte:
         if r.get("fase"):         # só troca o cartão que já existe, sem som
             m._cartao(pessoa, r, "outro", "Você está em outro transporte. Os avisos de ônibus estão em pausa.",
                       som=False, cor="#6b7280")
+
+    def _subidas(self, r, fixes):
+        """{linha: onde e quando teria subido}, guardado já: na chegada o GPS da espera pode não existir mais."""
+        saida = {}
+        for cod_it, (rota, _, sigla) in self.motor._itinerarios_destino(self.motor._trajeto(r["trajeto_id"]))[0].items():
+            try:
+                x = semgps.subida(fixes, fixes[-3].ts, r.get("no_ponto"), sigla, cod_it, rota,
+                                  api.paradas_do_itinerario(cod_it))
+            except Exception:
+                continue
+            if x:
+                saida.setdefault(sigla, []).append(x)
+        return saida
+
+    def _perguntar(self, pessoa, t, r, fixes):
+        """Chegou pelo caminho de uma linha: a tela pergunta depois se era ônibus."""
+        if not pessoa.get("aprender", True):
+            return
+        its, o = self.motor._itinerarios_destino(t)[0], r["outro"]
+        linhas = {}
+        for sigla, xs in (o.get("linhas") or {}).items():
+            x = next((x for x in xs if x["it"] in its and
+                      segue([f for f in fixes if f.ts >= x["ate"]], *its[x["it"]][:2])), None)
+            if x:
+                linhas[sigla] = x
+        if linhas:
+            semgps.perguntar(pessoa["id"], linhas, o["desde"], time.time())
+
+    def foi_onibus(self, pergunta, linha):
+        """Resposta à pergunta da chegada; `linha` None é outro transporte."""
+        x = semgps.responder(pergunta, linha)
+        if not x:
+            return False
+        nome = (self.motor._pessoa(x["quem"]) or {}).get("nome", "")
+        if linha is not None:
+            rotina.era_onibus(x["quem"], x["de"], x["ts"])
+        self.motor.registrar(f"{nome} foi " + (f"na {linha}, sem GPS no mapa" if linha is not None else "em outro transporte"))
+        return True
 
     def _pedir(self, pessoa, r, fixes, agora):
         """Parado, o iPhone se cala: uma posição pedida em silêncio diz se a pessoa parou."""
@@ -177,6 +232,10 @@ class OutroTransporte:
         if sigla not in achadas:
             return {"ok": False, "erro": "Nenhuma linha deste trajeto passa onde o seu GPS está."}
         m.registrar(f"{pessoa['nome']} disse que está na {sigla}")
+        xs = (r["outro"].get("linhas") or {}).get(sigla) or []
+        x = next((x for x in xs if x["it"] == achadas[sigla][1]), xs[0] if xs else None)
+        if x and pessoa.get("aprender", True):
+            semgps.guardar(pessoa["id"], x)
         m.marcar_embarque(t, pessoa, {"linha": sigla, "bus_id": None, "cod_it": achadas[sigla][1],
                                       "destino": destino})
         return {"ok": True}

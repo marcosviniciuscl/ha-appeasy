@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.565.0
+
+- **O App aprende com os ônibus que a cidade não mostra**: quando você toca em **Estou num ônibus**, ele guarda a linha, o
+  ponto e a hora, sem o caminho do GPS.
+- **Talvez**: nos dias parecidos, o ponto e a tela da viagem mostram "Talvez a 059 passe às 10:13", com quem já pegou e
+  quantas vezes. Fica separado do que vem ao vivo e nunca gera aviso.
+- Naquele horário, o dia deixa de contar como "a linha não passou" na chance.
+- **Pergunta depois da chegada**: se você chegou em outro transporte pelo caminho de uma linha, a tela pergunta se era
+  ônibus. Vale por 12 horas e não gera notificação.
+- Desligar o aprendizado em **Mais > Rotinas** também apaga essas passagens. Nada disso consulta a cidade.
+
 ## 0.564.0
 
 - **Van, carona ou carro não vira mais ônibus**: antes, bastava andar pelo caminho de uma linha para o App dizer que você
