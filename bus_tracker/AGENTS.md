@@ -191,6 +191,7 @@ segundo detecta embarque, passagem no ponto e chegada.
     só o que `cidade` guardou: quem consulta é a fila dela.
 49. `rotina` nunca consulta a cidade nem grava o rastro do GPS. Linha aprendida só entra em `Motor.linhas_observadas`
     na hora da rotina; quem quer as que a pessoa marcou usa `linhas_marcadas`. O trajeto só nasce do toque da pessoa.
+    `rotina.mapa` lê o rastro do HA na hora e só o devolve à tela; os sinais dele não entram em `chance`.
 50. Embarque exige ônibus junto ou resposta da pessoa: seguir o traçado não prova nada, van e carona fazem o mesmo caminho.
     `r["outro"]` (`outro.py`) pausa a espera como `a_bordo`; quem pula um precisa pular o outro. Só entra com a cidade
     respondendo, senão todo ônibus pareceria outro veículo, e não sai só porque a chance caiu: no trânsito ela cai.

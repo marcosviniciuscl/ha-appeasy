@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.558.0
+## 0.562.0
 
 - **Van, carona ou carro não vira mais ônibus**: antes, bastava andar pelo caminho de uma linha para o App dizer que você
   estava nela, mesmo sem nenhum ônibus por perto. Agora o embarque só é confirmado quando o seu GPS bate com o de um
@@ -10,6 +10,15 @@
 - Os avisos de ônibus ficam em pausa e voltam se a pessoa ficar 5 min parada longe do destino.
 - **Estou num ônibus** corrige quando a cidade não mostrou o ônibus: o App segue pelo caminho da linha.
 - O trecho em outro transporte não conta como uso da linha em **Mais > Rotinas**.
+
+## 0.559.0
+
+- **Mais > Rotinas mostra a viagem no mapa**, para você lembrar se foi de ônibus: o caminho do GPS por cima da rota da
+  linha, a velocidade média, o pico e o tempo. A pergunta "Você faz este caminho de ônibus?" já traz o mapa da última vez.
+- Três sinais ajudam a responder: se houve espera no ponto, se um ônibus da linha fez o mesmo caminho junto e se o tempo
+  combina com o que a linha costuma levar. Eles não mudam a chance calculada; quem decide é a sua resposta.
+- O caminho é lido do Home Assistant quando você abre a viagem e não é gravado. Depois de 10 dias, fica só a rota da linha
+  com as velocidades. Nenhuma consulta a mais à cidade.
 
 ## 0.557.0
 

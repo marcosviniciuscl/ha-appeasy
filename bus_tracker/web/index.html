@@ -211,6 +211,11 @@
   .bt.del{background:none;color:var(--erro)} .bt.lk{background:none;color:var(--txt2);font-weight:600;font-size:14px;width:100%}
   .bt.sm{min-height:44px;padding:0 15px;font-size:14px} .bt.larga{width:100%}
   .bt:disabled{opacity:.5}
+  .mv{margin:12px 0 2px;flex-basis:100%;min-width:0} .mv-m{height:190px;border-radius:14px;overflow:hidden;border:1px solid var(--linha);isolation:isolate}
+  .mv-n{display:flex;gap:12px;margin:14px 0 8px} .mv-n>div{flex:1;min-width:0;white-space:nowrap;font-size:21px;font-weight:700;letter-spacing:-.02em}
+  .mv-n small{font-size:13px;font-weight:600;color:var(--txt2)} .mv-n .meta{font-weight:400;letter-spacing:0}
+  .mv-p{display:flex;gap:9px;padding:5px 0;font-size:14.5px;line-height:1.35} .mv-p>i{flex:none;width:16px;text-align:center;font-style:normal;font-weight:700;color:var(--txt2)}
+  .mv-p.s>i{color:var(--ok)} .mv-p.n>i{color:var(--erro)}
   .bts{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:10px;margin-top:16px}
   .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
   input,select,textarea{width:100%;background:var(--card2);color:var(--txt);border:1px solid var(--linha);
@@ -776,7 +781,7 @@
   </section>
   <section id="s-rotinas">
     <div class="lh"><button class="btn-x v" type="button" title="Voltar" onclick="trocarAba('mais')"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-vo"/></svg></button><h1 class="tt">Rotinas</h1></div>
-    <p class="meta" style="margin:8px 0 0">O app aprende de onde para onde cada pessoa vai de ônibus e sugere o trajeto. Guarda só pontos e horas, nunca o caminho do GPS.</p>
+    <p class="meta" style="margin:8px 0 0">O app aprende de onde para onde cada pessoa vai de ônibus e sugere o trajeto. Guarda só pontos e horas, nunca o caminho do GPS. O mapa é lido do Home Assistant quando você abre a viagem.</p>
     <div class="aviso" id="ro-msg" role="status"></div>
     <div id="ro-corpo"></div>
   </section>
@@ -3019,6 +3024,7 @@ function htmlRotina(p, r){
   const onde = `${pontoDe(r.a)} até ${pontoDe(r.b)}`;
   if (r.estado === "perguntar") return `<div class="conf"><b>${p.eu ? "Você faz" : esc(p.nome)+" faz"} este caminho de ônibus?</b>
     <span class="meta">De ${onde}, ${diasRotina(r.dias)}, perto das ${r.horario}. Segue o caminho de uma linha, mas o app não viu a espera no ponto: pode ser carro.</span>
+    <span class="meta" style="margin-top:12px">A última vez, ${quandoFoi(r.ultima)}</span>${htmlMapaVista(p.id, r.ultima, "p")}
     <div class="bts">${botaoRotina(p, r, "sim", "Sim, de ônibus")}${botaoRotina(p, r, "nao", "Não", true)}</div></div>`;
   if (r.estado === "sugerir") return cartaoSugestao({p, r}).replace("conf volta", "conf") + linhasRotina(p, r);
   const falta = Math.max(1, rotinaD.dias_min-r.k), quando = r.dias.length ? `${maiuscula(diasRotina(r.dias))}, perto das ${r.horario}` : `Perto das ${r.horario}`;
@@ -3032,15 +3038,65 @@ function linhasRotina(p, r){
   return `<div class="meta" style="margin:10px 0 6px">Linhas que o app acompanha sozinho, só até 1 h antes e depois dessa hora. Toque para tirar.</div>
     <div class="chips">${r.aprendidas.map(l=>`<button type="button" class="chip on" data-l="${esc(l)}" title="Não acompanhar a ${esc(l)}" onclick="tirarAprendida('${esc(p.id)}',this.dataset.l)"><b>${esc(l)}</b><span class="uma">${esc(nomeLinha(l))}</span>${ic("close","ic x")}</button>`).join("")}</div>`;
 }
+/* o mapa de uma viagem: o GPS lido na hora do Home Assistant por cima da rota da linha, para a
+   pessoa lembrar se foi de ônibus. `mvD` guarda o que já foi lido enquanto a tela está aberta */
+const mvD = {}, mvAbertas = new Set(), mvMapas = {};
+async function mvLer(pid, i){
+  const k = pid+"|"+i;
+  if (mvD[k]) return;
+  mvD[k] = {lendo:true};
+  let d; try { d = await api(`/api/rotina/mapa?pessoa=${encodeURIComponent(pid)}&viagem=${i}`); } catch(e){ d = {}; }
+  mvD[k] = d.ok ? d : {erro:d.erro||"Não deu para carregar o mapa."};
+  renderTelaRotinas();
+}
+function mvAbrir(pid, i){
+  const k = pid+"|"+i;
+  if (!mvAbertas.delete(k)){ mvAbertas.add(k); if ((mvD[k]||{}).erro || (mvD[k]||{}).sem_gps === "fora") delete mvD[k]; }
+  renderTelaRotinas();
+}
+function htmlMapaVista(pid, i, onde){
+  const k = pid+"|"+i, d = mvD[k];
+  if (!d){ if (document.getElementById("s-rotinas").offsetWidth) setTimeout(()=>mvLer(pid, i), 0); return `<div class="mv">${ESQUELETO}</div>`; }
+  if (d.lendo) return `<div class="mv">${ESQUELETO}</div>`;
+  if (d.erro) return `<div class="mv"><p class="hint">${esc(d.erro)}</p></div>`;
+  const num = (n, u, t) => `<div>${n} <small>${u}</small><div class="meta">${t}</div></div>`, sinal = {s:"✓", n:"✕", "":"–"};
+  const prova = (s, txt) => `<div class="mv-p ${s}"><i>${sinal[s]}</i><span>${txt}</span></div>`, r = d.ritmo, j = d.junto;
+  const provas = prova(d.espera >= 120 ? "s" : "n", d.espera >= 120 ? `Esperou ${Math.round(d.espera/60)} min no ponto` : "Sem espera vista no ponto")
+    + (!d.gps.length ? "" : j ? prova("s", `O ônibus ${esc(j.id)} da ${esc(j.linha)} fez o mesmo caminho junto, com até ${j.min} min de diferença`)
+      : d.vistas.length ? prova("n", `Nenhum ônibus da ${esc(juntar(d.vistas, "ou"))} foi visto fazendo este caminho junto`)
+      : prova("", "O app não tem ônibus gravado nessa hora para comparar"))
+    + (r ? prova(r.ok ? "s" : "n", `A ${esc(r.linha)} costuma levar ${r.min} min nessa hora, e aqui foram ${d.vel[2]}`) : "");
+  return `<div class="mv"><div class="mv-m" data-mv="${esc(k)}" id="mv-${onde}${i}"></div>${d.sem_gps ? `<p class="hint">${d.sem_gps === "fora" ? "O Home Assistant não respondeu, então falta o caminho do GPS." : "O Home Assistant não tem mais o GPS desta viagem. O mapa mostra só a rota da linha."}</p>` : ""}
+    ${d.vel ? `<div class="mv-n">${num(d.vel[0], "km/h", "Média")}${num(d.vel[1], "km/h", "Pico")}${num(d.vel[2], "min", "No caminho")}</div>` : ""}${provas}</div>`;
+}
+function mvDesenhar(){
+  Object.keys(mvMapas).forEach(id=>{ if (!document.body.contains(mvMapas[id].getContainer())){ mvMapas[id].remove(); delete mvMapas[id]; } });
+  document.querySelectorAll("#ro-corpo .mv-m").forEach(el=>{
+    const d = mvD[el.dataset.mv];
+    if (!d || !d.ok || mvMapas[el.id] || !el.offsetWidth) return;
+    // com um dedo a página rola; o mapa anda com dois dedos ou com o mouse
+    const m = mvMapas[el.id] = L.map(el, {zoomControl:false, dragging:!L.Browser.mobile, scrollWheelZoom:false, zoomSnap:.25});
+    m.fitBounds(L.latLngBounds([...d.gps, ...d.rota, d.sobe, d.desce]), {paddingTopLeft:[52,48], paddingBottomRight:[52,48], animate:false});
+    L.tileLayer(BASE + "api/tile/{z}/{x}/{y}.png", {maxZoom:19, attribution:"© OpenStreetMap"}).addTo(m);
+    if (d.rota.length) L.polyline(d.rota, {color:"#8b93a1", weight:7, opacity:.55, interactive:false}).addTo(m);
+    if (d.gps.length) L.polyline(d.gps, {color:"#ffb224", weight:3.5, interactive:false}).addTo(m);
+    d.gps.forEach(p=>L.circleMarker(p, {radius:4.5, color:"#14161a", weight:1.5, fillColor:"#ffb224", fillOpacity:1, interactive:false}).addTo(m));
+    const cima = d.sobe[0] > d.desce[0];
+    [[d.sobe, "subiu "+fmtHora(d.i), cima], [d.desce, "desceu "+fmtHora(d.f), !cima]].forEach(([p, txt, c])=>L.circleMarker(p, {radius:7, color:"#fff", weight:3, fillColor:"#2f7bff", fillOpacity:1, interactive:false})
+      .addTo(m).bindTooltip(txt, {permanent:true, direction:c ? "top" : "bottom", offset:[0, c ? -6 : 6]}));
+  });
+}
 /* cada viagem com o motivo: segue uma linha? esperou no ponto? */
 function htmlVista(p, v){
   const certa = v.chance >= rotinaD.certa, esp = Math.round(v.espera/60);
   const tag = v.resposta === "nao" ? '<span class="tag">não era ônibus</span>' : certa ? '<span class="tag v">ônibus</span>' : '<span class="tag a">em dúvida</span>';
   const porque = v.resposta ? "Você respondeu" : `${v.espera >= 120 ? `Esperou ${esp} min no ponto` : "Sem espera vista no ponto"}, chance de ${v.chance}%`;
+  const aberta = mvAbertas.has(p.id+"|"+v.i);
   const ls = v.linhas.length > 4 ? v.linhas.slice(0,4).join(", ")+` e mais ${v.linhas.length-4}` : juntar(v.linhas, "ou");
-  return `<div class="li"><span class="c"><b class="q">${pontoDe(v.a)} até ${pontoDe(v.b)}</b><span class="meta">${maiuscula(quandoFoi(v.i))}, chegou às ${fmtHora(v.f)}</span>
+  return `<div class="li" style="align-items:flex-start;flex-wrap:wrap"><span class="c"><b class="q">${pontoDe(v.a)} até ${pontoDe(v.b)}</b><span class="meta">${maiuscula(quandoFoi(v.i))}, chegou às ${fmtHora(v.f)}</span>
     <span class="meta">Seguiu ${String(v.km).replace(".",",")} km do caminho da ${esc(ls)}. ${porque}.</span>
-    ${v.resposta || certa ? "" : `<span class="row"><button class="bt sec sm" type="button" onclick="responderVista('${esc(p.id)}',${v.i},'sim')">Foi de ônibus</button><button class="bt sec sm" type="button" onclick="responderVista('${esc(p.id)}',${v.i},'nao')">Não foi</button></span>`}</span>${tag}</div>`;
+    <button type="button" class="mudar" style="margin:0 0 0 -6px" aria-expanded="${aberta}" onclick="mvAbrir('${esc(p.id)}',${v.i})">${aberta ? "Fechar o mapa" : "Ver no mapa"}</button>
+    ${v.resposta || certa ? "" : `<span class="row"><button class="bt sec sm" type="button" onclick="responderVista('${esc(p.id)}',${v.i},'sim')">Foi de ônibus</button><button class="bt sec sm" type="button" onclick="responderVista('${esc(p.id)}',${v.i},'nao')">Não foi</button></span>`}</span>${tag}${aberta ? htmlMapaVista(p.id, v.i, "v") : ""}</div>`;
 }
 function renderTelaRotinas(){
   const el = document.getElementById("ro-corpo"), ps = est.pessoas||[];
@@ -3054,6 +3110,7 @@ function renderTelaRotinas(){
         p.viagens.length > 5 ? `<button class="bt lk" type="button" onclick="rotinaMais['${esc(q.id)}']=${!todas};renderTelaRotinas()">${todas ? "Mostrar menos" : `Ver as ${p.viagens.length}`}</button>` : ""}</div>`
       : `<p class="hint">${!q.entidade ? "Sem posição: escolha de onde ela vem em Pessoas." : p.lido ? "Nenhuma viagem de ônibus reconhecida ainda." : "Lendo os últimos dias do Home Assistant. Leva alguns minutos."}</p>`));
   }).join(""));
+  setTimeout(mvDesenhar, 0);
 }
 async function alternarAprender(id){
   const p = est.pessoas.find(x=>x.id===id); if (!p) return;
