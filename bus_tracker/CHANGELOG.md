@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.560.0
+## 0.563.0
 
 - **Previsão do tempo no aprendizado**: em vez de "chove, sim ou não", os modelos recebem quantos mm de chuva estão
   previstos até o ônibus chegar ao ponto e quanto choveu nas últimas 2 horas (pista molhada).
@@ -11,6 +11,26 @@
 - O que já foi gravado continua valendo. Se já havia um modelo treinado, o App treina outro logo depois de atualizar; até
   lá, vale a conta atual.
 - Tudo vem do Home Assistant, a cada 30 min: nenhuma consulta a mais à cidade.
+
+## 0.561.0
+
+- **Pergunte do ônibus sem tirar o celular do bolso**: o App publica quatro sensores por pessoa no Home Assistant, para um
+  assistente ligado a ele responder. `sensor.bus_tracker_<nome>` diz se dá tempo e traz a resposta pronta em `resumo`. Os
+  outros são o próximo ônibus, a caminhada até o ponto e a viagem. Nenhum deles leva a sua posição.
+- **Ritmo pelo contador de passos**: andando, o iPhone pode ficar 15 min sem mandar GPS, mas o contador de metros continua.
+  Com 3 caminhadas do mesmo lugar ao mesmo ponto, o App sabe quantos metros você anda até lá e em que ritmo. Antes disso,
+  ou por outro caminho, ele responde com uma faixa.
+- Os avisos e a tela continuam com a conta de antes. O diário guarda as duas, para comparar com a hora em que você chegou.
+- Nenhuma consulta a mais à cidade e nenhuma notificação a mais.
+
+## 0.559.0
+
+- **Mais > Rotinas mostra a viagem no mapa**, para você lembrar se foi de ônibus: o caminho do GPS por cima da rota da
+  linha, a velocidade média, o pico e o tempo. A pergunta "Você faz este caminho de ônibus?" já traz o mapa da última vez.
+- Três sinais ajudam a responder: se houve espera no ponto, se um ônibus da linha fez o mesmo caminho junto e se o tempo
+  combina com o que a linha costuma levar. Eles não mudam a chance calculada; quem decide é a sua resposta.
+- O caminho é lido do Home Assistant quando você abre a viagem e não é gravado. Depois de 10 dias, fica só a rota da linha
+  com as velocidades. Nenhuma consulta a mais à cidade.
 
 ## 0.557.0
 

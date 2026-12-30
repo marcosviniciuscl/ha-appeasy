@@ -15,6 +15,8 @@ import geo
 import ha
 import rotina
 import store
+import tempos
+import voltas
 import webapp
 
 TZ = timezone(timedelta(hours=-3))
@@ -289,3 +291,82 @@ def test_historico_le_a_resposta_do_ha(monkeypatch):
     assert "2026-03-02T09%3A59%3A00%2B00%3A00" in pedido["url"]
     R.status_code = 500
     assert ha.historico("person.ana", ts - 60, ts + 60) is None
+
+
+class Tela:
+    """O que `rotina.mapa` usa do motor."""
+
+    def __init__(self, cfg):
+        self.cfg = cfg
+
+    def _pessoa(self, pid):
+        return next((x for x in self.cfg["pessoas"] if x["id"] == pid), None)
+
+    fuso = staticmethod(lambda: TZ)
+    sigla_exib = staticmethod(lambda s: str(s).zfill(3))
+
+
+@pytest.fixture
+def viagem_no_mapa(mundo, monkeypatch):
+    for n, li in enumerate(ITS):
+        monkeypatch.setitem(li, "cod_it", n)
+    mundo.gps = viagem_de(dia(0))
+    mundo.ler(dia(0, 9))
+    mundo.onibus = []
+    monkeypatch.setattr(voltas, "listar", lambda k, *a, **b: [v for v in mundo.onibus if v["k"] == k])
+    monkeypatch.setattr(tempos, "medido", lambda *a: None)
+    mundo.mapa = lambda: rotina.mapa(Tela(mundo.cfg), "a", mundo.viagens()[0]["i"])
+    return mundo
+
+
+def onibus(atraso_min=0, k="1|0", id="77"):
+    """Passa em 1.500 m às 07:30 mais o atraso, a 25 km/h."""
+    ini = dia(0).timestamp() + 60 * atraso_min - 1500 * .144
+    return {"k": k, "v": id, "i": ini, "f": ini + 1440, "t": [round((s * 100 + 50) * .144 / 60) for s in range(100)]}
+
+
+def test_mapa_tem_caminho_velocidade_e_onibus_junto(viagem_no_mapa):
+    m = viagem_no_mapa
+    m.onibus = [onibus(9, id="9"), onibus(1)]
+    d = m.mapa()
+    assert d["vel"] == m.viagens()[0]["vel"]
+    media, pico, minutos = d["vel"]
+    assert (22 <= media <= 27, 24 <= pico <= 27, 11 <= minutos <= 13) == (True, True, True)
+    assert len(d["gps"]) >= 8 and len(d["rota"]) > 50
+    assert (d["junto"]["id"], d["junto"]["linha"], d["vistas"]) == ("77", "001", ["001"])
+    assert str(d["gps"][3][1]) not in open(rotina.ARQ, encoding="utf-8").read()
+
+
+def test_onibus_em_outra_hora_nao_foi_junto(viagem_no_mapa):
+    viagem_no_mapa.onibus = [onibus(-5), onibus(5)]
+    d = viagem_no_mapa.mapa()
+    assert (d["junto"], d["vistas"]) == (None, ["001"])
+    viagem_no_mapa.onibus = [onibus(180)]
+    assert viagem_no_mapa.mapa()["vistas"] == []           # nada gravado nessa hora: não prova nada
+
+
+def test_onibus_parado_no_ponto_ainda_conta(viagem_no_mapa):
+    v = onibus(0)
+    v["t"] = [t if s <= 40 else t + 4 for s, t in enumerate(v["t"])]     # 4 min parado em 4 km
+    fx = [rotina.viagem.Fix(v["i"] + 60 * m, *p(s), 10, None) for s, m in
+          ((1500, 4), (2500, 6), (3200, 8), (4050, 12), (5500, 17), (6500, 20))]
+    c = [(i, s) for i, s in enumerate((1500, 2500, 3200, 4050, 5500, 6500))]
+    assert rotina.junto(fx, c, [v])
+
+
+def test_tempo_da_linha(viagem_no_mapa, monkeypatch):
+    for levou, ok in ((12, True), (30, False), (6, False)):
+        monkeypatch.setattr(tempos, "medido", lambda *a: (levou * 60, 5))
+        assert viagem_no_mapa.mapa()["ritmo"] == {"linha": "001", "min": levou, "ok": ok} or \
+            viagem_no_mapa.mapa()["ritmo"] == {"linha": "002", "min": levou, "ok": ok}
+
+
+def test_mapa_sem_gps_mostra_so_a_rota(viagem_no_mapa):
+    m = viagem_no_mapa
+    m.gps = []
+    d = m.mapa()
+    assert (d["sem_gps"], d["gps"], d["junto"]) == ("velho", [], None)
+    assert d["vel"] and len(d["rota"]) > 50
+    m.gps = None
+    assert m.mapa()["sem_gps"] == "fora"
+    assert rotina.mapa(Tela(m.cfg), "a", 123) is None

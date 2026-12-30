@@ -240,6 +240,8 @@ class Motor:
         self._trajeto_log = {}    # trajeto_id -> assinatura do último log (evita repetir)
         self._aviso_gps = {}      # pessoa_id -> ts do último aviso de GPS parado
         self._cand_cache = {}     # (sigla, lat4, lon4) -> paradas/itinerários do destino
+        self.infos = {}           # trajeto_id -> {"ts", "info"} a última conta, para `entidades`
+        self._saidas_pe = {}      # pessoa_id -> posição de onde a caminhada começou
         self.fixes = {}           # pessoa_id -> [viagem.Fix] posições recebidas
         self.trilhas = {}         # veículo -> [(ts, lat, lon)] últimos 30 min
         self.encerradas = {}      # trajeto_id -> {horário: ts} viagens já resolvidas
@@ -1882,6 +1884,7 @@ class Motor:
                 "avisos": [[list(k), ts] for k, ts in self.avisos.items()],
                 "envios": self._envios,
                 "pedidos_gps": self._pedidos_gps,
+                "saidas_pe": self._saidas_pe,
                 "limpezas": self._limpezas,
                 "desfazer": self.desfazer,
                 "feitos": self.feitos,
@@ -1915,6 +1918,7 @@ class Motor:
                 "desfazer": dict(d.get("desfazer") or {}),
                 "_pedidos_gps": dict(d.get("pedidos_gps") or {}),
                 "feitos": dict(d.get("feitos") or {}),
+                "_saidas_pe": {k: tuple(p) for k, p in (d.get("saidas_pe") or {}).items()},
                 "fixes": {k: [viagem.Fix(*f) for f in v] for k, v in d["fixes"].items()},
                 "trilhas": {k: [tuple(p) for p in v] for k, v in d["trilhas"].items()},
             }
@@ -2299,7 +2303,9 @@ class Motor:
             return
         info = self.calcular_trajeto(t)
         if not info:
+            self.infos.pop(chave, None)
             return
+        self.infos[chave] = {"ts": time.time(), "info": info}
         if info.get("chegou"):
             self.parar_rastreio(chave, "já estava no destino")
             self.encerrar_viagem(chave, f"{pessoa['nome']} já está no destino")
@@ -2696,6 +2702,14 @@ class Motor:
 
     _ATIVIDADE_VEICULO = ("automotive", "in_vehicle", "driving")
 
+    def sensor_do_celular(self, pessoa, qual):
+        """`sensor.<celular>_<qual>` do celular da pessoa, ou "" se não dá para saber."""
+        base = (pessoa.get("entidade") or "").strip()
+        if base.startswith("person."):
+            # a pessoa do HA aponta para o celular que está valendo
+            base = str(((ha.estado(base) or {}).get("attributes") or {}).get("source") or "")
+        return f"sensor.{base.split('.', 1)[1]}_{qual}" if base.startswith("device_tracker.") else ""
+
     def atividade_pessoa(self, pessoa):
         """Estado do sensor de atividade do HA (derivado do acelerômetro).
 
@@ -2703,13 +2717,7 @@ class Motor:
         a partir do device_tracker. Devolve (estado, entidade) — estado "" se não
         houver sensor.
         """
-        ent = (pessoa.get("atividade") or "").strip()
-        base = (pessoa.get("entidade") or "").strip()
-        if not ent and base.startswith("person."):
-            # a pessoa do HA aponta para o celular que está valendo
-            base = str(((ha.estado(base) or {}).get("attributes") or {}).get("source") or "")
-        if not ent and base.startswith("device_tracker."):
-            ent = f"sensor.{base.split('.', 1)[1]}_activity"
+        ent = (pessoa.get("atividade") or "").strip() or self.sensor_do_celular(pessoa, "activity")
         if not ent:
             return "", ""
         st = ha.estado(ent) or {}

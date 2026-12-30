@@ -315,7 +315,20 @@ Servem todas as linhas que passam no ponto onde a pessoa sobe e depois no ponto 
 - **Mais > Rotinas**: cada viagem reconhecida, com o motivo. Nas que ficaram em dúvida, diga se foi de ônibus. Ali também se
   desliga o aprendizado de cada pessoa, o que apaga o que foi aprendido dela.
 
-O App guarda pontos, horas e chances por até 60 dias, nunca o caminho do GPS. Se o celular ficar sem posição durante a
+**Ver no mapa** mostra o caminho do GPS por cima da rota da linha, com:
+
+- **média**, da última posição no ponto até a primeira na chegada; **pico**, o trecho mais rápido entre duas posições com
+  20 s ou mais entre elas; e o tempo no caminho. O celular manda posição a cada poucos minutos, então o pico real pode ser
+  maior;
+- **ônibus junto**: um ônibus que o App já acompanhava passou pelos mesmos lugares com até 2 min de diferença, em pelo
+  menos 3 posições e 1 km. A primeira e a última posição ficam de fora. Um traço quer dizer que não havia ônibus gravado
+  nessa hora;
+- **tempo da linha**: combina se ficou entre 70% e 150% do que os ônibus costumam levar nesse trecho e horário.
+
+Esses sinais ajudam a responder, mas não mudam a chance. O caminho é lido do Home Assistant na hora, que por padrão guarda
+10 dias; depois, o mapa mostra só a rota da linha.
+
+O App guarda pontos, horas, velocidades e chances por até 60 dias, nunca o caminho do GPS. Se o celular ficar sem posição durante a
 viagem ou a espera, ela pode não ser reconhecida.
 
 ## Consultas à cidade
@@ -355,6 +368,30 @@ guardada no diário.
 
 Acima do diário, **Últimos 7 dias** mostra a espera média no ponto, a viagem mais rápida e o
 erro médio da previsão. No sábado, a partir das 9h, o mesmo resumo chega no celular sem som.
+
+## Sensores para perguntar por voz
+
+O App publica quatro sensores para cada pessoa. Um assistente ligado ao Home Assistant pode ler e responder
+enquanto você anda, sem abrir a tela. `<nome>` é o nome da pessoa no App, sem acento.
+
+| Sensor | Estado | Atributos |
+| --- | --- | --- |
+| `sensor.bus_tracker_<nome>` | dá tempo, apertado, não dá tempo, no ponto, no ônibus, sem ônibus, sem GPS ou fora do horário | `resumo` (a resposta pronta), `folga_min` |
+| `sensor.bus_tracker_<nome>_proximo_onibus` | minutos até passar | linha, hora, ponto, sem sinal desde, os que vêm depois |
+| `sensor.bus_tracker_<nome>_caminhada` | minutos até o ponto, no pior caso | metros que faltam, ritmo, idade do GPS |
+| `sensor.bus_tracker_<nome>_viagem` | esperando, a bordo ou sem viagem | destino, onde e a que horas descer |
+
+Eles mudam a cada 30 s no horário de um trajeto. Todos têm `calculado_as`: se essa hora for antiga no horário do
+trajeto, o App parou. Os números são os do trajeto, então fora do horário dele não há resposta.
+
+**Dá tempo** é chegar com a folga de **Mais > Avisos** ou mais, mesmo no pior caso. **Não dá tempo** é chegar depois do
+ônibus mesmo no melhor. O resto é **apertado**.
+
+A caminhada usa o sensor de distância do app do Home Assistant no iPhone (`sensor.<celular>_distance`), que precisa estar
+ligado no app. Com 3 caminhadas do mesmo lugar (a casa ou o local de saída) ao mesmo ponto, o que falta é a mediana dos
+metros delas menos o que você já andou. O ritmo é o dos últimos 5 min, misturado com o de costume. Sem as 3
+caminhadas ou por outro caminho, a resposta é uma faixa. O App guarda só metros, minutos, o ponto e o nome do local.
+Quem desliga o aprendizado em **Mais > Rotinas** não tem caminhadas gravadas.
 
 ## A bordo e chegada ao destino
 

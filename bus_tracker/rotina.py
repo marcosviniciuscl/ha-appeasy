@@ -32,7 +32,9 @@ import ha
 import saidas
 import siumobile as api
 import store
+import tempos
 import viagem
+import voltas
 from siumobile import norm_sigla
 
 log = logging.getLogger("bus_tracker.rotina")
@@ -68,6 +70,12 @@ LUGAR_S = 3600              # parado mais que isto é um lugar (casa, trabalho),
 # [com a pista, total] de ônibus e de carro no ensaio com 10 dias reais, com 1 a mais em cada lado
 BASE = {"segue": (20, 23, 8, 29), "espera": (18, 23, 4, 29)}
 CERTA, DUVIDA = .90, .40
+
+# mapa da viagem
+PICO_S = 20                 # menos que isto entre duas leituras e o erro do GPS vira velocidade
+JUNTO_S, JUNTO_N, JUNTO_M = 120, 3, 1000
+VIU_S = 3600                # a linha tinha ônibus gravado a até isto da viagem?
+RITMO = (.7, 1.5)           # vezes o tempo que a linha costuma levar
 
 # rotina
 JANELA_DIAS = 35
@@ -268,6 +276,11 @@ def servem(a, b, its, tamanho=None):
     return sorted(s for s, x in achadas.items() if all(x))
 
 
+def _saiu(c):
+    """(índice, metros) da última leitura antes de andar, num caminho de `alinhar`."""
+    return next((a for a, b in zip(c, c[1:]) if b[1] - a[1] > SALTO_M), c[0])
+
+
 def reconhecer(u, ia, ib, its):
     """O deslocamento `u[ia]..u[ib]` como viagem numa linha, ou None se não segue nenhuma."""
     andou = sum(_dist(a, b) for a, b in zip(u[ia:ib], u[ia + 1:ib + 1]))
@@ -286,7 +299,7 @@ def reconhecer(u, ia, ib, its):
     if not melhores:
         return None
     n, c, li = max(melhores, key=lambda x: x[0])
-    k, s0 = next((a for a, b in zip(c, c[1:]) if b[1] - a[1] > SALTO_M), c[0])
+    k, s0 = _saiu(c)
     esperas = [esperou(u, de + k, outra, dict(d).get(k, d[0][1])) for _, d, outra in melhores]
     esp = max((x for x in esperas if x), key=lambda x: x[1], default=None)
     sobe = esp[0] if esp and esp[1] >= ESPERA_S else min(li["paradas"], key=lambda p: abs(p["s"] - s0))
@@ -300,8 +313,127 @@ def reconhecer(u, ia, ib, its):
     anda = fx[k].ts
     return {"i": round(anda), "f": round(u[ib].ts), "ponto": round(esp[2] if esp and esp[1] >= ESPERA_S else anda),
             "espera": round(esp[1]) if esp else 0, "nota": round(n, 1), "km": round((fim - s0) / 1000, 1),
-            "a": pt(sobe), "b": pt(desce),
+            "a": pt(sobe), "b": pt(desce), "vel": velocidades(fx, c),
             "linhas": servem(a, b, its, fim - s0) or [li["sigla"]]}
+
+
+# ------------------------------------------------------- mapa de uma viagem
+def _andando(c):
+    """O caminho da saída à primeira leitura já no fim: sem a espera e sem o tempo parado lá."""
+    k, _ = _saiu(c)
+    fim = next(i for i, s in c if s >= c[-1][1] - MESMO_LUGAR_M)
+    return [(i, s) for i, s in c if k <= i <= fim]
+
+
+def velocidades(fx, c):
+    """[média km/h, pico km/h, minutos] entre a subida e a descida, ou None."""
+    c = _andando(c)
+    if len(c) < 2:
+        return None
+    dt = fx[c[-1][0]].ts - fx[c[0][0]].ts
+    if dt <= 0:
+        return None
+    media = (c[-1][1] - c[0][1]) / dt
+    trechos = [(s2 - s1) / (fx[j].ts - fx[i].ts) for (i, s1), (j, s2) in zip(c, c[1:]) if fx[j].ts - fx[i].ts >= PICO_S]
+    return [round(3.6 * media), round(3.6 * max([media, *trechos])), max(1, round(dt / 60))]
+
+
+def _hora_do_onibus(v, s):
+    """Quando o ônibus da viagem `v` (de `voltas`) passou em `s`, ou None se não foi visto ali."""
+    x = s / voltas.PASSO_M - .5
+    i = math.floor(x)
+    a, b = (v["t"][j] if 0 <= j < len(v["t"]) else None for j in (i, i + 1))
+    a, b = (None if m is None or m < 0 else m for m in (a, b))
+    if a is None and b is None:
+        return None
+    m = b if a is None else a if b is None else a + (b - a) * (x - i)
+    return v["i"] + 60 * m
+
+
+def _separados(v, s, ts):
+    """Segundos entre a pessoa em `s` e o ônibus de `v` ali, ou None. Parado no ponto, ele fica
+    minutos no mesmo trecho: vale de quando chegou até quando saiu."""
+    hs = [h for h in (_hora_do_onibus(v, s + d) for d in (-voltas.PASSO_M, 0, voltas.PASSO_M)) if h is not None]
+    return max(min(hs) - ts, ts - max(hs), 0) if hs else None
+
+
+def junto(fx, c, viagens):
+    """(viagem, maior diferença em s) do ônibus que fez o caminho junto com a pessoa, ou None.
+
+    As pontas ficam de fora: na primeira leitura ela ainda espera, e na última já pode ter descido.
+    """
+    achados = []
+    for v in viagens:
+        ds = [(s, d) for i, s in c[1:-1] for d in [_separados(v, s, fx[i].ts)] if d is not None]
+        if len(ds) >= JUNTO_N and ds[-1][0] - ds[0][0] >= JUNTO_M and max(d for _, d in ds) <= JUNTO_S:
+            achados.append((v, max(d for _, d in ds)))
+    return min(achados, key=lambda x: x[1], default=None)
+
+
+def mapa(motor, pid, vista):
+    """O caminho de uma viagem lido agora do HA, as velocidades e os sinais. O rastro não é gravado.
+
+    None se a viagem não existe mais.
+    """
+    with _lock:
+        v = next((dict(x) for x in _d["pessoas"].get(str(pid), {}).get("viagens", []) if x["i"] == vista), None)
+    pessoa = motor._pessoa(str(pid))
+    if not v or not pessoa:
+        return None
+    a, b = ((v[q]["lat"], v[q]["lon"]) for q in "ab")
+    lido = ha.historico(pessoa.get("entidade"), v["i"] - 60, v["f"] + 60)
+    fx = limpos([viagem.Fix(*x, None) for x in lido or []])
+    siglas = {norm_sigla(s) for s in v["linhas"]}
+    its = [li for li in _its_perto([a, b]) if norm_sigla(li["sigla"]) in siglas]
+    feitos = []
+    for li in its:
+        n, c = alinhar(fx, li["rota"])
+        if c and c[-1][1] - c[0][1] >= SEGUE_M / 2:
+            feitos.append((n, _andando(c), li))
+    feitos.sort(key=lambda x: -x[0])
+    saida = {"ok": True, "gps": [], "rota": [], "vel": v.get("vel"), "sobe": a, "desce": b, "i": v["i"], "f": v["f"],
+             "espera": v["espera"], "junto": None, "ritmo": None, "sem_gps": "" if feitos else "fora" if lido is None else "velho"}
+    if feitos:
+        _, c, li = feitos[0]
+        saida["gps"] = [[round(f.lat, 5), round(f.lon, 5)] for f in fx[c[0][0]:c[-1][0] + 1]]
+        saida["vel"] = velocidades(fx, c) or v.get("vel")
+        if saida["vel"] and not v.get("vel"):
+            with _lock:                          # reconhecida antes de o app guardar a velocidade
+                for x in _d["pessoas"].get(str(pid), {}).get("viagens", []):
+                    if x["i"] == vista:
+                        x["vel"] = saida["vel"]
+            _salvar()
+        s0, s1, r = c[0][1], c[-1][1], li["rota"]
+    else:
+        # sem o GPS, a rota de uma linha que passa nos dois pontos
+        s0, s1, r = next(((sa, sb, li["rota"]) for li in its for sa, _ in li["rota"].projecoes(a, NA_ROTA_M)
+                          for sb, _ in li["rota"].projecoes(b, NA_ROTA_M) if sb - sa >= SEGUE_M), (0, 0, None))
+    if r is not None:
+        n = max(1, round((s1 - s0) / 40))
+        saida["rota"] = [[round(x, 5) for x in r.ponto_em(s0 + (s1 - s0) * k / n)] for k in range(n + 1)]
+    vistas, achados = set(), []
+    for _, c, li in feitos:
+        vs = [x for x in voltas.listar(voltas.chave(li["sigla"], li["cod_it"]), minhas=True)
+              if x["i"] < v["f"] + VIU_S and x["f"] > v["i"] - VIU_S]
+        if vs:
+            vistas.add(motor.sigla_exib(li["sigla"]))
+        x = junto(fx, c, vs)
+        if x:
+            achados.append((x[1], x[0]["v"], motor.sigla_exib(li["sigla"])))
+    if achados:
+        d, veiculo, sigla = min(achados)
+        saida["junto"] = {"id": veiculo, "linha": sigla, "min": max(1, math.ceil(d / 60))}
+    saida["vistas"] = sorted(vistas)
+    if feitos and saida["vel"]:
+        faixa = datetime.fromtimestamp(v["i"], motor.fuso()).hour // tempos.FAIXA_H
+        for _, c, li in feitos:
+            m = tempos.medido(li["sigla"], li["cod_it"], c[0][1], c[-1][1], faixa)
+            if m:
+                q = saida["vel"][2] * 60 / m[0]
+                saida["ritmo"] = {"linha": motor.sigla_exib(li["sigla"]), "min": max(1, round(m[0] / 60)),
+                                  "ok": RITMO[0] <= q <= RITMO[1]}
+                break
+    return saida
 
 
 # ----------------------------------------------------- ler do Home Assistant
