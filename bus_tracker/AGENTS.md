@@ -28,6 +28,7 @@ guia a pessoa até descer. O comportamento para o usuário está em `DOCS.md`.
 | `lugares.py` | Destinos: zonas do HA, pontos e endereço (Nominatim, só a pedido) |
 | `previsoes.py` | Anota previsto x real por ônibus (`/data/previsoes.jsonl`) e aplica o modelo em uso |
 | `cidade.py` | Itinerários de todas as linhas da cidade, consultados aos poucos (`/data/linhas_cidade.json`) |
+| `clima.py` | Chuva, nuvens, temperatura e vento por hora, da entidade de clima do HA (`/data/clima.json`) |
 | `modelos.py` | Usa, valida e troca os modelos (`/data/modelos.json`, `modelos_estado.json`); sem numpy |
 | `treino.py` | Treina árvores e rede num processo à parte; único que usa numpy |
 | `chance.py` | Chance e hora provável num ponto, de `voltas` e `saidas`; só lê |
@@ -122,8 +123,8 @@ segundo detecta embarque, passagem no ponto e chegada.
     antes do resultado. O ensaio do treino não aprova nada. A conta atual (`_minutos`,
     `tempos`) continua pura: é a régua. O modelo entra só em `_eta_da_posicao`.
 24. Entrada nova do modelo muda `previsoes._entrada`, `treino.ENTRADAS` e `modelos.ENTRADAS`
-    (rótulos do desenho) juntas; as gravações
-    antigas com outro tamanho são ignoradas no treino.
+    (rótulos do desenho) juntas, e `previsoes.converter` traz as gravações antigas; as de outro
+    tamanho são ignoradas no treino. Modelo com outro número de entradas é descartado ao iniciar.
 25. O desenho da rede (`/api/rede`) nunca inventa peso: sem treino vai só o formato. O filme é da
     primeira rede no ensaio; o último quadro é a versão final, a que prevê.
 26. Linha não acompanhada é conferida uma vez por semana (pedido do dono); posição ao vivo, só das
@@ -190,6 +191,9 @@ segundo detecta embarque, passagem no ponto e chegada.
     só o que `cidade` guardou: quem consulta é a fila dela.
 49. `rotina` nunca consulta a cidade nem grava o rastro do GPS. Linha aprendida só entra em `Motor.linhas_observadas`
     na hora da rotina; quem quer as que a pessoa marcou usa `linhas_marcadas`. O trajeto só nasce do toque da pessoa.
+50. A chuva (`modelos.CLIMA`) fica em zero, no treino e na previsão, até `treino.provar_clima` dar certo. O sorteio da
+    prova é por dia, não por viagem: por viagem, atrasos do dia aprovavam a chuva à toa em 14% das simulações. Nuvens,
+    temperatura e vento (`w` em `previsoes.jsonl`) são só gravados e não vão no arquivo exportado.
 
 ## Testar
 

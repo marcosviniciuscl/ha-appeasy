@@ -1193,7 +1193,8 @@ def test_ciclo_mede_a_previsao_e_o_modelo_aprovado_muda_a_chegada(monkeypatch):
         m.bus = {"b1": 1000 + 200 * i}
         m.motor.ciclo()
         m.agora += timedelta(seconds=30)
-    assert previsoes.resumo()["comparacoes"] >= 1 and m.motor._chuva[1] is True
+    assert previsoes.resumo()["comparacoes"] >= 1
+    assert previsoes.resumo()["viagens_chuva"] == 1         # a chuva entrou na comparação
     bus = m.motor.onibus["b1"]
     antes = m.motor._eta(bus, 9000)[0]
     monkeypatch.setattr(modelos, "_modelo", {"x": 1})

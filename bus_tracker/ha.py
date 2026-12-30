@@ -165,6 +165,14 @@ def chamar_servico(dominio, servico, dados):
     return r.status_code
 
 
+def previsao_por_hora(entidade):
+    """Previsão do tempo por hora de uma entidade weather: [{datetime, precipitation, ...}]."""
+    r = requests.post(_url("/services/weather/get_forecasts?return_response"),
+                      json={"entity_id": entidade, "type": "hourly"}, headers=_headers(), timeout=10)
+    r.raise_for_status()
+    return r.json()["service_response"][entidade]["forecast"] or []
+
+
 def servicos():
     try:
         r = requests.get(_url("/services"), headers=_headers(), timeout=15)

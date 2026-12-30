@@ -24,6 +24,7 @@ import requests
 import aprendizado
 import avisos
 import cidade
+import clima
 import compartilhar
 import consultas
 import diario
@@ -376,8 +377,8 @@ class Handler(BaseHTTPRequestHandler):
             eu = motor.pessoa_do_usuario(self.headers.get("X-Remote-User-Id"))
             return self._json(rotina.tela(motor, time.time(), (eu or {}).get("id")))
         if caminho == "/api/modelos":
-            return self._json(modelos.tela(previsoes.notas, previsoes.resumo(), time.time(),
-                                           self.motor.fuso(), motor.sigla_exib))
+            return self._json({**modelos.tela(previsoes.notas, previsoes.resumo(), time.time(),
+                                              self.motor.fuso(), motor.sigla_exib), "clima": clima.tela(time.time())})
         if caminho == "/api/treino":
             return self._json(modelos.andamento())
         if caminho == "/api/rede":

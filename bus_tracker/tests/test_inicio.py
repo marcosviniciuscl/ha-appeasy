@@ -5,11 +5,12 @@ import threading
 import time
 import urllib.error
 import urllib.request
-from datetime import datetime
+from datetime import datetime, timezone
 
 import pytest
 
 import cidade
+import clima
 import geo
 import ha
 import inicio
@@ -151,14 +152,17 @@ def test_reconhece_pessoa_celular_e_clima(casa, web):
     assert d["clima"] == "weather.horas" and [c["horaria"] for c in d["climas"]] == [True, False]
 
 
-def test_usa_o_clima_escolhido(casa, web):
-    casa.motor._chuva = (0, False)
-    assert casa.motor._chovendo(time.time()) is False            # sem escolha, a primeira do HA
+def test_usa_o_clima_escolhido(casa, web, monkeypatch):
+    agora = time.time()
+    clima.atualizar(agora, casa.cfg["ajustes"]["clima"])        # sem escolha, a primeira do HA
+    primeira = clima.tela(agora)["entidade"]
     web("/api/ajustes", {"clima": "weather.horas"})
     web("/api/ajustes", {"clima": "light.sala"})
-    assert casa.cfg["ajustes"]["clima"] == "weather.horas"
-    casa.motor._chuva = (0, False)
-    assert casa.motor._chovendo(time.time()) is True
+    assert casa.cfg["ajustes"]["clima"] == "weather.horas" != primeira
+    monkeypatch.setattr(ha, "previsao_por_hora", lambda e: [
+        {"datetime": datetime.fromtimestamp(agora // 3600 * 3600, timezone.utc).isoformat(), "precipitation": 2}])
+    clima.atualizar(agora, casa.cfg["ajustes"]["clima"])
+    assert clima.instante(agora)[0] == 2
 
 
 def test_so_termina_com_cidade_e_pessoa(casa, web):

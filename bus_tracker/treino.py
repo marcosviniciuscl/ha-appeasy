@@ -1,6 +1,7 @@
 """Treina as árvores e a rede neural. Roda sozinho, num processo à parte (`modelos._treinar`).
 
 Lê `previsoes.jsonl` e as importadas, aprende log(tempo real / conta atual) e escreve `modelos.json.treinado`.
+Antes, `provar_clima` decide se a chuva entra; sem prova, as entradas dela ficam em zero.
 Os últimos dias ficam de fora do treino para medir o erro (o "ensaio"); depois os modelos são
 refeitos com tudo. Quem decide se um modelo entra em uso não é o ensaio, é `modelos.avaliar`.
 """
@@ -15,10 +16,14 @@ import modelos
 import previsoes
 
 ENTRADAS = ["hora", "hora", "dia", "dia", "distância", "conta atual", "lugar na linha", "lugar na linha",
-            "velocidade", "ritmo do ônibus", "ônibus da frente", "chuva", "trecho já medido"]
+            "velocidade", "ritmo do ônibus", "ônibus da frente", "chuva", "trecho já medido", "chuva"]
 HUBER = 0.3                 # erro maior que isso (em log) pesa menos: viagem fora do comum
 ARVORES, PROFUNDIDADE, TAXA, FOLHA_MIN, CAIXAS = 200, 3, 0.07, 30, 32
 OCULTAS, EPOCAS, PACIENCIA, LOTE, PASSO, DECAI, REDES = (24, 12), 80, 10, 256, 3e-3, 1e-3, 3
+# para a chuva entrar
+DIAS_CHUVA, VIAGENS_CHUVA, PROVAS, ARVORES_PROVA, PROVA_MAX = 5, 40, 10, 60, 20000
+GANHO_MIN = 0.02            # menos que isso não vale uma entrada a mais
+SECO_TOLERA = 1.01          # o erro sem chuva pode oscilar 1%: menos que isso é ruído do treino
 QUADROS = 14                # do filme do treino, para a tela
 
 
@@ -28,6 +33,7 @@ def ler(arq):
         for linha in f:
             try:
                 a = json.loads(linha)
+                a["x"] = previsoes.converter(a["x"])
                 if len(a["x"]) == len(ENTRADAS) and a["r"] > 0 and a["b"] > 0:
                     linhas.append(a)
             except (ValueError, KeyError, TypeError):
@@ -176,6 +182,52 @@ def usar_redes(redes, Z):
     return np.mean([_frente(ws, Z)[-1][:, 0] for ws in redes], 0)
 
 
+# -------------------------------------------------------------------- chuva
+def provar_clima(X, y, real, base, dia, viagem):
+    """A chuva ajuda em dias de chuva que o modelo não viu?
+
+    Para cada dia de chuva (os 10 últimos), treina as árvores sem ele e sem um dia seco, com e sem as
+    entradas do clima, e mede as duas nesses dias. O ganho precisa ser de 2% ou mais, positivo em 97,5% dos
+    sorteios de dias inteiros, e o erro no tempo seco não pode subir. Sorteia dias, e não viagens:
+    as viagens de um dia atrasam juntas, e isso aprovava a chuva à toa em 14% das simulações."""
+    clima = list(modelos.CLIMA)
+    molhado = X[:, clima].max(1) >= previsoes.CHUVA_X
+    dias = sorted(set(dia[molhado]))
+    r = {"usa": False, "dias": len(dias), "viagens": len(set(viagem[molhado])),
+         "alvo_dias": DIAS_CHUVA, "alvo_viagens": VIAGENS_CHUVA, "prova": None}
+    if r["dias"] < DIAS_CHUVA or r["viagens"] < VIAGENS_CHUVA:
+        return r
+    secos, dias = sorted(set(dia) - set(dias))[-PROVAS:], dias[-PROVAS:]
+    sem_clima = X.copy()
+    sem_clima[:, clima] = 0.0
+    rng = np.random.default_rng(0)
+    na_chuva, no_seco = [], []              # por dia: (erro médio sem o clima, com ele)
+    for n, d in enumerate(dias):
+        _avisar(1, f"dia de chuva {n + 1} de {len(dias)}", n / len(dias))
+        fora = np.isin(dia, [d, *secos[n:n + 1]])
+        dentro = np.flatnonzero(~fora)
+        if len(dentro) > PROVA_MAX:
+            dentro = rng.choice(dentro, PROVA_MAX, replace=False)
+        erros = []
+        for M in (sem_clima, X):
+            p = usar_arvores(treinar_arvores(M[dentro], y[dentro], quantas=ARVORES_PROVA), M[fora])
+            fator = np.exp(np.clip(p, -modelos.CORRECAO_MAX, modelos.CORRECAO_MAX))
+            erros.append(np.abs(base[fora] * fator - real[fora]) / 60)
+        for quais, lista in ((molhado[fora], na_chuva), (~molhado[fora], no_seco)):
+            if quais.any():
+                lista.append([float(e[quais].mean()) for e in erros])
+    ganho = np.array([a - b for a, b in na_chuva])
+    medias = np.sort(ganho[rng.integers(0, len(ganho), (modelos.SORTEIOS, len(ganho)))].mean(1))
+    faixa = [float(medias[int(len(medias) * q)]) for q in (0.025, 0.975)]
+    chuva, seco = np.mean(na_chuva, 0).tolist(), np.mean(no_seco, 0).tolist() if no_seco else None
+    seco_ok = not seco or seco[1] <= SECO_TOLERA * seco[0]
+    r["usa"] = faixa[0] > 0 and seco_ok and chuva[1] <= (1 - GANHO_MIN) * chuva[0]
+    r["prova"] = {"dias": len(dias), "dias_melhor": int((ganho > 0).sum()), "seco_ok": seco_ok,
+                  "chuva": [round(x, 2) for x in chuva], "seco": seco and [round(x, 2) for x in seco],
+                  "ganho": [round(x, 2) for x in faixa]}
+    return r
+
+
 # --------------------------------------------------------------------- tudo
 def treinar(linhas):
     t0 = time.time()
@@ -185,6 +237,14 @@ def treinar(linhas):
     real, base = np.array([a["r"] for a in linhas]), np.array([a["b"] for a in linhas])
     y = np.clip(np.log(real / base), -1.5, 1.5)
     dia = np.array([a["d"] for a in linhas])
+    _avisar(1)
+    clima = provar_clima(X, y, real, base, dia, np.array([a["v"] for a in linhas]))
+    if not clima["usa"]:
+        X[:, list(modelos.CLIMA)] = 0.0
+    p = clima["prova"]
+    _avisar(1, f"com {clima['dias']} de {DIAS_CHUVA} dias e {clima['viagens']} de {VIAGENS_CHUVA} viagens na chuva, "
+               "ainda é cedo" if not p else ("a chuva ajuda" if clima["usa"] else "a chuva não ajudou, fica de fora")
+               + f": erro de {p['chuva'][0]} min sem ela e {p['chuva'][1]} min com ela", 1.0)
     dias = sorted(set(dia))
     n = max(1, round(0.2 * len(dias)))
     ensaio, parada = np.isin(dia, dias[-n:]), np.isin(dia, dias[-2 * n:-n])
@@ -194,12 +254,12 @@ def treinar(linhas):
     desvio[desvio < 1e-6] = 1.0
     Z = (X - media) / desvio
     arv = treinar_arvores(X[treino], y[treino], X[parada], y[parada],
-                          avisar=lambda n, de: _avisar(1, f"{n} de até {de}", n / de))
-    _avisar(1, f"{len(arv['arvores'])} árvores escolhidas de {ARVORES}", 1.0)
+                          avisar=lambda n, de: _avisar(2, f"{n} de até {de}", n / de))
+    _avisar(2, f"{len(arv['arvores'])} árvores escolhidas de {ARVORES}", 1.0)
     filme = []
 
     def rede(s):
-        return lambda ep, _, c: _avisar(2, f"rede {s + 1} de {REDES}, época {ep}", (s + min(1, ep / 40)) / REDES,
+        return lambda ep, _, c: _avisar(3, f"rede {s + 1} de {REDES}, época {ep}", (s + min(1, ep / 40)) / REDES,
                                         None if s else c)
 
     feitas = [treinar_rede(Z[treino], y[treino], s, Z[parada], y[parada], filme=None if s else filme,
@@ -207,7 +267,7 @@ def treinar(linhas):
               for s in range(REDES)]
     redes = [f[0] for f in feitas]
 
-    _avisar(3, f"{int(ensaio.sum())} comparações que os modelos não viram")
+    _avisar(4, f"{int(ensaio.sum())} comparações que os modelos não viram")
 
     def erro(p, q=ensaio):
         fator = np.exp(np.clip(p, -modelos.CORRECAO_MAX, modelos.CORRECAO_MAX))
@@ -219,13 +279,15 @@ def treinar(linhas):
     for j in range(X.shape[1]):
         grupos.setdefault(ENTRADAS[j] if j < len(ENTRADAS) else "linha e sentido", []).append(j)
     rng, pesa = np.random.default_rng(0), []
+    if not clima["usa"]:
+        grupos.pop("chuva")
     for nome, js in grupos.items():
         Xe = X[ensaio].copy()
         Xe[:, js] = Xe[rng.permutation(len(Xe))][:, js]
         pesa.append({"nome": nome, "arvore": round(erro(usar_arvores(arv, Xe)) - e_arv, 3),
                      "rede": round(erro(usar_redes(redes, (Xe - media) / desvio)) - e_rede, 3)})
 
-    _avisar(4, "árvores")
+    _avisar(5, "árvores")
     # versão final: tudo o que há, com o tamanho que funcionou no ensaio
     media, desvio = X.mean(0), X.std(0)
     desvio[desvio < 1e-6] = 1.0
@@ -233,13 +295,14 @@ def treinar(linhas):
     arv_f = treinar_arvores(X, y, quantas=len(arv["arvores"]))
     redes_f = []
     for s, f in enumerate(feitas):
-        _avisar(4, f"rede {s + 1} de {REDES}", (s + 1) / (REDES + 1))
+        _avisar(5, f"rede {s + 1} de {REDES}", (s + 1) / (REDES + 1))
         redes_f.append(treinar_rede(Z, y, s, epocas=max(1, f[2]))[0])
     return {
-        "chaves": chaves, "entradas": len(ENTRADAS), "media": media.tolist(), "desvio": desvio.tolist(),
+        "chaves": chaves, "entradas": len(ENTRADAS), "clima": clima["usa"], "media": media.tolist(), "desvio": desvio.tolist(),
         "arvore": arv_f,
         "redes": [_lista(ws, 6) for ws in redes_f], "filme": _resumir_filme(filme, feitas[0][2]),
         "relatorio": {
+            "clima": clima,
             "ts": round(time.time()), "durou_s": round(time.time() - t0, 1), "amostras": len(linhas),
             "viagens": len({a["v"] for a in linhas}), "dias": len(dias),
             "ensaio": {"dias": n, "n": int(ensaio.sum()), "base": round(erro(np.zeros(ensaio.sum())), 2),

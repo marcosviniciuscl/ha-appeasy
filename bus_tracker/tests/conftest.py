@@ -1,6 +1,7 @@
 import pytest
 
 import acesso
+import clima
 import consultas
 import guardado
 import rotas
@@ -23,5 +24,8 @@ def disco_limpo(monkeypatch, tmp_path):
     rotina.limpar()
     acesso.limpar()
     guardado.limpar()
+    clima.limpar()
+    monkeypatch.setattr(clima, "ARQ", str(tmp_path / "clima.json"))
+    monkeypatch.setattr(clima, "DIR_DADOS", str(tmp_path))
     yield
     guardado.limpar()

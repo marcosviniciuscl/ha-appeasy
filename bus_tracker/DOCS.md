@@ -124,7 +124,11 @@ primeiro treino aparece só o formato.
 
 Ao iniciar, o App escreve no log a versão do numpy ou o erro, e depois o resultado de cada treino.
 
-A chuva vem da primeira entidade `weather.` do Home Assistant, se houver. O treino usa o numpy; se
+A chuva vem da entidade `weather.` escolhida no primeiro uso, ou da primeira do Home Assistant. O App lê a previsão
+por hora a cada 30 min e dá aos modelos a chuva média até o ônibus chegar ao ponto e a das últimas 2 horas. As duas ficam
+em zero até haver 5 dias e 40 viagens na chuva e a prova dar certo: o App treina sem um dia de chuva por vez, com e sem
+elas, e só as usa se o erro na chuva cair 2% ou mais, com ganho em 97,5% dos sorteios de dias, sem subir mais de 1% no tempo seco. O item
+**Chuva** mostra tudo isso. Nuvens, temperatura e vento são só gravados. O treino usa o numpy; se
 ele não puder ser instalado, a tela avisa e o App segue com a conta atual.
 
 ## Trajetos e caminhada

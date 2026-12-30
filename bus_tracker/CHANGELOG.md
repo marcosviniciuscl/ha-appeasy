@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.558.0
+
+- **Previsão do tempo no aprendizado**: em vez de "chove, sim ou não", os modelos recebem quantos mm de chuva estão
+  previstos até o ônibus chegar ao ponto e quanto choveu nas últimas 2 horas (pista molhada).
+- **A chuva só entra depois de provar que ajuda**: com 5 dias e 40 viagens na chuva, o App treina sem um dia de chuva por
+  vez, com e sem ela, e compara os erros naquele dia. Refaz a prova toda madrugada e tira a chuva se ela deixar de ajudar.
+- **Mais > Previsão > Chuva** mostra a previsão lida, quanto falta para a prova e o resultado dela.
+- Nuvens, temperatura e vento ficam gravados em cada comparação, sem mudar nada, para testar depois.
+- O que já foi gravado continua valendo. Se já havia um modelo treinado, o App treina outro logo depois de atualizar; até
+  lá, vale a conta atual.
+- Tudo vem do Home Assistant, a cada 30 min: nenhuma consulta a mais à cidade.
+
 ## 0.557.0
 
 - **O App aprende as linhas que você usa e sugere o trajeto**: pelo GPS que o Home Assistant já guarda, ele reconhece as

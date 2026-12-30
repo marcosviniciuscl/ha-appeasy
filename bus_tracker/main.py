@@ -27,6 +27,7 @@ import store
 from engine import Motor
 import acesso
 import cidade as linhas_cidade
+import clima
 import compartilhar
 import consultas
 import desvios
@@ -105,6 +106,7 @@ def main():
     desvios.carregar()
     modelos.carregar()
     previsoes.carregar()
+    clima.carregar()
     diario.carregar()
     embarque.carregar()
     linhas_cidade.carregar()

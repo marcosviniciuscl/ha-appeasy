@@ -14,6 +14,7 @@ from zoneinfo import ZoneInfo
 
 import acesso
 import avisos
+import clima
 import desvios
 import diario
 import embarque
@@ -261,7 +262,6 @@ class Motor:
         self.conferido = {}       # trajeto_id -> ts da última conta do último ônibus
         self.vazias = {}          # sigla -> desde quando não há ônibus dela na cidade
         self._perc_ult = {}       # veículo -> (ts, lat, lon) do último ponto gravado
-        self._chuva = (0, False)  # (ts, chove?) da entidade de clima do HA
 
     # ------------------------------------------------------------------ log
     def registrar(self, msg, nivel="info", diag=False):
@@ -386,7 +386,8 @@ class Motor:
         if vistos and aprender:       # tudo vazio pode ser falha da cidade
             for sigla, cod_it in lidos:
                 saidas.olhou(sigla, cod_it, local)
-        chuva = aprender and self._chovendo(agora)
+        if aprender:
+            clima.atualizar(agora, self.cfg["ajustes"].get("clima"))
         fora = self._por_fora(vistos, agora, aprender)     # pode ir à internet: sem a trava
         with self.lock:
             for vid, (sigla, cod_it, rota, lat, lon, bruto) in vistos.items():
@@ -458,11 +459,11 @@ class Motor:
                     if novo["desvio"] and novo["desvio"]["resto"] is not None:
                         tempos.esquecer(vid)      # este tempo é do desvio, não do trecho vizinho
                         self._medir_previsao(vid, {**novo, "s": novo["desvio"]["a"]}, rota, agora, local,
-                                             chuva, anotar=False)
+                                             anotar=False)
                     elif novo["offset"] <= percurso.DESVIO_MAX_M and not novo["acesso"]:
                         tempos.registrar(vid, sigla, cod_it, novo["s"], agora, self._hora(agora))
                         saidas.registrar(vid, sigla, cod_it, novo["s"], local)
-                        self._medir_previsao(vid, novo, rota, agora, local, chuva)
+                        self._medir_previsao(vid, novo, rota, agora, local)
                 novo["rumo_mapa"] = _rumo_mapa(novo, rota)
                 if novo["primeira_vez"]:
                     novos += 1
@@ -999,30 +1000,16 @@ class Motor:
     def fuso(self):
         return _tz(self.cfg["ajustes"]["fuso"])
 
-    def _medir_previsao(self, vid, bus, rota, agora, local, chuva, anotar=True):
+    def _medir_previsao(self, vid, bus, rota, agora, local, anotar=True):
         """Anota o que a conta atual (e os modelos em teste) preveem, para comparar depois."""
         def base(s0, s1):
             seg = tempos.segundos(bus["linha"], bus["cod_it"], s0, s1, local.hour)
             return (60 * self._minutos(bus, s0, s1), False) if seg is None else (seg, True)
         try:
             previsoes.registrar(vid, voltas.chave(bus["linha"], bus["cod_it"]), bus["s"],
-                                rota.comprimento, agora, local, base, bus["vel_kmh"], chuva, anotar)
+                                rota.comprimento, agora, local, base, bus["vel_kmh"], anotar)
         except Exception as e:
             log.debug(f"previsão x real ({vid}): {e}")
-
-    def _chovendo(self, agora):
-        """Chove agora, segundo a entidade escolhida (ou a primeira do HA)? Lê a cada 10 min."""
-        ts, chuva = self._chuva
-        if agora - ts > 600:
-            try:
-                climas = {e["entity_id"]: e["state"] for e in ha.estados()
-                          if e.get("entity_id", "").startswith("weather.")}
-                clima = climas.get(self.cfg["ajustes"].get("clima")) or next(iter(climas.values()), "")
-                chuva = clima in ("rainy", "pouring", "lightning-rainy")
-            except Exception as e:
-                log.debug(f"clima: {e}")
-            self._chuva = (agora, chuva)
-        return chuva
 
     def treinar_modelos(self):
         """Uma vez por dia treina; de tempos em tempos confere se um modelo já é melhor."""
