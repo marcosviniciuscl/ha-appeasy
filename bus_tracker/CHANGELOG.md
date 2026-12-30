@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.565.0
+
+- **Ponto de ônibus com desenho próprio** no lugar do círculo, em quatro opções: placa de ponto (padrão), gota, abrigo
+  e etiqueta. Laranja é o ponto da sua viagem, vermelho quando não dá mais tempo, escuro com as linhas os que estão
+  perto, e cinza os demais.
+- **Mais > Desenhos no mapa** junta numa tela só o que eram Ônibus no mapa e Pessoas no mapa, e agora os pontos.
+- No ponto, a foto da pessoa fica embaixo dele, para um não cobrir o outro.
+
 ## 0.564.0
 
 - **Van, carona ou carro não vira mais ônibus**: antes, bastava andar pelo caminho de uma linha para o App dizer que você

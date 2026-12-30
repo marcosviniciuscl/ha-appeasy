@@ -356,6 +356,7 @@
   .mk-c{position:relative;height:108px;overflow:hidden} .mk-c .meta{position:absolute;bottom:7px;left:0;right:0;text-align:center;font-size:12px}
   .mk-p{font-style:normal;position:absolute;left:50%;top:50px} .mk-r{position:absolute;left:0;right:0;top:47px;height:6px;border-radius:3px;background:var(--linha)} .mk-r.on{background:var(--acento)}
   .mk-k .busmark .co{cursor:inherit}
+  .mk-f.pt .mk-p{top:62px} .mk-f.pt.gota .mk-p{top:54px} .pto.placa{isolation:isolate} .mk-f.pt.abrigo .mk-p,.mk-f.pt .mk-c:last-child .mk-p{top:34px} .mk-f.pt.placa .mk-c:nth-child(3) .mk-p{left:32%}
   /* pessoas: foto (ou inicial) com uma cor para cada uma; quem está junto divide o marcador */
   .gnt{position:relative;width:0;height:0} .gnt.g0{--c:#2f7bff} .gnt.g1{--c:#12a594} .gnt.g2{--c:#b4579d} .gnt.g3{--c:#8a6fe0}
   .av{position:relative;width:var(--av);height:var(--av);border-radius:50%;border:3px solid var(--c);background:var(--c);color:#fff;display:grid;place-items:center;flex:none;overflow:hidden;
@@ -377,10 +378,16 @@
   .mk-f.p3{grid-template-columns:1fr 1fr 1.35fr} .mk-f.p3 .mk-c{height:118px} .mk-f.p3 .mk-p{top:74px} .mk-f.p3.inicial .mk-c{height:92px} .mk-f.p3.inicial .mk-p{top:32px} .mk-f.p3.cartao{grid-template-columns:1fr 1.55fr} .mk-f.p3.cartao .mk-c{height:88px} .mk-f.p3.cartao .mk-p{top:66px;transform:scale(.84)}
   .lugar i{position:absolute;width:26px;height:26px;left:-13px;top:-13px;border-radius:50%;background:var(--card);border:1px solid var(--linha);
            display:grid;place-items:center;box-shadow:0 2px 6px rgba(0,0,0,.35)} .lugar .ic{width:15px;height:15px;color:var(--txt2)}
-  .pto i{position:absolute;width:18px;height:18px;left:-9px;top:-9px;border-radius:50%;background:#fff;border:5px solid #14171c;box-shadow:0 0 0 2px #fff}
-  #mapa.perdeu .pto:not(.mini) i{border-color:var(--perdeu-m)}
-  .pto.mini i{width:8px;height:8px;left:-4px;top:-4px;border:0;background:var(--txt2);box-shadow:none;opacity:.7}
-  .pto::before{content:"";position:absolute;left:-17px;top:-17px;width:34px;height:34px}   /* área do toque */
+  /* ponto de ônibus: escuro perto de você, laranja o da viagem, vermelho quando não dá tempo, cinza os demais */
+  .pto{--f:#14171c;--g:#fff} .pto.eu{--f:var(--acento);--g:#14171c} #mapa.perdeu .pto.eu,.pto.perd{--f:var(--perdeu-m);--g:#fff}
+  .pto::before{content:"";position:absolute;left:-19px;top:-42px;width:38px;height:50px} .pto.abrigo::before{top:-19px;height:38px} .pto.mini::before{left:-17px;top:-17px;width:34px;height:34px}   /* área do toque */
+  .pto>svg{position:absolute;overflow:visible;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45));cursor:pointer}
+  .pto .et{font-weight:800;font-size:12.5px;padding:0 7px;line-height:20px;cursor:pointer}
+  .pto.gota .et{transform:translate(-50%,4px)} .pto.abrigo .et{transform:translate(-50%,20px)}
+  .pto.placa .et{transform:none;left:9px;top:-39px;padding-left:11px;border-radius:0 7px 7px 0;z-index:-1}
+  .pto .eq{position:absolute;bottom:7px;left:0;transform:translateX(-50%);display:flex;align-items:center;gap:5px;height:26px;padding:0 6px;border-radius:9px;background:var(--f);color:var(--g);border:2px solid #fff;font:800 13px/1 inherit;font-size:13px;font-weight:800;white-space:nowrap;box-shadow:0 1px 5px rgba(0,0,0,.45);cursor:pointer}
+  .pto .eq.tx{padding-right:9px} .pto .eq svg{width:17px;height:17px}
+  .pto .rb{position:absolute;left:-7px;bottom:0;border:7px solid transparent;border-bottom:0;border-top:9px solid #fff;filter:drop-shadow(0 1px 1px rgba(0,0,0,.5))} .pto .rb::after{content:"";position:absolute;left:-4px;top:-10px;border:4px solid transparent;border-bottom:0;border-top:6px solid var(--f)}
   .dst svg{position:absolute;left:-15px;top:-34px;width:30px;height:36px;color:var(--txt)} .dst circle{fill:var(--card)}
   .et{position:absolute;white-space:nowrap;font-size:12.5px;font-weight:650;background:var(--card);color:var(--txt);border-radius:9px;
       padding:4px 9px;transform:translate(-50%,-44px);box-shadow:0 2px 8px rgba(0,0,0,.35)}
@@ -536,7 +543,6 @@
   .cab-l{min-width:0} .cab-l>*{display:block} .cab-l b{font-weight:620;font-size:15px}
   #tr-linhas .chip{max-width:100%} #tr-linhas .chip .uma{min-width:0;font-weight:500}
   .uma{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .pto.com .et{transform:translate(-50%,-50%);cursor:pointer}
   .sub{margin:5px 0 0;font-size:14.5px} .amt{color:var(--acento-t)}
   .lh>.meta.c{font-size:14.5px} .bt.lk{margin-top:6px}
   .card.dn2{background:var(--card2);cursor:pointer} div.card.dn2{cursor:default}
@@ -807,15 +813,10 @@
         <div id="cp-previa"></div><div id="cp-importados"></div></div>
     </div>
   </section>
-  <section id="s-gente">
-    <div class="lh"><button class="btn-x v" type="button" title="Voltar" onclick="trocarAba('mais')"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-vo"/></svg></button><h1 class="tt">Pessoas no mapa</h1></div>
-    <p class="meta aj-est" id="mg-msg" role="status">Cada mudança vale na hora.</p>
-    <div id="mg-corpo"></div>
-    <p class="hint">A foto é a da pessoa no Home Assistant. Para trocar, mude lá, em Configurações, Pessoas.</p>
-  </section>
   <section id="s-marcador">
-    <div class="lh"><button class="btn-x v" type="button" title="Voltar" onclick="trocarAba('mais')"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-vo"/></svg></button><h1 class="tt">Ônibus no mapa</h1></div>
+    <div class="lh"><button class="btn-x v" type="button" title="Voltar" onclick="trocarAba('mais')"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-vo"/></svg></button><h1 class="tt">Desenhos no mapa</h1></div>
     <p class="meta aj-est" id="mk-msg" role="status">Cada mudança vale na hora.</p>
+    <div class="sg" id="mk-qual"></div>
     <div id="mk-corpo"></div>
   </section>
   <section id="s-cidade">
@@ -886,10 +887,10 @@ let marcandoRota = false;
 /* 4 abas. Cada uma tem uma tela de lista; as outras telas são detalhes dela.
    No celular aparece uma por vez; no computador, a lista e o detalhe lado a lado. */
 const LISTA_DE = {trajeto:"trajetos", aprendizado:"onibus", ajustes:"mais", pessoas:"mais", rotinas:"mais", historico:"mais",
-                  modelos:"mais", compartilhar:"mais", marcador:"mais", gente:"mais", cidade:"mais", atividade:"mais"};
+                  modelos:"mais", compartilhar:"mais", marcador:"mais", cidade:"mais", atividade:"mais"};
 const DETALHE_DE = {trajetos:"trajeto", onibus:"aprendizado", mais:"ajustes"};
 const ABA_DE = {mapa:"agora", trajetos:"trajetos", onibus:"linhas", mais:"mais"};
-const AO_ABRIR = {mais:()=>carregarMais(), marcador:()=>renderMarcador(), gente:()=>renderGente(), pessoas:()=>renderPessoas(), trajetos:()=>preverTrajeto(), trajeto:()=>desenharTrajeto(), onibus:()=>carregarOnibus(), aprendizado:()=>carregarAprendizado(), modelos:()=>carregarModelos(),
+const AO_ABRIR = {mais:()=>carregarMais(), marcador:()=>renderMarcador(), pessoas:()=>renderPessoas(), trajetos:()=>preverTrajeto(), trajeto:()=>desenharTrajeto(), onibus:()=>carregarOnibus(), aprendizado:()=>carregarAprendizado(), modelos:()=>carregarModelos(),
                   historico:()=>carregarDiario(), rotinas:()=>carregarRotinas(), cidade:()=>carregarConsultas(), compartilhar:()=>carregarCompartilhar()};
 const EH_CELULAR = () => window.matchMedia("(max-width: 899px)").matches;
 /* no computador largo, o mapa fica ao lado da tela de trajetos */
@@ -1007,8 +1008,7 @@ function renderMais(){
       ${li("gra", "Previsão", maisD.previsao||"Conta atual, árvores e rede neural", "modelos")}
       ${li("env", "Compartilhar aprendizado", "Exportar ou importar", "compartilhar")}</div>
     <div class="sec">O app</div><div class="gr">
-      ${li("bus", "Ônibus no mapa", MARCAS[marcaEscolhida()][0], "marcador")}
-      ${li("account", "Pessoas no mapa", PESSOAS_MAPA[pessoasEscolhida()][0], "gente")}
+      ${li("map", "Desenhos no mapa", "Ônibus, pessoas e pontos", "marcador")}
       ${li("cid", "Cidade e consultas", esc(((est.cidade||{}).nome||"Escolher a cidade").replace(/ \([A-Z]{2}\)$/, ""))+(maisD.consultas||""), "cidade")}
       ${li("log", "Atividade", (e=>e ? apNum(e,"erro recente","erros recentes") : "Nenhum erro recente")(logD.filter(x=>LOG_ERRO.test(x.msg)).length), "atividade")}
       <button type="button" class="li" onclick="iniAbrir('rever')">${ic("flag")}<span class="c"><b>Rever o começo</b><span class="meta">Casa, celular, trajeto e como o app funciona</span></span><span class="ir">${ic("ir")}</span></button></div>`);
@@ -1428,7 +1428,7 @@ function desenharTrajeto(){
   }
   linhaRota(pts, "r-bus", destaqueLayer);
   marcaDestino(d, camadaOutros);
-  if (pega && pega.lat != null) L.marker([pega.lat,pega.lon], {icon:icone(`<div class="pto"><i></i><span class="et">Pega aqui</span></div>`)}).addTo(camadaOutros);
+  if (pega && pega.lat != null) L.marker([pega.lat,pega.lon], {icon:icone(htmlMarcaPonto("eu", "Pega aqui"))}).addTo(camadaOutros);
   const visto = chave+pts.length+(pega ? pega.lat : "");
   if (visto === tjVisto) return;
   tjVisto = visto;
@@ -1436,7 +1436,7 @@ function desenharTrajeto(){
   setTimeout(()=>{ mapa.invalidateSize(); mapa.fitBounds(L.latLngBounds(todos), {padding:[60,60], maxZoom:15}); }, 100);
 }
 /* ------------------------------------------------ mapa */
-/* Quatro desenhos do ônibus, à escolha em Mais > Ônibus no mapa (`marcador_onibus`). Todos
+/* Quatro desenhos do ônibus, à escolha em Mais > Desenhos no mapa (`marcador_onibus`). Todos
    ficam centrados na posição (0,0), mostram o número na horizontal e giram só a seta. */
 const MARCAS = {
   seta:["Seta de navegação", "Como no GPS do carro, com o número ao lado"],
@@ -1518,8 +1518,23 @@ function porMarca(e){
   e.mk.setLatLng([p.lat,p.lon]);
   e.mk.setIcon(busIcon(p, ehMeu(e.b)));
 }
+/* Ponto de ônibus, também em Mais > Desenhos no mapa (`marcador_pontos`). O lugar exato é o zero do
+   desenho: o pé do poste, a ponta ou o centro. tipo: "eu" o da viagem ou o aberto, "" perto, "mini" os demais. */
+const PONTOS_MAPA = {placa:["Placa de ponto", "O pé do poste marca o lugar exato"], gota:["Gota", "A ponta marca o lugar exato"],
+  abrigo:["Abrigo", "Centrado no lugar exato"], etiqueta:["Etiqueta", "Ônibus e linhas numa peça só"]};
+const pontoEscolhido = () => PONTOS_MAPA[(est.ajustes||{}).marcador_pontos] ? est.ajustes.marcador_pontos : "placa";
+function htmlMarcaPonto(tipo, txt="", k=pontoEscolhido()){
+  const bus = (x, y, s, c="var(--g)") => `<use href="#ic-bus" x="${x-s/2}" y="${y-s/2}" width="${s}" height="${s}" fill="${c}" style="color:${c}"/>`;
+  const svg = (w, h, x, y, d) => `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="left:${x}px;top:${y}px" aria-hidden="true">${d}</svg>`;
+  if (tipo === "mini") return `<div class="pto mini">${svg(18, 18, -9, -9, `<rect x="1" y="1" width="16" height="16" rx="${k==="gota" || k==="abrigo" ? 8 : 5}" fill="var(--card3)" stroke="var(--txt2)" stroke-width="1.3"/>${bus(9, 9, 10.5, "var(--txt2)")}`)}</div>`;
+  const d = k==="gota" ? svg(32, 42, -16, -40, `<path d="M16 40C16 40 29.5 26.5 29.5 15.5A13.5 13.5 0 1 0 2.5 15.5C2.5 26.5 16 40 16 40Z" fill="var(--f)" stroke="#fff" stroke-width="2.2" stroke-linejoin="round"/>${bus(16, 15.5, 17)}`)
+    : k==="abrigo" ? svg(36, 36, -18, -18, `<circle cx="18" cy="18" r="16.5" fill="var(--f)" stroke="#fff" stroke-width="2.2"/><g fill="none" stroke="var(--g)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 12.5H24.5M10.5 13V26M22 13V26M13.5 21H19M27.6 15V26"/></g><circle cx="27.6" cy="12.4" r="2.9" fill="var(--g)"/>`)
+    : k==="etiqueta" ? `<span class="rb"></span><span class="eq${txt ? " tx" : ""}">${ic("bus")}${txt}</span>`
+    : svg(30, 47, -15, -44, `<ellipse cx="15" cy="44" rx="6" ry="3" fill="#14171c" stroke="#fff" stroke-width="1.6"/><path d="M15 28V43" stroke="#fff" stroke-width="7" stroke-linecap="round"/><path d="M15 27V43" stroke="#14171c" stroke-width="3.6" stroke-linecap="round"/><rect x="2" y="2" width="26" height="26" rx="7" fill="var(--f)" stroke="#fff" stroke-width="2.2"/>${bus(15, 15, 18)}`);
+  return `<div class="pto ${k} ${tipo}">${d}${txt && k!=="etiqueta" ? `<span class="et">${txt}</span>` : ""}</div>`;
+}
 const refazerMarcas = () => Object.values(mkOnibus).forEach(porMarca);
-/* Pessoas no mapa, em Mais > Pessoas no mapa (`marcador_pessoas`). A foto vem do Home Assistant;
+/* Pessoas no mapa, em Mais > Desenhos no mapa (`marcador_pessoas`). A foto vem do Home Assistant;
    sem ela, fica a inicial. Quem se sobrepõe na tela divide um marcador, refeito a cada zoom. */
 const PESSOAS_MAPA = {
   foto:["Foto com ponta", "A ponta mostra o lugar exato"],
@@ -1541,8 +1556,14 @@ function htmlPessoas(ps, desenho, casa, nomear=true, baixo=false){
     ? `<span class="fs">${rostos}</span><span class="tx"><b>${nomes}</b>${onde ? `<span>${onde}</span>` : ""}</span>` : rostos}${ps.some(p=>p.outro) ? `<span class="car">${ic("car")}</span>` : ""}</div>${
     desenho!=="cartao" && (nomear || casa) ? `<span class="et">${casa ? ic("home") : ""}${txt}</span>` : ""}</div>`;
 }
+/* o ponto em laranja que a foto não pode cobrir: o de embarque da rota, o que está aberto ou o da viagem */
+function pontoEmDestaque(){
+  const e = rotaDest && vendoRota() && ((rotaNoMapa()||{}).etapas||[]).find(e=>e.tipo==="onibus");
+  return rotaDest ? e && e.pos_de : vendoPonto() ? [pontoSel.lat, pontoSel.lon] : pontoDaViagem;
+}
 function desenharPessoas(){
   if (!mapa || !mapaD) return;
+  const dst = pontoEmDestaque();
   const desenho = pessoasEscolhida(), perto = desenho==="inicial" ? 32 : 48, grupos = [];
   foraDoOnibus.forEach(p=>{
     const xy = mapa.latLngToLayerPoint([p.lat,p.lon]), g = grupos.find(g=>g.xy.distanceTo(xy) < perto);
@@ -1552,9 +1573,9 @@ function desenharPessoas(){
   let casaCoberta = false;
   grupos.forEach(({ps})=>{
     const k = ps.map(p=>p.id).join(), casa = ps.every(emCasa), pos = ["lat","lon"].map(c=>ps.reduce((s,p)=>s+p[c],0)/ps.length);
-    // o ponto da viagem logo acima ficaria atrás da foto: ela vai para baixo, e a ponta para cima
-    const xy = mapa.latLngToLayerPoint(pos), pt = pontoDaViagem && mapa.latLngToLayerPoint(pontoDaViagem), dy = pt ? xy.y-pt.y : 0;
-    const baixo = desenho!=="inicial" && dy > 12 && dy < 76 && Math.abs(pt.x-xy.x) < (desenho==="cartao" ? 90 : 42);
+    // um ponto logo acima, ou no mesmo lugar, ficaria atrás da foto: ela vai para baixo, e a ponta para cima
+    const xy = mapa.latLngToLayerPoint(pos), pt = dst && mapa.latLngToLayerPoint(dst), dy = pt ? xy.y-pt.y : 0;
+    const baixo = desenho!=="inicial" && pt && dy > -12 && dy < 76 && Math.abs(pt.x-xy.x) < (desenho==="cartao" ? 90 : 42);
     const html = htmlPessoas(ps, desenho, casa, (mapaD.lugares||[]).length > 1, baixo);
     const pop = ps.map(p=>popIco(esc(p.nome), (p.outro ? "Em outro transporte. " : "")+(p.idade_s==null ? "" : "Posição de "+(p.idade_s<90 ? "agora" : fmtIdade(p.idade_s)+" atrás")))).join("<br>");
     vistos.add(k); casaCoberta = casaCoberta || casa;
@@ -2214,7 +2235,7 @@ function enquadrarViagem(){
   if (pts.length) requestAnimationFrame(()=>{
     const m = margensMapa(painelPontos());
     if (pontoDaViagem && t.pos && pessoasEscolhida()!=="inicial"){           // espaço para a foto, em cima ou embaixo da posição
-      if (t.pos.lat < pontoDaViagem[0]) m.paddingBottomRight[1] += 34; else m.paddingTopLeft[1] += 30;
+      if (t.pos.lat < pontoDaViagem[0]+.0002) m.paddingBottomRight[1] += 34; else m.paddingTopLeft[1] += 30;
     }
     if (v.estado === "bordo"){ m.paddingTopLeft[0] += 12; m.paddingBottomRight[0] += 22; m.paddingBottomRight[1] += 32; }   // o marcador com as iniciais e o rótulo ocupa mais
     mapa.fitBounds(L.latLngBounds(pts), {...m, maxZoom:16});
@@ -2343,7 +2364,7 @@ function enquadrarPonto(){
 function desenharPontos(){
   if (!pontosLayer) return;
   pontosLayer.clearLayers();
-  desenharParadas();
+  desenharParadas(); desenharPessoas();
   if (!pontosVisiveis() || onibusSel || !pontoSel) return;
   if (pontoD && pontoD.ok){
     linhaRota(pontoD.trecho, "r-bus", pontosLayer); refazerMarcas();
@@ -2351,10 +2372,10 @@ function desenharPontos(){
   }
   marcaPonto(pontoSel, "", pontosLayer);
 }
-/* cls "mini": pontinho discreto; com etiqueta: número das linhas que passam ali */
+/* cls "mini": discreto; com `linhas`: um ponto perto, com o número das linhas que passam ali */
 function marcaPonto(p, cls, camada, linhas){
   return L.marker([p.lat,p.lon], {bubblingMouseEvents:false, title:nomeBonito(p.nome), zIndexOffset: cls==="mini" || linhas ? -500 : 400,
-    icon:icone(`<div class="pto ${linhas ? "com" : cls}">${linhas ? `<span class="et">${linhas}</span>` : "<i></i>"}</div>`)}).addTo(camada);
+    icon:icone(htmlMarcaPonto(cls || (linhas ? "" : "eu"), linhas))}).addTo(camada);
 }
 /* no mapa, só os pontos onde pegar o que está na lista, com o número das linhas. Os demais são
    pontinhos discretos e só aparecem bem de perto. Com ônibus, viagem, ponto ou rota abertos, somem. */
@@ -2383,7 +2404,7 @@ function desenharParadas(){
     if (j) j.linhas = [...new Set([...j.linhas, ...p.linhas])]; else juntos.push(p);
   });
   if (z >= 12) juntos.forEach(p=>{
-    if (cabe(p, 64, 28)) marcaPonto(p, "", paradasLayer, p.linhas.slice(0,3).map(esc).join(" · ")+(p.linhas.length > 3 ? " +" : ""))
+    if (cabe(p, 84, 42)) marcaPonto(p, "", paradasLayer, p.linhas.slice(0,3).map(esc).join(" · ")+(p.linhas.length > 3 ? " +" : ""))
       .on("click", ()=>abrirPonto(p));
   });
   if (z >= Z_PONTINHOS) areaD.forEach(p=>{ if (cabe(p, 22, 22)) marcaPonto(p, "mini", paradasLayer).on("click", ()=>abrirPonto(p)); });
@@ -2759,7 +2780,7 @@ function mudarHoraRota(v){
 function desenharRota(){
   if (!rotaLayer) return;
   rotaLayer.clearLayers();
-  desenharParadas();
+  desenharParadas(); desenharPessoas();
   if (!vendoRota()) return;
   const o = rotaNoMapa();
   if (o) o.etapas.forEach(e=>{
@@ -2767,7 +2788,7 @@ function desenharRota(){
     if (e.tipo !== "onibus") return;
     linhaRota(e.caminho, "r-bus", rotaLayer);
     [[e.pos_de, e.linha], [e.pos_ate, ""]].forEach(([p, txt])=>L.marker(p, {interactive:false, zIndexOffset:400,
-      icon:icone(`<div class="pto"><i></i>${txt ? `<span class="et">${esc(txt)}</span>` : ""}</div>`)}).addTo(rotaLayer));
+      icon:icone(htmlMarcaPonto("eu", esc(txt)))}).addTo(rotaLayer));
   });
   marcaDestino(rotaDest, rotaLayer);
 }
@@ -2777,7 +2798,9 @@ function enquadrarRota(){
   const o = rotaNoMapa();
   if (rotaD && rotaD.origem) pts.push(rotaD.origem);
   if (o) o.etapas.forEach(e=>pts.push(...(e.caminho||[])));
-  mapa.fitBounds(L.latLngBounds(pts), {...margensMapa(painelRota()), maxZoom:16});
+  const m = margensMapa(painelRota());
+  if (pessoasEscolhida()!=="inicial") m.paddingBottomRight[1] += 40;       // a foto fica embaixo do ponto de embarque
+  mapa.fitBounds(L.latLngBounds(pts), {...m, maxZoom:16});
 }
 const CONF_TXT = {alta:'<span class="bom">Confiança alta</span>', media:'<span class="medio">Confiança média</span>', baixa:'<span class="ruim">Confiança baixa</span>'};
 const minusc = s => { s = String(s||""); return s ? s[0].toLowerCase()+s.slice(1) : s; };
@@ -3297,32 +3320,42 @@ function ajPasso(k, d){
 function ajMudar(c, v){
   ajPend[c] = v; ajEstado("Salvando…"); renderAjustes(); renderMais();
   if (c === "marcador_onibus"){ renderMarcador(); refazerMarcas(); }
-  if (c === "marcador_pessoas"){ renderGente(); desenharPessoas(); }
+  if (c === "marcador_pessoas"){ renderMarcador(); desenharPessoas(); }
+  if (c === "marcador_pontos"){ renderMarcador(); desenharMapa(); desenharPontos(); }
   if (c === "perguntar_onibus"){ aquiNegou = false; aquiVez(); }
   // em casa a tela não lê o GPS, mas quem liga a opção já responde à permissão neste toque
   if (c === "perguntar_onibus" && v && navigator.geolocation && matchMedia("(pointer:coarse)").matches)
     navigator.geolocation.getCurrentPosition(()=>{}, e=>{ if (e.code === 1){ aquiNegou = true; aquiGps(); renderAjustes(); } }, {maximumAge:60000});
   clearTimeout(ajTimer); ajTimer = setTimeout(ajEnviar, 500);     // junta toques seguidos num envio só
 }
-function ajEstado(t, cls=""){ ["aj-msg","mk-msg","mg-msg"].forEach(id=>{ const el = document.getElementById(id); el.className = "meta aj-est "+cls; el.textContent = t; }); }
+function ajEstado(t, cls=""){ ["aj-msg","mk-msg"].forEach(id=>{ const el = document.getElementById(id); el.className = "meta aj-est "+cls; el.textContent = t; }); }
 /* qual desenho o ônibus usa no mapa: vale para todos os aparelhos */
+/* ônibus, pessoas e pontos ficam numa tela só (pedido do dono): os botões trocam a lista */
+let mkQual = "onibus";
+const MK_QUAIS = {onibus:["Ônibus", "marcador_onibus", ()=>MARCAS, ()=>marcaEscolhida(), k=>exemplosOnibus(k)],
+  pessoas:["Pessoas", "marcador_pessoas", ()=>PESSOAS_MAPA, ()=>pessoasEscolhida(), k=>exemplosPessoas(k)],
+  pontos:["Pontos", "marcador_pontos", ()=>PONTOS_MAPA, ()=>pontoEscolhido(), k=>exemplosPonto(k)]};
 function renderMarcador(){
-  const atual = marcaEscolhida(), el = document.getElementById("mk-corpo"), foco = el.contains(document.activeElement);
-  const m = (b, cls, k, txt) => `<span class="mk-c"><i class="mk-r${cls==="vivo" ? " on" : ""}" style="transform:rotate(${b.rumo-90}deg)"></i><i class="mk-p">${htmlMarca(b, cls, k)}</i><span class="meta">${txt}</span></span>`;
-  porHtml(el, `<div class="mk-g" role="radiogroup" aria-label="Desenho do ônibus">${Object.entries(MARCAS).map(([k,[nome,sub]])=>`<button type="button" role="radio" aria-checked="${k===atual}" class="mk-k${k===atual?" on":""}" onclick="ajMudar('marcador_onibus','${k}')">
-    <span class="lh"><span class="c"><b>${nome}</b><span class="meta">${sub}</span></span><i class="mk-o"></i></span>
-    <span class="mk-f">${m({linha:"085", rumo:90}, "vivo", k, "O seu")}${m({linha:"085", rumo:65, gente:[(est.pessoas||[])[0]||{nome:"V"}]}, "vivo", k, "A bordo")}${m({linha:"059", rumo:270}, "", k, "Outro")}${m({linha:"059", rumo:110}, "parado", k, "Sem sinal")}</span></button>`).join("")}</div>`);
+  const [nome, chave, lista, atual, exemplos] = MK_QUAIS[mkQual], on = atual(), el = document.getElementById("mk-corpo"), foco = el.contains(document.activeElement);
+  porHtml(document.getElementById("mk-qual"), Object.entries(MK_QUAIS).map(([k,[n]])=>`<button type="button" class="${k===mkQual?"on":""}" aria-pressed="${k===mkQual}" onclick="mkQual='${k}';renderMarcador()">${n}</button>`).join(""));
+  porHtml(el, `<div class="mk-g" role="radiogroup" aria-label="Desenho: ${nome}">${Object.entries(lista()).map(([k,[t,sub]])=>`<button type="button" role="radio" aria-checked="${k===on}" class="mk-k${k===on?" on":""}" onclick="ajMudar('${chave}','${k}')">
+    <span class="lh"><span class="c"><b>${t}</b><span class="meta">${sub}</span></span><i class="mk-o"></i></span>${exemplos(k)}</button>`).join("")}</div>${
+    mkQual==="pessoas" ? '<p class="hint">A foto é a da pessoa no Home Assistant. Para trocar, mude lá, em Configurações, Pessoas.</p>' : ""}`);
   if (foco){ const x = el.querySelector('[aria-checked="true"]'); if (x) x.focus({preventScroll:true}); }
 }
-function renderGente(){
-  const atual = pessoasEscolhida(), el = document.getElementById("mg-corpo"), foco = el.contains(document.activeElement);
+function exemplosOnibus(k){
+  const m = (b, cls, txt) => `<span class="mk-c"><i class="mk-r${cls==="vivo" ? " on" : ""}" style="transform:rotate(${b.rumo-90}deg)"></i><i class="mk-p">${htmlMarca(b, cls, k)}</i><span class="meta">${txt}</span></span>`;
+  return `<span class="mk-f">${m({linha:"085", rumo:90}, "vivo", "O seu")}${m({linha:"085", rumo:65, gente:[(est.pessoas||[])[0]||{nome:"V"}]}, "vivo", "A bordo")}${m({linha:"059", rumo:270}, "", "Outro")}${m({linha:"059", rumo:110}, "parado", "Sem sinal")}</span>`;
+}
+function exemplosPessoas(k){
   const reais = ((mapaD||{}).lugares||[]), ps = (est.pessoas||[]).slice(0,2).map(p=>({id:p.id, nome:p.nome, foto:(reais.find(x=>x.id===p.id)||{}).foto||"", idade_s:20}));
   while (ps.length < 2) ps.push({id:"exemplo"+ps.length, nome:ps.length ? "Outra" : "Você", idade_s:300});
-  const m = (q, k, casa) => `<span class="mk-c"><i class="mk-p">${htmlPessoas(q, k, casa)}</i></span>`;
-  porHtml(el, `<div class="mk-g" role="radiogroup" aria-label="Desenho das pessoas">${Object.entries(PESSOAS_MAPA).map(([k,[nome,sub]])=>`<button type="button" role="radio" aria-checked="${k===atual}" class="mk-k${k===atual?" on":""}" onclick="ajMudar('marcador_pessoas','${k}')">
-    <span class="lh"><span class="c"><b>${nome}</b><span class="meta">${sub}</span></span><i class="mk-o"></i></span>
-    <span class="mk-f p3 ${k}">${k==="cartao" ? "" : m([ps[0]], k, false)}${m([ps[1]], k, false)}${m(ps, k, true)}</span></button>`).join("")}</div>`);
-  if (foco){ const x = el.querySelector('[aria-checked="true"]'); if (x) x.focus({preventScroll:true}); }
+  const m = (q, casa) => `<span class="mk-c"><i class="mk-p">${htmlPessoas(q, k, casa)}</i></span>`;
+  return `<span class="mk-f p3 ${k}">${k==="cartao" ? "" : m([ps[0]], false)}${m([ps[1]], false)}${m(ps, true)}</span>`;
+}
+function exemplosPonto(k){
+  const m = (cls, txt, linhas) => `<span class="mk-c"><i class="mk-p">${htmlMarcaPonto(cls, linhas, k)}</i><span class="meta">${txt}</span></span>`;
+  return `<span class="mk-f pt ${k}">${m("eu", "O seu")}${m("eu perd", "Não dá tempo")}${m("", "Perto", "085")}${m("mini", "Outros")}</span>`;
 }
 async function ajEnviar(){
   if (ajEnviando){ ajTimer = setTimeout(ajEnviar, 300); return; }
@@ -3331,7 +3364,7 @@ async function ajEnviar(){
   ajEnviando = false;
   if (r.ok){ est.ajustes = r.ajustes || est.ajustes; if (!Object.keys(ajPend).length) ajEstado("Salvo. Cada mudança vale na hora.", "bom"); }
   else { ajEstado("Não consegui salvar. Confira a conexão e toque de novo.", "ruim"); await carregarEstado().catch(()=>{}); }
-  renderAjustes(); renderMais(); renderMarcador(); refazerMarcas(); renderGente(); desenharPessoas();
+  renderAjustes(); renderMais(); renderMarcador(); refazerMarcas(); desenharPessoas();
 }
 
 /* ------------------------------------------------ consultas à cidade */

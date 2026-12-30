@@ -96,6 +96,7 @@ segundo detecta embarque, passagem no ponto e chegada.
     Lista do que já aconteceu mostra o mais recente em cima (pedido do dono). O que ainda vai acontecer (paradas,
     próximos ônibus, passos da rota) segue a ordem natural, e gráfico vai da esquerda para a direita.
     Número de linha em lista vai com o nome (`nomeEDestino()`, `linhaComNome()`): quem é novo na cidade procura pelo nome.
+    Os três desenhos do mapa se escolhem numa tela só, `s-marcador` (`MK_QUAIS`). O ponto é `htmlMarcaPonto()` (`marcador_pontos`).
     O desenho do ônibus é um dos 4 de `MARCAS` (`marcador_onibus`, lista também em `store.MARCADORES`). Marcador
     novo sai de `htmlMarca()`. O vermelho de "não dá tempo" é a classe `perdeu` no `#mapa`, posta em `desenharMapa`. `noTraco()` só ajusta o desenho à rota visível; as contas usam a posição original.
     As pessoas saem de `htmlPessoas()` (`marcador_pessoas`, lista em `store.MARCADORES_PESSOAS`), agrupadas pela distância na tela.
