@@ -45,6 +45,11 @@ vindo e a tempo, o cartão fica verde. No ônibus ela vira
 se você embarcou, ele pergunta ali mesmo. Com mais de um trajeto na mesma hora, os outros ficam numa
 linha embaixo: toque para trocar. Fora de hora, ela mostra os ônibus perto de você e o próximo trajeto.
 
+**Cada um vê a sua tela.** O App reconhece o usuário do Home Assistant que abriu a tela. Só quem viaja vê as perguntas e
+os botões da própria viagem. A viagem de outra pessoa aparece em **Acompanhando**: toque para ver o mapa e a hora em que ela
+desce. Se as viagens aparecem sem botões para você, ligue o seu usuário à sua pessoa em **Configurações > Pessoas** no
+Home Assistant.
+
 Se no horário do trajeto não houver ônibus vindo, ela mostra mesmo assim o **caminho a pé até o ponto**, com
 os minutos e a distância. Em "Fico livre às 17:30", isso vale das 17:30, ou de quando você sai do local de
 saída, até 1 h depois; com local de saída, até 3 h depois. Perto do destino o caminho não aparece.

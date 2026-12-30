@@ -1462,7 +1462,7 @@ function situacaoTrajeto(t){
     if (v.estado==="pergunta") return {txt:"Pegou o ônibus?", on:1};
     if (v.estado==="procurando") return {txt:"Procurando ônibus", on:1};
     const h = horasDa(v), foi = v.noPonto || (v.r && ["indo","ponto","chegando"].includes(v.r.fase));
-    if (semDados()) return {on:1, linha:v.b.linha, txt:foi ? "Passa às "+fmtHora(h.passa) : "Saia às "+fmtHora(h.sair)};
+    if (semDados()) return {on:1, linha:v.b.linha, txt:foi ? "Passa às "+fmtHora(h.passa) : (quemE(v) ? "Sai às " : "Saia às ")+fmtHora(h.sair)};
     return {on:1, linha:v.b.linha, cls:v.b.risco==="perdeu" ? "ruim" : v.b.risco==="correr" ? "medio" : "bom",
       txt: v.b.risco==="perdeu" && !foi ? "Não dá tempo" : foi ? daquiA(h.passa, "Passa em", "Passa agora", "Passa às") : saiaDe(v, h.sair)};
   }
@@ -1909,6 +1909,7 @@ async function carregarMapa(primeiro){
   mapaD = d; mapaEm = Date.now(); mapaFalhou = false;
   trajetosLive = d.trajetos||[];
   rastreiosLive = d.rastreios||[];
+  if (viagemSel && !viagens().some(v=>v.id===viagemSel)) viagemSel = null;   // acabou: a de amanhã não abre sozinha
   renderTopo();
   renderPontos();
   desenharMapa();
@@ -2123,8 +2124,11 @@ let viagemSel = null, viagemVista = "";
 const respondendo = {};                    // resposta enviada, esperando o app confirmar
 /* o que está acontecendo agora, em ordem: pergunta, a bordo, no horário e trajetos sem hora.
    A situação vem do servidor; aqui só se escolhe o que mostrar */
+/* quem abriu a tela vem do servidor (`eu`), nunca é escolhido aqui. Só quem viaja vê "você" e os botões */
+const euId = () => ((mapaD||{}).eu||{}).id;
+const ehMinha = x => !!euId() && x.pessoa_id === euId();
 function viagens(){
-  const minha = (pontosD||{}).pessoa, vs = [];
+  const vs = [];
   trajetosLive.forEach(t=>{
     const r = rastreiosLive.find(x=>String(x.trajeto_id)===String(t.id)), semHora = !(t.horarios||[]).length;
     if (!r && (t.chegou || t.encerrada || t.fora_do_horario || t.longe || t.perto_destino || (!semHora && !t.agora) || (semHora && !t.bus_id))) return;
@@ -2133,13 +2137,13 @@ function viagens(){
     const b = bordo || !bus_id ? null : (t.onibus||[]).find(x=>String(x.id)===String(bus_id)) || null;
     vs.push({id:String(t.id), t, r, b, bus_id, semHora:semHora && !r, noPonto:!!(t.ponto && t.ponto.dist_m <= PONTO_M),
       estado: bordo ? "bordo" : outro ? "outro" : pergunta ? "pergunta" : b ? "espera" : "procurando",
-      peso: (pergunta ? 0 : bordo || outro ? 1 : r ? 2 : semHora ? 4 : 3) + (minha && t.pessoa !== minha ? 10 : 0)});
+      peso: (pergunta ? 0 : bordo || outro ? 1 : r ? 2 : semHora ? 4 : 3) + (ehMinha(t) ? 0 : 10)});
   });
   return vs.sort((a,b)=>a.peso-b.peso);
 }
 function viagemAberta(){
   const vs = viagens();
-  return vs.find(v=>v.id===viagemSel) || vs.find(v=>!v.semHora) || null;
+  return vs.find(v=>v.id===viagemSel) || vs.find(v=>!v.semHora && ehMinha(v.t)) || null;
 }
 function abrirViagem(id){
   viagemSel = id; mapaMexido = false; viagemVista = "";
@@ -2150,9 +2154,12 @@ const destinoDe = v => nomeBonito((v.t.destino||{}).nome || (v.r||{}).destino_no
 /* sem ônibus para pegar, o caminho a pé até o ponto continua na tela enquanto vale o horário do trajeto
    ("fico livre às 17:30": das 17:30 em diante, ou de quando a pessoa saiu), menos perto do destino */
 const mostraPe = v => v.estado==="procurando" && v.t.agora && (v.t.tipo_horario!=="liberado" || v.t.alvo_min <= 0) && !!v.t.ponto && !v.t.perto_destino && !v.t.chegou && !v.t.longe;
-const caixaPe = v => !mostraPe(v) ? "" : caixa("walk", v.noPonto ? "Você está no ponto." :
+const caixaPe = v => !mostraPe(v) ? "" : caixa("walk", v.noPonto ? `${quemE(v) ? esc(quemE(v)) : "Você"} está no ponto.` :
   `${Math.max(1,Math.round(v.t.ponto.tempo_min))} min a pé até o ponto, em ${esc(ruaDoPonto(v.t.ponto.nome))}, ${fmtDist(v.t.ponto.dist_m)}.`);
-const quemE = v => (est.pessoas||[]).length > 1 && !((pontosD||{}).pessoa === v.t.pessoa) ? v.t.pessoa : "";
+const quemE = v => ehMinha(v.t) ? "" : v.t.pessoa;
+/* a viagem de outra pessoa só abre com um toque; este botão a fecha */
+const botaoMinhaTela = () => `<button class="bt lk" type="button" onclick="minhaTela()">${euId() ? "Voltar para a minha tela" : "Voltar"}</button>`;
+function minhaTela(){ abrirViagem(null); carregarPontos(); }
 /* horas da viagem, com a mesma conta que o app usa nos avisos */
 function horasDa(v){
   const b = v.b, base = mapaD.agora, livre = v.t.tipo_horario === "liberado" ? Math.max(v.t.alvo_min||0, 0) : 0;
@@ -2166,8 +2173,9 @@ const daquiA = (ts, antes, ja, as) => { const m = emMin(ts); return m < 1 ? ja :
 /* com o cartão ativo neste ônibus, quem decide o "agora" é o App: tela e notificação dizem o mesmo */
 function saiaDe(v, sair){
   const r = v.r, segue = r && v.b && String(r.bus_id) === String(v.b.id) && ["esperando","preparar","sair"].includes(r.fase);
-  if (segue && r.sair) return "Saia agora";
-  return daquiA(segue ? Math.max(sair, agoraSrv()+60) : sair, "Saia em", "Saia agora", "Saia às");
+  const sai = quemE(v) ? "Sai" : "Saia";
+  if (segue && r.sair) return sai+" agora";
+  return daquiA(segue ? Math.max(sair, agoraSrv()+60) : sair, sai+" em", sai+" agora", sai+" às");
 }
 /* faixa proporcional: a pé (azul), espera (pontilhado) e ônibus (laranja) */
 function fita(partes, horas, cls=""){
@@ -2254,19 +2262,19 @@ async function foiOnibus(id, linha){
   if (!r.ok) foiErro = r.erro || "Não consegui falar com o app. Toque de novo.";
   await carregarMapa(); foiIndo = ""; renderPontos();
 }
-const htmlFoi = () => (mapaD.foi_onibus||[]).map(q=>{
-  const eu = (est.pessoas||[]).length < 2 || (pontosD||{}).pessoa === q.pessoa, uma = q.linhas.length === 1;
+const htmlFoi = () => (mapaD.foi_onibus||[]).filter(ehMinha).map(q=>{
+  const uma = q.linhas.length === 1;
   const bt = (l, txt, sec) => `<button class="bt${sec ? " sec" : ""}" type="button"${foiIndo ? " disabled" : ""} onclick="foiOnibus(${esc(JSON.stringify(q.id))},${esc(JSON.stringify(l))})">${esc(txt)}</button>`;
-  return `<div class="conf volta" role="status"><b>${eu ? "Você foi" : esc(q.pessoa)+" foi"} de ônibus ou em outro transporte?</b>
+  return `<div class="conf volta" role="status"><b>Você foi de ônibus ou em outro transporte?</b>
     <span class="meta">Chegou às ${fmtHora(q.ts)} pelo caminho ${uma ? "da "+esc(q.linhas[0]) : "das linhas "+esc(q.linhas.join(", "))}, mas nenhum ônibus aparecia no mapa. A resposta ajuda na próxima viagem.</span>
     ${foiErro ? `<span class="meta" role="alert">${esc(foiErro)}</span>` : ""}
     <div class="bts">${q.linhas.map(l=>bt(l, (uma ? "Ônibus, na " : "Na ")+l)).join("")}${bt(null, "Outro transporte", true)}</div></div>`; }).join("");
 /* ônibus sem GPS que alguém já pegou: só uma pista, sempre separada do que vem ao vivo */
-const jaPegou = x => { const eu = (pontosD||{}).pessoa, q = x.quem.map(n=>n===eu ? "você" : n), s = juntarNomes(q.length ? q : ["alguém"]);
+const jaPegou = x => { const eu = ((mapaD||{}).eu||{}).nome, q = x.quem.map(n=>n===eu ? "você" : n), s = juntarNomes(q.length ? q : ["alguém"]);
   return `${esc(s.charAt(0).toUpperCase()+s.slice(1))} já ${x.quem.length > 1 ? "pegaram" : "pegou"} aqui ${x.vezes===1 ? "1 vez" : x.vezes+" vezes"}, sem GPS no mapa.`; };
 const caixaTalvez = v => (v.t.talvez||[]).slice(0,1).map(x=>caixa("clock", `<b>Talvez a ${esc(x.linha)} passe às ${ptHora(x.min)}.</b> ${jaPegou(x)}`)).join("");
-const htmlVoltar = () => (mapaD.encerrou||[]).filter(e=>e.ate > agoraSrv() && e.chave !== ((aquiD||{}).pergunta||{}).voltar).map(e=>`<div class="conf volta" role="status"><b>Viagem da ${esc(e.linha)} encerrada</b>
-    <span class="meta">${(est.pessoas||[]).length > 1 && (pontosD||{}).pessoa !== e.pessoa && e.pessoa ? esc(e.pessoa) : "Você"} avisou que desceu às ${fmtHora(e.ts)}. Dá para voltar até ${fmtHora(e.ate)}.</span>
+const htmlVoltar = () => (mapaD.encerrou||[]).filter(e=>ehMinha(e) && e.ate > agoraSrv() && e.chave !== ((aquiD||{}).pergunta||{}).voltar).map(e=>`<div class="conf volta" role="status"><b>Viagem da ${esc(e.linha)} encerrada</b>
+    <span class="meta">Você avisou que desceu às ${fmtHora(e.ts)}. Dá para voltar até ${fmtHora(e.ate)}.</span>
     <div class="bts">${botaoResposta({r:e},"VOLTAR","Voltar à viagem")}${botaoResposta({r:e},"DESCIMESMO","Desci mesmo",true)}</div></div>`).join("");
 const caixa = (icone, txt, cls="") => `<div class="no ${cls}">${ic(icone)}<span>${txt}</span></div>`;
 function botaoResposta(v, acao, txt, sec){
@@ -2297,34 +2305,34 @@ function htmlViagem(v){
   const {t, r, b} = v, linha = v.estado==="bordo" ? r.linha : v.estado==="pergunta" ? r.passou.linha : b ? b.linha : t.linha;
   const quem = quemE(v), para = destinoDe(v);
   const cab = (sub, tag="") => `<div class="lh">${linha ? `<span class="pt-l a">${esc(linha)}</span>` : ""}<span class="c cab-l">${linha && nomeLinha(linha) ? `<b class="nl">${esc(nomeLinha(linha))}</b><span class="meta uma">${sub}</span>` : `<span class="meta">${sub}</span>`}</span>${tag}</div>`;
-  const parar = r ? `<button class="bt lk seg" type="button" data-seg="pararViagem" data-k="${esc(r.chave)}" data-aviso="Os avisos desta viagem param por hoje.">Parar de acompanhar</button>` : "";
+  const parar = quem ? botaoMinhaTela() : r ? `<button class="bt lk seg" type="button" data-seg="pararViagem" data-k="${esc(r.chave)}" data-aviso="Os avisos desta viagem param por hoje.">Parar de acompanhar</button>` : "";
   const erro = semDados() ? caixaErro() : "";
   const deQuem = quem ? esc(quem)+", " : "", paraTxt = para ? (quem ? "para " : "Para ")+esc(para) : t.tipo_horario ? "Sem destino" : "";
 
   if (v.estado === "pergunta"){
     const prox = proximoDepois(v, null);
-    return cab(`${deQuem}${quem?"passou":"Passou"} no seu ponto às ${fmtHora(r.passou.ts)}`) + `<div class="hero">Você pegou ${artigo(linha)}?</div>
-      <div class="bts">${botaoResposta(v,"PEGUEI","Peguei")}${botaoResposta(v,"NAOPEGUEI","Não peguei",true)}</div>
+    return cab(`${quem ? `Passou no ponto de ${esc(quem)}` : "Passou no seu ponto"} às ${fmtHora(r.passou.ts)}`) + `<div class="hero${quem ? " md" : ""}">${quem ? `Vendo se ${esc(quem)} pegou ${artigo(linha)}` : `Você pegou ${artigo(linha)}?`}</div>
+      ${quem ? `<p class="meta sub">A pergunta está no celular de ${esc(quem)}.</p>` : `<div class="bts">${botaoResposta(v,"PEGUEI","Peguei")}${botaoResposta(v,"NAOPEGUEI","Não peguei",true)}</div>`}
       ${prox ? caixa("clock", `Se não pegou, ${prox}`) : ""}${erro}${parar}`;
   }
   if (v.estado === "bordo"){
     const fim = r.chega_ts, ini = r.bordo_ts, m = fim ? emMin(fim) : null;
     const aviso = fim ? fim - 60*(+(est.ajustes||{}).aviso_descer_min||0) : 0;
     const pct = fim && ini && fim > ini ? Math.max(3, Math.min(100, 100*(agoraSrv()-ini)/(fim-ini))) : 0;
-    const contato = esc(r.contato_nome||""), nota = !contato ? "" : r.contato==="enviado" ? `${contato} já sabe a hora em que você chega.` : r.contato==="falhou" ? `Não consegui avisar ${contato}.` : "";
+    const desca = quem ? "Desce" : "Desça", contato = esc(r.contato_nome||""), nota = !contato || quem ? "" : r.contato==="enviado" ? `${contato} já sabe a hora em que você chega.` : r.contato==="falhou" ? `Não consegui avisar ${contato}.` : "";
     const bp = r.bordo_pos||{}, idade = bp.ts ? agoraSrv()-bp.ts : 0;
     const parou = (mapaD.onibus||[]).some(x=>String(x.id)===String(r.bus_id) && x.sem_sinal), de = idade < 90 ? "agora" : fmtIdade(idade)+" atrás";
     const mudo = bp.so_celular ? `A ${esc(linha)} está sem sinal. O mapa segue pelo ${quem ? "celular de "+esc(quem) : "seu celular"}, com a posição de ${de}.`
       : parou ? `A ${esc(linha)} está sem sinal. O mapa mostra a última posição dela, de ${de}.` : "";
     return cab(quem ? `${esc(quem)} está no ônibus` : "Você está no ônibus") +
-      `<div class="hero">${m==null ? "No ônibus" : m < 1 ? "Desça agora" : m < 60 ? `Desça em ${m} min` : `Desça às ${fmtHora(fim)}`}</div>
+      `<div class="hero">${m==null ? "No ônibus" : m < 1 ? desca+" agora" : m < 60 ? `${desca} em ${m} min` : `${desca} às ${fmtHora(fim)}`}</div>
       <p class="meta sub">${para ? "Em "+esc(para) : ""}${fim ? `, às ${fmtHora(fim)}` : ""}.${r.faltam ? ` ${r.faltam===1 ? "Falta 1 parada" : `Faltam ${r.faltam} paradas`}.` : ""}</p>
       ${pct ? `<div class="prog"><i style="width:${pct.toFixed(1)}%"></i></div><div class="fita" style="margin:0"><div class="h"><span><b>${fmtHora(ini)}</b> subiu</span>${
         aviso > agoraSrv() && aviso < fim ? `<span>aviso às <b>${fmtHora(aviso)}</b></span>` : ""}<span><b>${fmtHora(fim)}</b> descer</span></div></div>` : ""}
       ${mudo && !semDados() ? caixa("ale", mudo, "am") : ""}${nota ? caixa("bell", nota) : ""}
-      <div class="bts">${contato && !r.contato ? botaoResposta(v,"AVISAR","Avisar "+contato) : ""}${botaoDesci(v)}</div>${erro}
+      ${quem ? "" : `<div class="bts">${contato && !r.contato ? botaoResposta(v,"AVISAR","Avisar "+contato) : ""}${botaoDesci(v)}</div>`}${erro}
       ${(r.proximas||[]).length ? `<div class="sec">Próximas paradas</div>${r.proximas.map((p,i)=>`<div class="pr"><div class="lh"><span class="c">${esc(ruaComNumero(p.nome))}</span><span class="fim">${
-        p.eta_min < 1 ? "agora" : Math.round(p.eta_min)+" min"}</span></div>${i===r.faltam-1 ? '<div class="meta">Desça aqui</div>' : ""}</div>`).join("")}` : ""}`;
+        p.eta_min < 1 ? "agora" : Math.round(p.eta_min)+" min"}</span></div>${i===r.faltam-1 ? `<div class="meta">${desca} aqui</div>` : ""}</div>`).join("")}` : ""}${quem ? botaoMinhaTela() : ""}`;
   }
   if (v.estado === "outro"){
     const fim = r.outro.chega_ts, onde = para ? "Em "+esc(para)+". " : "", linhas = outroEscolhe && outroEscolhe.k===r.chave ? outroEscolhe.linhas : null;
@@ -2332,11 +2340,12 @@ function htmlViagem(v){
     if (linhas) return cabO + `<div class="hero md">Em qual linha você está?</div><div class="bts">${linhas.map(l=>botaoEra(r.chave, l, esc(l))).join("")}<button class="bt sec" type="button" onclick="outroEscolhe=null;renderPontos()">Cancelar</button></div>${erroEra(r.chave)}`;
     return cabO + (fim ? `<div class="hero">Chega às ${fmtHora(fim)}</div><p class="meta sub">${onde}Hora aproximada, pelo ritmo do GPS.</p>` : `<div class="hero md">A caminho</div><p class="meta sub">${onde}Ainda sem hora de chegada.</p>`)
       + caixa("bus", `Os avisos de ônibus estão em pausa. Eles voltam se ${quem ? esc(quem) : "você"} parar no caminho.`)
-      + (quem ? "" : `<div class="bts">${botaoEra(r.chave, null, "Estou num ônibus", true)}</div>${erroEra(r.chave)}`) + erro + (quem ? "" : parar);
+      + (quem ? "" : `<div class="bts">${botaoEra(r.chave, null, "Estou num ônibus", true)}</div>${erroEra(r.chave)}`) + erro + parar;
   }
   if (v.estado === "procurando"){
     // o texto é o mesmo do cartão no celular: a primeira frase é o título
-    const txt = r && r.texto && ["procurando","aguardando"].includes(r.fase) ? r.texto : "Procurando o ônibus. Aviso quando aparecer.";
+    const dela = s => !quem ? s : s.replace("Quando você sair", `Quando ${quem} sair`).replace("Saia às", "Sai às");
+    const txt = dela(r && r.texto && ["procurando","aguardando"].includes(r.fase) ? r.texto : "Procurando o ônibus. Aviso quando aparecer.");
     const i = txt.indexOf(". "), tit = i > 0 ? txt.slice(0, i) : txt.replace(/\.$/, "");
     return cab(deQuem+paraTxt) + `<div class="hero md">${esc(tit)}</div>${i > 0 ? `<p class="meta sub">${esc(txt.slice(i+2))}</p>` : ""}${caixaPe(v)}${caixaTalvez(v)}${erro}${parar}`;
   }
@@ -2344,8 +2353,8 @@ function htmlViagem(v){
   const foi = v.noPonto || (r && ["indo","ponto","chegando"].includes(r.fase));
   const tag = semDados() ? "" : v.noPonto ? '<span class="tag v">no ponto</span>' : {ok:'<span class="tag v">dá tempo</span>', correr:'<span class="tag a">corra</span>',
     perdeu:'<span class="tag e">não dá tempo</span>'}[b.risco]||"";
-  const titulo = semDados() ? (foi ? "Passa às "+fmtHora(h.passa) : "Saia às "+fmtHora(h.sair))
-    : foi ? daquiA(h.passa, "Passa em", "Passa agora", "Passa às") : b.risco==="perdeu" ? "Corra" : saiaDe(v, h.sair);
+  const titulo = semDados() ? (foi ? "Passa às "+fmtHora(h.passa) : (quem ? "Sai às " : "Saia às ")+fmtHora(h.sair))
+    : foi ? daquiA(h.passa, "Passa em", "Passa agora", "Passa às") : b.risco==="perdeu" ? (quem ? "Não deve dar tempo" : "Corra") : saiaDe(v, h.sair);
   const partes = foi ? [["es", Math.max(0,(h.passa-agoraSrv())/60)]] : [["pe", h.pe], ["es", espera]];
   const horas = foi ? [`<b>${fmtHora(h.passa)}</b> ônibus`] : [`<b>${fmtHora(h.sair)}</b> sair`, `<b>${fmtHora(h.passa)}</b> ônibus`];
   if (h.chega) { partes.push(["bu", (h.chega-h.passa)/60, linha]); horas.push(`<b>${fmtHora(h.chega)}</b> chegar`); }
@@ -2356,7 +2365,7 @@ function htmlViagem(v){
     <p class="meta sub">A ${esc(linha)} ${v.noPonto && para ? "para "+esc(para)+" " : ""}${b.sem_sinal && b.atraso_min >= 1 ? "devia passar" : "passa"} às ${fmtHora(h.passa)} ${v.noPonto ? "aqui" : "em "+esc(ruaDoPonto((b.ponto||t.ponto).nome))}.</p>${v.noPonto && nomeLinha(linha) ? `<p class="meta sub">Linha ${esc(nomeLinha(linha))}</p>` : ""}
     ${h.chega ? fita(partes, horas) : ""}
     ${erro || (b.sem_sinal ? caixa("ale", `Sem posição nova desde ${fmtHora(b.sem_sinal)}. A hora é uma estimativa.`, "am") : b.aprox ? caixa("ale", "Hora aproximada: o ônibus vem por um trecho que o App ainda não mediu.", "am") : "")}
-    ${antes && t.comparacao ? caixa("bus", esc(t.comparacao).replace(/~/g, "às ").replace("Chega às", "Você chega às")) : ""}
+    ${antes && t.comparacao ? caixa("bus", esc(t.comparacao).replace(/~/g, "às ").replace("Chega às", quem ? "Chega às" : "Você chega às")) : ""}
     ${prox ? caixa("clock", `Se perder, ${prox}`) : ""}${parar}`;
 }
 /* verde só quando dá para confiar: no ponto, com o ônibus vindo ao vivo e a tempo */
@@ -2371,7 +2380,7 @@ function proximoDepois(v, passa){
 }
 function linhaViagem(v){
   const l = v.estado==="bordo" ? v.r.linha : v.b ? v.b.linha : v.t.linha, h = v.b && horasDa(v);
-  const dir = v.estado==="bordo" ? (v.r.chega_ts ? "desce às "+fmtHora(v.r.chega_ts) : "no ônibus") : v.estado==="outro" ? (v.r.outro.chega_ts ? "chega às "+fmtHora(v.r.outro.chega_ts) : "em outro transporte") : v.estado==="pergunta" ? "pegou?"
+  const dir = v.estado==="bordo" ? (v.r.chega_ts ? "desce às "+fmtHora(v.r.chega_ts) : "no ônibus") : v.estado==="outro" ? (v.r.outro.chega_ts ? "chega às "+fmtHora(v.r.outro.chega_ts) : "em outro transporte") : v.estado==="pergunta" ? (quemE(v) ? "no ponto" : "pegou?")
     : !h ? "procurando" : v.noPonto ? daquiA(h.passa,"passa em","passa agora","passa às") : daquiA(h.sair,"sair em","sair agora","sair às");
   return `<button type="button" class="li" onclick="abrirViagem('${esc(v.id)}')">${v.estado==="outro" ? ic("car") : l ? `<span class="pt-l">${esc(l)}</span>` : ic("bus")}
     <span class="c"><b>${esc(v.t.pessoa)}</b>${l && nomeLinha(l) ? `<span class="meta uma">${esc(nomeLinha(l))}</span>` : ""}<span class="meta">${destinoDe(v) ? "Para "+esc(destinoDe(v)) : ""}</span></span><span class="fim" style="font-weight:650;font-size:14px">${dir}</span></button>`;
@@ -2500,11 +2509,12 @@ function trocarPessoaPontos(id){ pontosPessoa = id; pontosCentro = null; carrega
 function ondeEstou(){
   if (rotaDest) sairDaRota(true);
   pontoSel = pontoD = null;
+  pontosPessoa = "";
   if (onibusSel) limparSelecao(); else voltarPontos();
   mapaMexido = false;
   pontosPertoDeMim();
   if (mapaD) desenharMapa();
-  const l = ((mapaD||{}).lugares||[]).find(p=>p.nome===(pontosD||{}).pessoa) || ((mapaD||{}).lugares||[])[0];
+  const l = ((mapaD||{}).lugares||[]).find(p=>p.id===euId()) || ((mapaD||{}).lugares||[]).find(p=>p.nome===(pontosD||{}).pessoa) || ((mapaD||{}).lugares||[])[0];
   const bus = l && Object.values(onibusComGente(mapaD)).find(b=>b.gente.some(g=>g.id===l.id)), onde = bus || l;
   const pos = onde ? [onde.lat,onde.lon] : (pontosD||{}).pos;
   if (pos) mapa.fitBounds(L.latLngBounds([pos]), {...margensMapa(painelPontos()), maxZoom:16});
@@ -2609,9 +2619,10 @@ function renderPontos(){
 /* o começo ficou para depois (ver "primeiro uso", no fim) */
 const htmlComeco = () => `<h1 class="tt">Vamos deixar pronto</h1><p class="meta sub">Diga onde você mora e para onde vai, e o app avisa a hora de sair.</p>
   <div class="corpo"><button class="bt larga" style="margin-top:14px" type="button" onclick="iniAbrir('tudo')">Continuar</button></div>`;
+const semDono = () => mapaD && !euId() && (est.pessoas||[]).length > 1 ? '<p class="hint">Não sei quem é você no app, por isso as viagens aparecem sem botões. No Home Assistant, ligue o seu usuário à sua pessoa.</p>' : "";
 function htmlAgora(v){
   const outras = viagens().filter(x=>!v || x.id!==v.id), compactas = outras.map(linhaViagem).join("");
-  if (!v) return (semDados() ? caixaErro() : "") + htmlPontos("") + (compactas ? `<div class="sec">Outros trajetos agora</div>${compactas}` : "");
+  if (!v) return (semDados() ? caixaErro() : "") + (compactas ? `<div class="sec" style="margin-top:0">Acompanhando</div>${compactas}<div style="height:18px"></div>` : "") + semDono() + htmlPontos("");
   const so = ["bordo","pergunta","outro"].includes(v.estado);
   return htmlViagem(v) + `<div class="corpo">${compactas ? `<div class="sec">Outros trajetos agora</div>${compactas}` : ""}${so ? "" : htmlPontos(v.b ? v.b.linha : "", true)}</div>`;
 }
@@ -2629,7 +2640,8 @@ function proximoTrajeto(){
 /* fora: linha que já está no cartão da viagem. junto: a lista vem embaixo dela */
 function htmlPontos(fora, junto){
   const d = pontosD, tit = (t, sub="") => junto ? `<div class="sec">${t}</div>` : `<h1 class="tt">${t}</h1>${sub ? `<p class="meta sub">${sub}</p>` : ""}`;
-  const aqui = junto ? "Também perto de você" : "Ônibus perto de você";
+  const deQuem = d && d.pessoa && (est.pessoas||[]).length > 1 && d.pessoa !== ((mapaD||{}).eu||{}).nome ? esc(d.pessoa) : "você";   // outra pessoa escolhida, ou quem abriu não tem posição
+  const aqui = (junto ? "Também perto de " : "Ônibus perto de ")+deQuem;
   if (!d) return tit(aqui) + (pontosErro ? '<p class="hint">Não deu para carregar. Tento de novo em instantes.</p>' : ESQUELETO);
   const area = '<button class="bt sec sm" type="button" onclick="pontosNaArea()">Buscar nesta área do mapa</button>';
   if (!d.ok) return tit(aqui) + `<div class="corpo"><p class="hint">${d.sem_posicao ? "Sem a sua posição no Home Assistant." : "Não deu para carregar agora."}</p>
