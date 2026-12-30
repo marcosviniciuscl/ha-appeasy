@@ -878,6 +878,17 @@ class Motor:
         return next((p for p in self.cfg.get("pessoas", [])
                      if p.get("ativo", True) and p.get("entidade") in ents), None)
 
+    def quem_abriu(self, usuario_id):
+        """De quem é a tela: a pessoa deste usuário ou, se o app só tem uma pessoa, ela; ou None."""
+        todas = self.cfg.get("pessoas", [])
+        return self.pessoa_do_usuario(usuario_id) or (todas[0] if len(todas) == 1 else None)
+
+    def dono_da_viagem(self, chave):
+        """Id de quem faz (ou acabou de fazer) a viagem; None se não há viagem nem trajeto."""
+        chave = str(chave)
+        r = self.rastreios.get(chave) or (self.desfazer.get(chave) or {}).get("r")
+        return r.get("pessoa_id") if r else (self._trajeto(chave) or {}).get("pessoa")
+
     def celular_existe(self, notify):
         """O serviço de notificação existe no HA? None se não deu para saber."""
         self.pessoas_ha()
@@ -3297,10 +3308,11 @@ class Motor:
                      if p else None)(self.posicao_casa(), self.cfg.get("casa") or {}),
             "rastreios": rastreios,
             "encerrou": [{"chave": k, "linha": v["r"]["linha"], "ts": v["ts"], "ate": v["ate"],
+                          "pessoa_id": v["r"].get("pessoa_id"),
                           "pessoa": (self._pessoa(v["r"].get("pessoa_id")) or {}).get("nome", "")}
                          for k, v in list(self.desfazer.items())
                          if v["ate"] > agora and k not in self.rastreios],
-            "foi_onibus": [{"id": x["id"], "ts": x["ts"], "linhas": sorted(x["linhas"]),
+            "foi_onibus": [{"id": x["id"], "ts": x["ts"], "linhas": sorted(x["linhas"]), "pessoa_id": x["quem"],
                             "pessoa": (self._pessoa(x["quem"]) or {}).get("nome", "")} for x in semgps.perguntas()],
             "log": registros,
         }

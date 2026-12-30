@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.575.0
+
+- **A tela certa para cada pessoa.** O App reconhece o usuário do Home Assistant que abriu a tela. Antes, "você" era sempre a
+  primeira pessoa cadastrada, em qualquer celular.
+- **Só quem viaja vê as perguntas e os botões** da própria viagem ("Peguei", "Já desci", "Parar de acompanhar"). O App também
+  recusa a resposta vinda da tela de outra pessoa.
+- **A viagem de outra pessoa vira uma linha em "Acompanhando"** e só abre com um toque, com o mapa e a hora em que ela desce.
+- Os ônibus perto, a busca de rota e "Onde estou" partem de quem abriu a tela.
+- Usuário que o App não reconhece vê as viagens pelo nome, sem botões, e um aviso de como ligar o usuário à pessoa.
+
 ## 0.573.0
 
 - **Tela Rotinas nova**, com as mesmas peças de Trajetos e da lista de paradas: as viagens ficam por dia, com a hora, o destino

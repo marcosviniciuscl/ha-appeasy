@@ -113,6 +113,21 @@ class Handler(BaseHTTPRequestHandler):
         """Quem abriu a tela, dito pelo ingress; nunca pelo corpo do pedido."""
         return self.headers.get("X-Remote-User-Id") or ""
 
+    def _eu(self):
+        """A pessoa do app que está vendo esta tela, ou None."""
+        return self.motor.quem_abriu(self._usuario_id())
+
+    def _de_outro(self, dono, o_que):
+        """Só quem viaja responde pela própria viagem. True se o pedido foi recusado aqui."""
+        eu = self._eu()
+        if dono is None or (eu and eu["id"] == dono):
+            return False
+        nome = (self.motor._pessoa(dono) or {}).get("nome") or "outra pessoa"
+        self.motor.registrar(f"{o_que} recusado: a viagem é de {nome}, e a tela é de "
+                             f"{eu['nome'] if eu else 'um usuário que não reconheço'}", "warning")
+        self._erro(f"Esta viagem é de {nome}. Só quem viaja pode responder.", 403)
+        return True
+
     def _arquivo(self, caminho):
         alvo = os.path.normpath(os.path.join(DIR_WEB, caminho.lstrip("/")))
         if not alvo.startswith(DIR_WEB) or not os.path.isfile(alvo):
@@ -267,7 +282,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._erro("informe lat/lon")
             return self._json(inicio.linhas(motor, lugar, um("pedido")[:40], bool(um("de_novo"))))
         if caminho == "/api/mapa":
-            return self._json({**motor.estado_publico(), "painel": painel()[1]})
+            eu = self._eu()
+            return self._json({**motor.estado_publico(), "painel": painel()[1],
+                               "eu": eu and {"id": eu["id"], "nome": eu["nome"]}})
         if caminho.startswith("/api/onibus/"):
             return self._json(motor.detalhes_onibus(caminho.rsplit("/", 1)[-1]))
         if caminho == "/api/paradas":
@@ -464,8 +481,9 @@ class Handler(BaseHTTPRequestHandler):
             lugar = (float(um("lat")), float(um("lon"))) if um("lat") else None
         except ValueError:
             return self._erro("informe lat/lon")
+        pid = um("pessoa") or (self._eu() or {}).get("id")
         if caminho == "/api/pontos":
-            return self._json(pontos.proximos(self.motor, um("pessoa"), lugar))
+            return self._json(pontos.proximos(self.motor, pid, lugar))
         if not lugar:
             return self._erro("informe o lugar")
         if caminho == "/api/paradas_area":
@@ -473,12 +491,12 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(pontos.na_area(self.motor, *lugar, max(200, min(raio, 6000))))
         if caminho == "/api/rota":
             sair = float(um("sair")) if re.fullmatch(r"\d{9,11}", um("sair")) else None
-            return self._json(planejador.planejar(self.motor, lugar, pid=um("pessoa"), sair=sair,
+            return self._json(planejador.planejar(self.motor, lugar, pid=pid, sair=sair,
                                                   pedido=um("pedido")[:40]))
         cods = [c for c in um("cods").split(",") if c.isdigit()][:4]
         if not cods:
             return self._erro("informe o ponto")
-        return self._json(pontos.ponto(self.motor, cods, *lugar, um("nome"), um("pessoa")))
+        return self._json(pontos.ponto(self.motor, cods, *lugar, um("nome"), pid))
 
     def _aprendizado(self, q):
         motor = self.motor
@@ -683,24 +701,34 @@ class Handler(BaseHTTPRequestHandler):
 
         if caminho.startswith("/api/parar/"):
             chave = caminho.rsplit("/", 1)[-1]
+            if self._de_outro(motor.dono_da_viagem(chave), "Parar de acompanhar"):
+                return
             return self._json({"ok": motor.parar_pelo_usuario(chave)})
 
         if caminho.startswith("/api/responder/"):
             acao = str(corpo.get("acao") or "")
             if acao not in ("PEGUEI", "NAOPEGUEI", "DESCI", "AVISAR", "VOLTAR", "DESCIMESMO"):
                 return self._erro("resposta desconhecida")
-            motor.tratar_acao(f"{acao}|{caminho.rsplit('/', 1)[-1]}")
+            chave = caminho.rsplit("/", 1)[-1]
+            if self._de_outro(motor.dono_da_viagem(chave), f"Botão {acao}"):
+                return
+            motor.tratar_acao(f"{acao}|{chave}")
             return self._json({"ok": True})
 
         if caminho == "/api/foi_onibus":
             linha = corpo.get("linha")
+            dono = next((x["quem"] for x in semgps.perguntas() if x["id"] == str(corpo.get("id") or "")), None)
+            if self._de_outro(dono, "Resposta \"foi de ônibus\""):
+                return
             if not motor.outro.foi_onibus(str(corpo.get("id") or ""), None if linha is None else str(linha)):
                 return self._erro("Esta pergunta já foi respondida.")
             return self._json({"ok": True})
 
         if caminho.startswith("/api/era_onibus/"):
-            linha = corpo.get("linha")
-            return self._json(motor.outro.era_onibus(caminho.rsplit("/", 1)[-1], None if linha is None else str(linha)))
+            linha, chave = corpo.get("linha"), caminho.rsplit("/", 1)[-1]
+            if self._de_outro(motor.dono_da_viagem(chave), "Botão \"Estou num ônibus\""):
+                return
+            return self._json(motor.outro.era_onibus(chave, None if linha is None else str(linha)))
 
         if caminho == "/api/rotina":
             vista = corpo.get("viagem")

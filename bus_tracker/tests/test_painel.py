@@ -16,6 +16,9 @@ import webapp
 class Motor:
     cfg = {}
 
+    def quem_abriu(self, _):
+        return None
+
     def estado_publico(self):
         return {"onibus": []}
 
