@@ -50,9 +50,10 @@ def ler_tudo():
     return sorted(ler(previsoes.ARQ_FORA), key=lambda a: a["ts"])[-vagas:] + minhas
 
 
-def _avisar(etapa, detalhe="", feito=0.0, curva=None):
+def _avisar(etapa, detalhe="", feito=0.0, curva=None, **mais):
     """Uma linha por passo: `modelos._rodar_treino` lê e mostra na tela."""
-    print(json.dumps({"p": etapa, "d": detalhe, "f": round(feito, 3), **({"c": curva} if curva else {})}), flush=True)
+    print(json.dumps({"p": etapa, "d": detalhe, "f": round(feito, 3), **({"c": curva} if curva else {}), **mais}),
+          flush=True)
 
 
 # ------------------------------------------------------------------- árvores
@@ -258,9 +259,12 @@ def treinar(linhas):
     _avisar(2, f"{len(arv['arvores'])} árvores escolhidas de {ARVORES}", 1.0)
     filme = []
 
+    regua = {"chaves": chaves, "media": media.round(6).tolist(), "desvio": desvio.round(6).tolist()}
+    _avisar(3, regua=regua)             # para a tela refazer a conta com os pesos do meio do treino
+
     def rede(s):
         return lambda ep, _, c: _avisar(3, f"rede {s + 1} de {REDES}, época {ep}", (s + min(1, ep / 40)) / REDES,
-                                        None if s else c)
+                                        None if s else c, **({} if s else {"w": filme[-1]}))
 
     feitas = [treinar_rede(Z[treino], y[treino], s, Z[parada], y[parada], filme=None if s else filme,
                            avisar=rede(s))
@@ -301,10 +305,11 @@ def treinar(linhas):
         "chaves": chaves, "entradas": len(ENTRADAS), "clima": clima["usa"], "media": media.tolist(), "desvio": desvio.tolist(),
         "arvore": arv_f,
         "redes": [_lista(ws, 6) for ws in redes_f], "filme": _resumir_filme(filme, feitas[0][2]),
+        "regua_filme": regua,
         "relatorio": {
             "clima": clima,
             "ts": round(time.time()), "durou_s": round(time.time() - t0, 1), "amostras": len(linhas),
-            "viagens": len({a["v"] for a in linhas}), "dias": len(dias),
+            "viagens": len({a["v"] for a in linhas}), "dias": len(dias), "datas": dias,
             "ensaio": {"dias": n, "n": int(ensaio.sum()), "base": round(erro(np.zeros(ensaio.sum())), 2),
                        "arvore": round(e_arv, 2), "rede": round(e_rede, 2)},
             "arvores": len(arv_f["arvores"]), "camadas": [X.shape[1], *OCULTAS, 1], "redes": REDES,

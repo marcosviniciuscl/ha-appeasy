@@ -33,6 +33,7 @@ guia a pessoa até descer. O comportamento para o usuário está em `DOCS.md`.
 | `cidade.py` | Itinerários de todas as linhas da cidade, consultados aos poucos (`/data/linhas_cidade.json`) |
 | `clima.py` | Chuva, nuvens, temperatura e vento por hora, da entidade de clima do HA (`/data/clima.json`) |
 | `modelos.py` | Usa, valida e troca os modelos (`/data/modelos.json`, `modelos_estado.json`); sem numpy |
+| `acertos.py` | O que a tela Rede neural mostra das comparações gravadas; só lê |
 | `treino.py` | Treina árvores e rede num processo à parte; único que usa numpy |
 | `chance.py` | Chance e hora provável num ponto, de `voltas` e `saidas`; só lê |
 | `feriados.py` | Feriado conta como domingo em `saidas.tipo_do_dia` |
@@ -45,6 +46,7 @@ guia a pessoa até descer. O comportamento para o usuário está em `DOCS.md`.
 | `ha.py` | REST e eventos do Home Assistant |
 | `store.py` | Configuração e padrões (`/data/bus_tracker.json`) |
 | `webapp.py`, `web/index.html` | API do painel e o painel (sem build) |
+| `web/rede.js` | Tela Rede neural: a conta refeita no aparelho (`RedeConta`) e os desenhos |
 
 `main.py` roda dois laços: 30 s (`ciclo`, `avaliar_trajetos`) e 15 s
 (`tick_rastreios`). O primeiro escolhe o ônibus e escreve o cartão da espera; o
@@ -129,13 +131,15 @@ segundo detecta embarque, passagem no ponto e chegada.
     (rótulos do desenho) juntas, e `previsoes.converter` traz as gravações antigas; as de outro
     tamanho são ignoradas no treino. Modelo com outro número de entradas é descartado ao iniciar.
 25. O desenho da rede (`/api/rede`) nunca inventa peso: sem treino vai só o formato. O filme é da
-    primeira rede no ensaio; o último quadro é a versão final, a que prevê.
+    primeira rede no ensaio e usa a régua dele (`regua_filme`); quem prevê são as três de `redes`.
+    `web/rede.js` refaz a conta de `modelos.prever`: mudou uma, muda a outra (`tests/rede_conta.js`
+    confere). Entrada nova entra também em `RedeConta.GRUPOS`, `ENT`, `deX`/`paraX` e `acertos._valores`.
 26. Linha não acompanhada é conferida uma vez por semana (pedido do dono); posição ao vivo, só das
     marcadas. O itinerário só aparece quando há previsão: por isso as novas tentativas em `cidade`.
 27. Toda espera da tela mostra a etapa de verdade (`planejador._Passos`), nunca uma animação só.
     Linha sem hora prevista vai em `sem_hora`, sem hora inventada.
-28. `treino.py` conta o andamento pela saída padrão, uma linha JSON por passo (`_avisar`); etapa nova
-    muda também `modelos.ETAPAS`. Não use `print` para outra coisa ali.
+28. `treino.py` conta o andamento pela saída padrão, uma linha JSON por passo (`_avisar`), com os
+    pesos da 1ª rede para o desenho ao vivo; etapa nova muda também `modelos.ETAPAS`. Não use `print` para outra coisa ali.
 29. O dono quer o mínimo de consultas à cidade. O que não muda passa por `guardado.lembrar`. Posição a
     cada ciclo só de itinerário com ônibus; os outros esperam (`SEM_ONIBUS_S`, `DESCOBRIR_S`). Consulta
     nova entra em `consultas.TIPOS`. Ciclo sem consulta não prova nada: não mexe em `vazias` nem em `erro_ciclo`.

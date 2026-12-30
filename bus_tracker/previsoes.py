@@ -15,7 +15,9 @@ import os
 import statistics
 import threading
 import time
+from collections import deque
 
+import acertos
 import clima
 import modelos
 import saidas
@@ -49,17 +51,18 @@ _lock = threading.RLock()
 _bus = {}               # veículo -> estado da viagem em andamento
 _notas = []             # [(ts, viagem, chave, real_s, base_s, arvore_s, rede_s, dist_m)]
 _recentes = {}          # chave -> [(ts, veículo, log(real/base))]
-_ultima = None          # última previsão anotada, para a tela da rede
+_abrir = deque(maxlen=300)      # as últimas comparações inteiras, para a tela da rede
+_vistos = {"daqui": acertos.Vistos(), "de_fora": acertos.Vistos()}
 _fora = {"n": 0, "viagens": set(), "dias": set()}
 _total = {"n": 0, "desde": None, "viagens": set(), "dias": set()}
 _chuva = {"daqui": set(), "de_fora": set()}      # (dia, viagem) com chuva
 
 
 def limpar():
-    global _ultima
     with _lock:
-        _ultima = None
         _bus.clear()
+        _abrir.clear()
+        _vistos.update(daqui=acertos.Vistos(), de_fora=acertos.Vistos())
         _recentes.clear()
         _notas.clear()
         _total.update(n=0, desde=None, viagens=set(), dias=set())
@@ -72,8 +75,12 @@ def _contar(a):
     _total["desde"] = min(_total["desde"] or a["ts"], a["ts"])
     _total["viagens"].add(a["v"])
     _total["dias"].add(a["d"])
-    if choveu(a.get("x")):
+    x = converter(a.get("x") or [])
+    if choveu(x):
         _chuva["daqui"].add((a["d"], a["v"]))
+    if len(x) == len(modelos.ENTRADAS):
+        _vistos["daqui"].contar(a["k"], a["m"], x)
+        _abrir.append({**a, "x": x})
     _notas.append((a["ts"], a["v"], a["k"], a["r"], a["b"], a.get("a"), a.get("n"), a["m"]))
 
 
@@ -129,8 +136,18 @@ def notas():
         return list(_notas)
 
 
-def ultima():
-    return _ultima
+def para_a_tela():
+    """O que a tela da rede mostra além de `notas`: as últimas, inteiras, e o que o app já viu."""
+    with _lock:
+        return {"ultimas": list(_abrir), "vistos": acertos.juntar(*_vistos.values())}
+
+
+def achar(ts, v, m):
+    """Uma comparação antiga, inteira. Lê o disco: só quando a pessoa abre uma."""
+    for a in do_disco():
+        if a["ts"] == ts and a["v"] == v and a["m"] == m:
+            return {**a, "x": converter(a["x"])}
+    return None
 
 
 def chaves():
@@ -178,6 +195,9 @@ def por_de_fora(amostras):
     with _lock:
         _fora.update(n=len(amostras), viagens={a["v"] for a in amostras}, dias={a["d"] for a in amostras})
         _chuva["de_fora"] = {(a["d"], a["v"]) for a in amostras if choveu(a["x"])}
+        _vistos["de_fora"] = v = acertos.Vistos()
+        for a in amostras:
+            v.contar(a["k"], a["m"], converter(a["x"]))
 
 
 # ------------------------------------------------------------ o que o modelo vê
@@ -227,7 +247,6 @@ def registrar(vid, k, s, comprimento, ts, dt, base_fn, vel=0.0, anotar=True):
     """Leitura do ônibus em `s` (m). `base_fn(s0, s1)` -> (segundos, aprendido?) da conta atual.
 
     Com `anotar` falso (dentro de um desvio) só marca onde ele está, sem prever nada."""
-    global _ultima
     with _lock:
         v = _bus.get(vid)
         if v and s - v["s"] < PARADO_M and s >= v["s"] - RECUO_M and v["k"] == k \
@@ -258,7 +277,6 @@ def registrar(vid, k, s, comprimento, ts, dt, base_fn, vel=0.0, anotar=True):
                 continue
             x = _entrada(v["ctx"], s, s1, base, aprendido)
             p = modelos.prever(k, x)
-            _ultima = {"ts": round(ts), "k": k, "m": m, "b": round(base, 1), "x": x}
             v["abertas"].append({"ts": round(ts), "v": v["id"], "k": k, "m": m, "s1": s1,
                                  "d": dt.date().isoformat(), "b": round(base, 1), "x": x, "w": clima.instante(ts),
                                  "a": p and round(base * p["arvore"], 1),

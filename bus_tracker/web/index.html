@@ -439,6 +439,48 @@
   .csel-list .op .sub{font-size:12px;color:var(--txt2);margin-top:2px;overflow:hidden;text-overflow:ellipsis}
   .csel-list .op.vazio-op{color:var(--txt2);cursor:default}
   .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+  /* ---------- rede neural (desenhada em rede.js) ---------- */
+  #nn{container-type:inline-size;font-variant-numeric:tabular-nums} main section:not(.lista)>#nn{max-width:1120px}
+  #nn *{min-width:0} #nn h2{display:block;margin:0;font-size:16px;line-height:1.3;letter-spacing:-.01em}
+  #nn .m{color:var(--txt2);font-size:13.5px;line-height:1.45;margin:3px 0 0} #nn .m b{color:var(--txt)}
+  #nn svg{display:block;width:100%;overflow:visible;touch-action:pan-y} #nn svg text{font-size:12px;fill:var(--txt2)} #nn svg text.f{fill:var(--txt);font-weight:600}
+  #nn select{min-height:44px;padding:0 12px;font-size:14px;font-weight:600;text-overflow:ellipsis}
+  .nn-abas{position:sticky;top:calc(var(--hdr) + var(--sat));z-index:5;display:flex;gap:2px;margin:12px -16px;padding:8px 16px;background:var(--bg)}
+  .nn-abas button{flex:1 1 auto;border:0;background:none;color:var(--txt2);font-weight:600;font-size:14px;min-height:44px;padding:0 6px;border-bottom:2px solid var(--linha);cursor:pointer}
+  .nn-abas button[aria-selected=true]{color:var(--txt);border-color:var(--acento)}
+  .nn-gr{display:grid;gap:12px;grid-template-columns:minmax(0,1fr);align-items:start} .nn-col{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+  #nn .card{margin-top:0}
+  .nn-seg{display:flex;background:var(--card2);border:1px solid var(--linha);border-radius:14px;padding:3px;gap:2px}
+  .nn-seg button{flex:1;border:0;background:none;border-radius:11px;min-height:40px;padding:0 8px;font-size:14px;font-weight:600;color:var(--txt2);white-space:nowrap;cursor:pointer}
+  .nn-seg button[aria-pressed=true]{background:var(--card3);color:var(--txt)}
+  .nn-leg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--txt2);margin:10px 0 6px} .nn-leg i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;background:var(--c)}
+  .nn-num{display:flex;align-items:baseline;gap:4px 10px;flex-wrap:wrap;margin-top:14px} .nn-num>b{font-size:42px;line-height:1;letter-spacing:-.035em} .nn-num span{color:var(--txt2);font-size:14px} .nn-num span b{color:var(--txt)}
+  .nn-ba{display:grid;grid-template-columns:104px minmax(0,1fr) 64px;gap:10px;align-items:center;font-size:13.5px;padding:4px 0;color:var(--txt2)} .nn-ba>b{color:var(--txt);text-align:right}
+  .nn-ba>i{height:8px;border-radius:4px;background:var(--card2);overflow:hidden} .nn-ba u{display:block;height:100%;border-radius:0 4px 4px 0;background:var(--c)}
+  .nn-ft{border-top:1px solid var(--linha)} .nn-ft:first-of-type{border:0}
+  .nn-ft>button{width:100%;background:none;border:0;text-align:left;padding:9px 0;min-height:48px;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr) 50px 14px;gap:8px;align-items:center;cursor:pointer}
+  .nn-ft .n b{display:block;font-size:14px;font-weight:600;line-height:1.25} .nn-ft .val{display:block;font-size:13px;color:var(--txt2);line-height:1.3} .nn-ft .mu{color:var(--acento-t);font-weight:600}
+  .nn-ft .v{text-align:right;font-size:13.5px;font-weight:600} .nn-ft .s{width:8px;height:8px;border-right:2px solid var(--txt2);border-bottom:2px solid var(--txt2);transform:rotate(45deg) translate(-2px,-2px)} .nn-ft [aria-expanded=true] .s{transform:rotate(-135deg)}
+  .nn-dv{position:relative;height:12px} .nn-dv::before{content:"";position:absolute;left:50%;top:-5px;bottom:-5px;width:1px;background:var(--card3)} .nn-dv i{position:absolute;top:0;height:12px}
+  .nn-dn{background:var(--card2);border-radius:14px;padding:12px;margin:0 0 12px}
+  #nn input[type=range]{width:100%;accent-color:var(--acento);height:44px;margin:0;padding:0;border:0;background:none;display:block;color-scheme:light dark}
+  .nn-filme{display:flex;gap:12px;align-items:center} .nn-filme .bt{flex:none;margin:0;width:auto}
+  .nn-av{font-size:13.5px;border-radius:12px;padding:9px 12px;background:var(--acento-f);margin-top:10px}
+  .nn-chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px} .nn-chips button{border:1px solid var(--linha);background:var(--card);border-radius:12px;min-height:44px;padding:0 13px;font-weight:600;font-size:14px;color:var(--txt2);cursor:pointer} .nn-chips button[aria-pressed=true]{background:var(--txt);color:var(--bg)}
+  .nn-no{outline:0} .nn-no.tq{cursor:pointer} .nn-no circle{stroke:var(--txt2);stroke-width:1.2} .nn-no.on circle,.nn-no:focus-visible circle{stroke:var(--txt);stroke-width:2.6} #nn .nn-no.on text{fill:var(--txt);font-weight:650}
+  .nn-mini{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:10px} .nn-esc{display:flex;justify-content:space-between;font-size:13px;color:var(--txt2)}
+  .nn-kpi{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px} .nn-kpi b{display:block;font-size:24px;letter-spacing:-.02em;line-height:1.1} .nn-kpi span{font-size:13px;color:var(--txt2);line-height:1.3;display:block;margin-top:3px}
+  .nn-ps{display:grid;grid-template-columns:20px minmax(0,1fr) auto;gap:10px;font-size:14px;padding:6px 0} .nn-ps .m{display:block;margin:0!important} .nn-ps em{font-style:normal;color:var(--txt2);font-size:13px}
+  .nn-ps>i{width:18px;height:18px;border-radius:50%;border:2px solid var(--card3);margin-top:1px;display:grid;place-items:center;font:700 11px/1 sans-serif}
+  .nn-ps.espera{color:var(--txt2)} .nn-ps.agora>i{border-color:var(--acento);border-right-color:transparent;animation:gira .8s linear infinite}
+  .nn-ps.feito>i{background:var(--ok);border-color:var(--ok);color:var(--card)} .nn-ps.feito>i::after{content:"✓"} .nn-ps.erro>i{background:var(--erro);border-color:var(--erro);color:var(--card)} .nn-ps.erro>i::after{content:"!"}
+  .nn-dd{display:flex;gap:2px;margin:12px 0 4px} .nn-dd i{flex:1;height:26px;background:var(--c);border-radius:4px}
+  #nn canvas{display:block;width:100%;touch-action:pan-y;cursor:crosshair}
+  .nn-tb{border-collapse:collapse;width:100%;font-size:13.5px} .nn-tb td,.nn-tb th{padding:6px 0;text-align:right;border-top:1px solid var(--linha);font-weight:500} .nn-tb th{color:var(--txt2);border:0} .nn-tb td:first-child{text-align:left}
+  #nn summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:14px;font-weight:600;color:var(--txt2)}
+  #nn-dica{position:fixed;z-index:99;pointer-events:none;background:var(--txt);color:var(--bg);border-radius:10px;padding:7px 10px;font-size:13px;line-height:1.35;max-width:230px;opacity:0;white-space:pre-line;font-variant-numeric:tabular-nums}
+  @container (min-width:760px){ .nn-gr.d{grid-template-columns:minmax(0,1fr) minmax(0,1fr)} .nn-gr.l{grid-template-columns:minmax(0,1.7fr) minmax(0,1fr)} .nn-abas button{flex:none;padding:0 18px} }
+  @media (min-width:900px){ .nn-abas{top:-26px} }
   /* ---------- modelos (previsto x real) ---------- */
   :root{--md-base:#a6adb9;--md-arvore:#338ced;--md-rede:#e76624;--rn-mais:#22a6a6;--rn-menos:#a27bea}
   @media (prefers-color-scheme: light){ :root{--md-base:#6b7280;--md-arvore:#257de0;--md-rede:#f47230;--rn-mais:#009490;--rn-menos:#8a4fd6} }
@@ -460,40 +502,13 @@
   @keyframes gira{to{transform:rotate(360deg)}}
   .bs-ir{margin-top:14px}
   .bs-ir span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .rn svg{display:block;width:100%;height:auto;touch-action:pan-y;margin-top:8px}
-  .rn text{font-size:11.5px;fill:var(--txt2)}
-  .rn text.on{fill:var(--txt);font-weight:650}
-  .rn .no{cursor:pointer}
-  .rn .no .b{fill:var(--card);stroke:var(--txt2);stroke-width:1.2}
-  .rn .no.on .b{stroke:var(--txt);stroke-width:2.2}
-  .rn-ctl{display:flex;align-items:center;gap:12px;margin-top:10px}
-  .rn-ctl button{flex:0 0 auto;width:40px;height:40px;border-radius:50%;border:none;background:var(--acento);color:var(--sobre);
-                 display:grid;place-items:center;cursor:pointer;padding:0}
-  .rn-ctl button svg{width:20px;height:20px;margin:0;fill:currentColor}
-  .rn-ctl input{color-scheme:light dark;flex:1;min-width:0;accent-color:var(--acento)}
-  .rn-q{font-size:13.5px;margin-top:6px;min-height:20px;font-variant-numeric:tabular-nums}
-  .rn-sel{font-size:13.5px;border-radius:11px;background:var(--card2);padding:10px 12px;margin-top:10px}
-  .rn-conta{display:flex;align-items:flex-end;flex-wrap:wrap;gap:6px 14px;margin-top:6px}
-  .rn-conta div{display:grid} .rn-conta b{font-size:19px;font-variant-numeric:tabular-nums} .rn-conta span{font-size:12px;color:var(--txt2)}
-  .rn-conta i{font-style:normal;color:var(--txt2);padding-bottom:18px}
   .md-leg i{width:12px;height:12px;border-radius:4px;background:var(--c)}
   .md-leg{display:flex;flex-wrap:wrap;gap:5px 14px;font-size:12.5px;color:var(--txt2);margin:8px 0 2px}
   .md-leg span{display:inline-flex;align-items:center;gap:6px}
-  .tr .ps{grid-template-columns:20px 1fr auto} .tr .ps em{font-style:normal;color:var(--txt2);font-variant-numeric:tabular-nums;font-size:13px}
-  .tr .md-pb{display:block;margin-top:6px}
-  .md-g{position:relative;margin-top:6px}
-  .md-g svg{display:block;width:100%;height:auto;overflow:visible;touch-action:pan-y}
-  .md-g text{font-size:11px;fill:var(--txt2);font-variant-numeric:tabular-nums}
-  .md-tip{position:absolute;top:0;pointer-events:none;background:var(--dock);border:1px solid var(--linha);border-radius:10px;
-          padding:7px 10px;font-size:12px;line-height:1.5;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.25);display:none}
-  .md-tip span{display:flex;align-items:center;gap:6px}
-  .md-tip i{width:8px;height:8px;border-radius:3px;background:var(--c)}
   .md-tab{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
   .md-tab th{font-weight:600;color:var(--txt2);font-size:12px;text-align:right;padding:4px 0 6px}
   .md-tab td{text-align:right;padding:8px 0;border-top:1px solid var(--linha)}
   .md-tab th:first-child,.md-tab td:first-child{text-align:left}
-  .md-p{display:grid;grid-template-columns:118px 1fr;gap:10px;align-items:center;font-size:13px;padding:6px 0}
-  .md-p div i{display:block;height:7px;min-width:2px;border-radius:0 4px 4px 0;background:var(--c);margin:2px 0}
 
   /* ---------- aprendizado ---------- */
   #ap-mapa{height:230px;border-radius:12px;overflow:hidden;isolation:isolate;margin-top:10px}
@@ -794,6 +809,10 @@
     <div class="lh"><button class="btn-x v" type="button" title="Voltar" onclick="trocarAba('mais')"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-vo"/></svg></button><h1 class="tt">Previsão</h1></div>
     <div id="md-corpo" class="duas"></div>
   </section>
+  <section id="s-rede">
+    <div class="lh"><button class="btn-x v" type="button" title="Voltar" onclick="trocarAba('mais')"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-vo"/></svg></button><h1 class="tt">Rede neural</h1></div>
+    <div id="nn"><p class="meta" id="nn-sub" style="margin:4px 0 0"></p><div class="nn-abas" id="nn-abas" role="tablist"></div><div id="nn-corpo"></div></div>
+  </section>
   <section id="s-compartilhar">
     <div class="lh"><button class="btn-x v" type="button" title="Voltar" onclick="trocarAba('mais')"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-vo"/></svg></button><h1 class="tt">Compartilhar</h1></div>
     <p class="meta" style="margin:8px 0 0">Um arquivo com o que o app viu dos ônibus, para outra pessoa da mesma cidade. Não leva posição, nome, trajeto nem endereço. Quem manda o arquivo é você.</p>
@@ -861,6 +880,7 @@
 </nav>
 
 <script src="vendor/leaflet.js"></script>
+<script src="static/rede.js?v=__PAINEL__"></script>
 <script>
 /* O painel roda dentro do ingress do HA (/api/hassio_ingress/<token>/),
    então TODO caminho daqui para baixo precisa ser relativo. */
@@ -886,10 +906,10 @@ let marcandoRota = false;
 /* 4 abas. Cada uma tem uma tela de lista; as outras telas são detalhes dela.
    No celular aparece uma por vez; no computador, a lista e o detalhe lado a lado. */
 const LISTA_DE = {trajeto:"trajetos", aprendizado:"onibus", ajustes:"mais", pessoas:"mais", rotinas:"mais", historico:"mais",
-                  modelos:"mais", compartilhar:"mais", marcador:"mais", gente:"mais", cidade:"mais", atividade:"mais"};
+                  modelos:"mais", rede:"mais", compartilhar:"mais", marcador:"mais", gente:"mais", cidade:"mais", atividade:"mais"};
 const DETALHE_DE = {trajetos:"trajeto", onibus:"aprendizado", mais:"ajustes"};
 const ABA_DE = {mapa:"agora", trajetos:"trajetos", onibus:"linhas", mais:"mais"};
-const AO_ABRIR = {mais:()=>carregarMais(), marcador:()=>renderMarcador(), gente:()=>renderGente(), pessoas:()=>renderPessoas(), trajetos:()=>preverTrajeto(), trajeto:()=>desenharTrajeto(), onibus:()=>carregarOnibus(), aprendizado:()=>carregarAprendizado(), modelos:()=>carregarModelos(),
+const AO_ABRIR = {mais:()=>carregarMais(), marcador:()=>renderMarcador(), gente:()=>renderGente(), pessoas:()=>renderPessoas(), trajetos:()=>preverTrajeto(), trajeto:()=>desenharTrajeto(), onibus:()=>carregarOnibus(), aprendizado:()=>carregarAprendizado(), modelos:()=>carregarModelos(), rede:()=>RedeTela.abrir(),
                   historico:()=>carregarDiario(), rotinas:()=>carregarRotinas(), cidade:()=>carregarConsultas(), compartilhar:()=>carregarCompartilhar()};
 const EH_CELULAR = () => window.matchMedia("(max-width: 899px)").matches;
 /* no computador largo, o mapa fica ao lado da tela de trajetos */
@@ -989,7 +1009,9 @@ async function carregarMais(){
   const le = (u, f) => api(u, null, true).then(d=>{ f(d); renderMais(); }).catch(()=>{ maisEm = 0; });
   le("/api/diario", d=>{ const n = (d.resumo||[]).reduce((t,x)=>t+x.viagens, 0); maisD.historico = n ? apNum(n,"viagem","viagens")+" nos últimos 7 dias" : "Nenhuma viagem nos últimos 7 dias"; });
   le("/api/modelos", d=>{ const f = (d.falta||[]).find(x=>x.nome==="dias") || (d.falta||[])[0];
-    maisD.previsao = d.fase==="juntando" ? "Juntando dados"+(f ? `, ${Math.min(f.tem,f.alvo)} de ${f.alvo} ${f.nome}` : "") : d.fase==="teste" ? "Modelos em teste" : "Modelo em uso"; });
+    maisD.previsao = d.fase==="juntando" ? "Juntando dados"+(f ? `, ${Math.min(f.tem,f.alvo)} de ${f.alvo} ${f.nome}` : "") : d.fase==="teste" ? "Modelos em teste" : "Modelo em uso";
+    const r = d.linhas.filter(x=>x.uso==="rede").length;
+    maisD.rede = d.treinando ? "Treinando agora" : d.fase==="juntando" ? "Ainda sem treino" : r ? "Em uso em "+apNum(r,"linha","linhas") : "Em teste"; });
   le("/api/consultas", d=>{ const h = (d.dias||[]).find(x=>x.dia===d.hoje); maisD.consultas = h ? `, ${h.total.toLocaleString("pt-BR")} consultas hoje` : ""; });
 }
 function renderMais(){
@@ -1005,6 +1027,7 @@ function renderMais(){
       ${li("learn", "Rotinas", resumoRotinas(), "rotinas")}
       ${li("clock", "Histórico", maisD.historico||"Viagens e o que o app acertou", "historico")}
       ${li("gra", "Previsão", maisD.previsao||"Conta atual, árvores e rede neural", "modelos")}
+      ${li("gra", "Rede neural", maisD.rede||"Como ela decide e aprende", "rede")}
       ${li("env", "Compartilhar aprendizado", "Exportar ou importar", "compartilhar")}</div>
     <div class="sec">O app</div><div class="gr">
       ${li("bus", "Ônibus no mapa", MARCAS[marcaEscolhida()][0], "marcador")}
@@ -3483,74 +3506,18 @@ const MD = [["base","Conta atual"],["arvore","Árvores"],["rede","Rede neural"]]
 const mdCor = n => `var(--md-${n})`;
 const mdN = (v, c=1) => v == null ? "–" : (+v).toFixed(c).replace(".", ",");
 const mdPct = v => v == null ? "–" : `${v > 0 ? "" : "−"}${mdN(Math.abs(v)*100, 0)}%`;
-let mdD = null, rnD = null, trD = null, trTimer = null, trSeq = 0;
+let mdD = null;
 async function carregarModelos(){
-  const cx = document.getElementById("md-corpo");
-  try { [mdD, rnD] = await Promise.all([api("/api/modelos"), api("/api/rede").catch(()=>rnD)]); }
-  catch(e){ if (!mdD) cx.innerHTML = '<div class="card int"><div class="vazio">Não consegui ler os modelos agora.</div></div>'; return; }
-  if (!trD) trD = await api("/api/treino", null, true).catch(()=>null);
+  try { mdD = await api("/api/modelos"); }
+  catch(e){ if (!mdD) document.getElementById("md-corpo").innerHTML = '<div class="card int"><div class="vazio">Não consegui ler os modelos agora.</div></div>'; return; }
   renderModelos();
-  olharTreino();
 }
-/* o treino ao vivo: rápido enquanto treina, devagar no resto do tempo */
-function olharTreino(){
-  clearTimeout(trTimer);
-  const seq = ++trSeq;
-  const olhar = async ()=>{
-    if (seq !== trSeq || document.body.dataset.tab !== "modelos") return;
-    if (!document.hidden){
-      const antes = trD && trD.treino && trD.treino.fim;
-      const d = await api("/api/treino", null, true).catch(()=>null);
-      if (seq !== trSeq) return;
-      if (d){
-        trD = d;
-        // acabou um treino: o resto da tela também mudou
-        if (!d.treinando && d.treino && d.treino.fim !== antes) return carregarModelos();
-        renderTreino();
-      }
-    }
-    trTimer = setTimeout(olhar, trD && trD.treinando ? 700 : 5000);
-  };
-  trTimer = setTimeout(olhar, trD && trD.treinando ? 300 : 5000);
-}
-const trTempo = s => s == null ? "" : s < 90 ? mdN(s)+" s" : mdN(s/60)+" min";
-function renderTreino(){
-  const cx = document.getElementById("md-treino"); if (!cx) return;
-  const t = trD && trD.treino, vivo = !!(trD && trD.treinando);
-  if (!t){
-    cx.innerHTML = `<div class="meta">Ainda não houve nenhum. O primeiro começa sozinho quando os dados forem suficientes; os outros, entre 1h e 5h da manhã. As etapas aparecem aqui ao vivo.</div>`;
-    return;
-  }
-  const data = new Date(t.ini*1000).toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
-  const total = (t.fim || Date.now()/1000) - t.ini;
-  cx.innerHTML = `<b>${vivo ? "Treinando agora" : "Último treino"}</b>
-    <div class="meta">${data}${vivo ? `, há ${trTempo(Math.max(0,total))}` : t.erro ? `, falhou depois de ${trTempo(total)}` : `, durou ${trTempo(t.passos.reduce((a,p)=>a+(p.s||0),0))}`}</div>
-    <div class="passos tr" role="status">${t.passos.map(p=>`<div class="ps ${p.estado}"><i></i><span>${esc(p.nome)}${p.detalhe ? `<span class="meta">${esc(p.detalhe)}</span>` : ""}
-      ${p.estado==="agora" && p.feito > 0 ? `<span class="md-pb"><i style="width:${Math.round(100*p.feito)}%"></i></span>` : ""}</span><em>${trTempo(p.s)}</em></div>`).join("")}</div>
-    ${t.erro ? `<div class="no vm">${esc(t.erro)}. A previsão continua como estava, e o app tenta de novo na próxima madrugada.</div>` : ""}
-    ${t.curva.length > 1 ? `<p class="hint" style="margin:4px 0 0">Erro da 1ª rede a cada época${vivo ? ", ao vivo" : ""}. Se o teste sobe enquanto o treino desce, ela está decorando.</p>
-      <div class="md-leg"><span><i style="--c:var(--md-rede)"></i>Teste (não viu)</span><span><i style="--c:var(--md-base)"></i>Treino</span></div><div class="md-g" id="md-curva"></div>` : ""}
-    ${vivo || t.erro || !mdD.treino ? "" : trFicha(mdD.treino)}`;
-  if (t.curva.length > 1) mdLinhas("md-curva", t.curva.map((_,i)=>`época ${i+1}`), [
-    {nome:"Teste", cor:"var(--md-rede)", v:t.curva.map(x=>x[1])}, {nome:"Treino", cor:"var(--md-base)", v:t.curva.map(x=>x[0])}], v=>"±"+mdN(v*100)+"%");
-}
-const trFicha = t => [["Dados", `${t.amostras} comparações, ${t.viagens} viagens, ${t.dias} dias`], ["Árvores", `${t.arvores} de profundidade 3`],
-  ["Rede neural", `${t.redes} redes de ${t.camadas.join("-")}`], [t.ensaio.dias===1 ? "Erro no dia separado" : `Erro nos ${t.ensaio.dias} dias separados`, `${mdN(t.ensaio.base)} atual, ${mdN(t.ensaio.arvore)} árvores, ${mdN(t.ensaio.rede)} rede`]]
-  .map(([a,b])=>`<div class="md-c" style="grid-template-columns:1fr auto"><span>${a}</span><span class="meta" style="white-space:normal;text-align:right">${b}</span></div>`).join("");
-const mdLeg = quais => `<div class="md-leg">${MD.filter(([n])=>quais.includes(n)).map(([n,t])=>`<span><i style="--c:${mdCor(n)}"></i>${t}</span>`).join("")}</div>`;
 function mdBarra(nome, tem, alvo, ok, txt){
   return `<div class="md-c">${apCel(ok ? "vai" : "aprendendo")}<span>${nome}</span><span class="meta">${txt}</span>
     ${alvo ? `<span class="md-pb${ok?" ok":""}"><i style="width:${Math.max(0, Math.min(100, 100*(tem||0)/alvo))}%"></i></span>` : ""}</div>`;
 }
-const mdAbre = (id, icone, tit, sub, dentro) => `<details class="db" id="${id}" ontoggle="if(this.open)mdAbriu('${id}')"><summary class="li">${icone}<span class="c"><b>${tit}</b><span class="meta">${sub}</span></span><span class="ir">${ic("ir")}</span></summary><div class="dn">${dentro}</div></details>`;
-const mdDia = s => s.slice(8)+"/"+s.slice(5,7), mdData = ts => new Date(ts*1000).toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"});
-/* os gráficos medem a largura da tela: só dá para desenhar depois de abrir */
-function mdAbriu(id){
-  const d = mdD, serie = l => MD.map(([n,t])=>({nome:t, cor:mdCor(n), v:l.map(x=>x[n])}));
-  if (id==="mdd-rede" && rnD) rnMontar();
-  if (id==="mdd-dias") mdLinhas("md-dias", d.por_dia.map(x=>mdDia(x.dia)), serie(d.por_dia), v=>mdN(v)+" min");
-  if (id==="mdd-treinos"){ renderTreino(); if (d.treinos.length) mdLinhas("md-treinos", d.treinos.map(x=>mdData(x.ts)), serie(d.treinos), v=>mdN(v)+" min"); }
-}
+const mdAbre = (id, icone, tit, sub, dentro) => `<details class="db" id="${id}"><summary class="li">${icone}<span class="c"><b>${tit}</b><span class="meta">${sub}</span></span><span class="ir">${ic("ir")}</span></summary><div class="dn">${dentro}</div></details>`;
+const mdData = ts => new Date(ts*1000).toLocaleDateString("pt-BR",{day:"2-digit",month:"2-digit"});
 /* a chuva só entra na conta depois da prova de treino.provar_clima */
 const CLIMA_NOME = {rainy:"Chuva", pouring:"Chuva forte", "lightning-rainy":"Chuva com raios", lightning:"Raios", cloudy:"Nublado", partlycloudy:"Parcialmente nublado", sunny:"Sol", "clear-night":"Céu limpo", fog:"Neblina", windy:"Vento", "windy-variant":"Vento e nuvens", hail:"Granizo", exceptional:"Tempo fora do comum"};
 function mdClima(d){
@@ -3577,7 +3544,7 @@ function mdClima(d){
      <p class="hint">Até a prova dar certo, os modelos não olham a chuva. Toda madrugada o app treina sem um dia de chuva por vez, com e sem ela, e vê qual errou menos naquele dia. Nuvens, temperatura e vento ficam só gravados. É previsão para a sua casa, não medição.</p>`);
 }
 function renderModelos(){
-  const d = mdD, t = d.treino, nome = Object.fromEntries(MD), el = document.getElementById("md-corpo"), p = d.placar, comp = p.arvore.n > 0;
+  const d = mdD, nome = Object.fromEntries(MD), el = document.getElementById("md-corpo"), p = d.placar, comp = p.arvore.n > 0;
   const erroBase = comp ? p.arvore.erro_base : d.erro_base, usadas = Object.keys(d.uso).length;
   const fase = {juntando:"Juntando dados para o primeiro treino", teste:"Modelos em teste", uso:`Modelo em uso em ${usadas} de ${apNum(d.linhas.length,"linha","linhas")}`}[d.fase];
   const frase = {juntando:`Por enquanto a hora vem da conta atual${erroBase!=null ? `, que erra ${mdN(erroBase)} min em média` : ""}.`,
@@ -3605,135 +3572,13 @@ function renderModelos(){
         + '<p class="hint">Cada linha troca sozinha quando um modelo cumpre as seis regras nas viagens dela, para entrar e para sair.</p>');
     }).join("")}</div>`;
   }
-  let pesa = "";
-  if (t){
-    const max = Math.max(...t.pesa.flatMap(x=>[x.arvore, x.rede]), .01);
-    pesa = `<p class="hint">Quantos minutos o erro sobe se o modelo deixa de saber cada coisa.</p>${mdLeg(["arvore","rede"])}` + t.pesa.map(x=>
-      `<div class="md-p" title="${esc(x.nome)}: árvores ${mdN(x.arvore,2)} min, rede ${mdN(x.rede,2)} min"><span>${esc(maiuscula(x.nome))}</span><div>${["arvore","rede"].map(n=>`<i style="--c:${mdCor(n)};width:${Math.max(0, 100*x[n]/max)}%"></i>`).join("")}</div></div>`).join("");
-  }
-  h += `<div class="gr">${rnD ? mdAbre("mdd-rede", ic("gra"), "Rede neural por dentro", rnD.treinada ? "O desenho e o filme do treino" : "O formato que ela vai ter", '<div class="rn" id="rn"></div>') : ""}
-    ${mdAbre("mdd-treinos", ic("clock"), "Treinos", d.treinando ? "Treinando agora" : d.treinos.length ? `${apNum(d.treinos.length,"treino feito","treinos feitos")}, o último em ${mdData(d.treinos[d.treinos.length-1].ts)}` : "Nenhum ainda",
-      `<div id="md-treino"></div>${d.treinos.length ? `<div class="sec">Erro a cada treino</div><p class="hint">Em minutos, nos dias que ficaram fora de cada treino.</p>${mdLeg(["base","arvore","rede"])}<div class="md-g" id="md-treinos"></div>` : ""}`)}
-    ${mdAbre("mdd-pesa", ic("ale"), "O que mais pesa no erro", t ? esc(maiuscula([...t.pesa].sort((a,b)=>Math.max(b.arvore,b.rede)-Math.max(a.arvore,a.rede))[0].nome)) : "Depois do primeiro treino", pesa || '<div class="vazio">Aparece depois do primeiro treino.</div>')}
+  h += `<div class="gr"><button type="button" class="li" onclick="trocarAba('rede')">${ic("gra")}<span class="c"><b>Rede neural</b><span class="meta">Como ela decide, os treinos e onde erra</span></span><span class="ir">${ic("ir")}</span></button>
     ${mdClima(d)}
-    ${d.por_dia.length ? mdAbre("mdd-dias", ic("gra"), "Erro por dia", "Em minutos", `${mdLeg(d.por_dia.some(x=>x.arvore!=null) ? ["base","arvore","rede"] : ["base"])}<div class="md-g" id="md-dias"></div>`) : ""}
     ${d.historico.length ? mdAbre("mdd-trocas", ic("log"), "Trocas de modelo", apNum(d.historico.length,"troca","trocas"), d.historico.map(x=>`<div class="item"><div class="nome">${esc(x.linha)} ${x.para ? `passou a usar ${nome[x.para].toLowerCase()}` : "voltou para a conta atual"}</div><div class="meta">${mdData(x.ts)}, ${esc(x.motivo)}</div></div>`).join("")) : ""}
     ${mdAbre("mdd-dados", ic("learn"), "Dados gravados", `${ajNum(d.dados.comparacoes)} comparações de ${d.dados.viagens} viagens`, `<div class="meta">Em ${apNum(d.dados.dias,"dia","dias")}${d.dados.de_fora ? `, sendo ${d.dados.de_fora} de arquivos importados, que só ajudam no treino` : ""}. O app treina de novo toda madrugada. Isso muda só a hora de chegada; a chance de passar usa a contagem de dias.${d.numpy.versao ? ` numpy ${esc(d.numpy.versao)} instalado.` : ""}</div>`)}</div>`;
   el.innerHTML = h;
   abertos.forEach(id=>{ const x = document.getElementById(id); if (x) x.open = true; });
 }
-/* ------------------------------------------------ a rede desenhada
-   Sem treino só aparece o formato, tracejado: nada na tela pode parecer aprendido. */
-let rn = {q:0, sel:null, timer:null};
-const RN_PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>', RN_PAUSA = '<svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>';
-const rnCurto = (s, n) => { s = s[0].toUpperCase()+s.slice(1); return s.length > n ? s.slice(0, n-1).trim()+"…" : s; };
-function rnMontar(){
-  const cx = document.getElementById("rn"), d = rnD, C = d.camadas;
-  clearInterval(rn.timer); rn.timer = null; rn.sel = null; rn.q = Math.max(0, d.quadros.length-1);
-  const W = Math.max(290, cx.clientWidth), T = 26, passo = 17, H = T + Math.max(C[0], C[1])*passo + 4;
-  const LX = Math.min(170, W*.38), X = [LX+10, LX+10+(W-LX-60)*.42, LX+10+(W-LX-60)*.76, W-38];
-  const Y = (c, i) => T + (H-T-4)*(i+.5)/C[c];
-  rn.nPesos = C.slice(1).reduce((t, n, c)=>t + n*C[c] + n, 0);
-  let lig = "", nos = "";
-  for (let c=1; c<C.length; c++) for (let j=0; j<C[c]; j++) for (let i=0; i<C[c-1]; i++)
-    lig += `<line x1="${X[c-1].toFixed(1)}" y1="${Y(c-1,i).toFixed(1)}" x2="${X[c].toFixed(1)}" y2="${Y(c,j).toFixed(1)}"/>`;
-  C.forEach((n, c)=>{ for (let i=0; i<n; i++){
-    const x = X[c], y = Y(c,i), raio = c===3 ? 9 : c===0 ? 4 : 5.5;
-    nos += `<g class="no" data-c="${c}" data-i="${i}"><rect x="${c ? x-14 : 0}" y="${y-passo/2}" width="${c ? 28 : x+10}" height="${passo}" fill="transparent"/>
-      <circle class="b" cx="${x}" cy="${y}" r="${raio}"/><circle class="a" cx="${x}" cy="${y}" r="${raio}" opacity="0" pointer-events="none"/>
-      ${c===0 ? `<text x="${x-9}" y="${y+4}" text-anchor="end">${esc(rnCurto(d.nos[i], Math.floor(LX/7.7)))}</text>` : ""}</g>`; } });
-  const topo = [["Entradas",LX+10,"end"],[C[1],X[1],"middle"],[C[2],X[2],"middle"],["Correção",W,"end"]].map(([t,x,a])=>`<text x="${x}" y="12" text-anchor="${a}">${t}</text>`).join("");
-  cx.innerHTML = (d.treinada
-    ? `<p class="hint">Cada linha é um peso que a rede aprendeu. Toque num neurônio para ver de onde ele tira a resposta.</p>
-       <div class="md-leg"><span><i style="--c:var(--rn-mais)"></i>Peso positivo</span><span><i style="--c:var(--rn-menos)"></i>Peso negativo</span><span>Mais grossa: pesa mais</span></div>`
-    : `<p class="hint"><b style="color:var(--txt)">Ainda não aprendeu nada.</b> Este é só o formato que ela vai ter: ${C[0]} entradas, ${C[1]} e ${C[2]} neurônios e 1 saída, com ${rn.nPesos} números para ajustar. As cores aparecem no primeiro treino.</p>`)
-    + `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Rede neural de ${C.join(", ")} neurônios${d.treinada ? "" : ", ainda sem treino"}">${topo}<g class="lig">${lig}</g>${nos}</svg>`
-    + (d.quadros.length > 1 ? `<div class="rn-ctl"><button aria-label="Ver o treino" onclick="rnTocar()">${RN_PLAY}</button><input type="range" aria-label="Época do treino" min="0" max="${d.quadros.length-1}" value="${rn.q}" oninput="rnParar();rnIr(+this.value)"></div>` : "")
-    + (d.treinada ? '<div class="rn-q"></div>' : "") + '<div id="rn-sel"></div><div id="rn-ex"></div>';
-  rn.lig = [...cx.querySelectorAll(".lig line")]; rn.nos = [...cx.querySelectorAll(".no")];
-  rn.nos.forEach(g=> g.onclick = ()=>{ const k = [+g.dataset.c, +g.dataset.i];
-    rn.sel = rn.sel && rn.sel[0]===k[0] && rn.sel[1]===k[1] ? null : k; rnPintar(); });
-  rnPintar();
-}
-function rnParar(){ if (!rn.timer) return; clearInterval(rn.timer); rn.timer = null; const b = document.querySelector(".rn-ctl button"); if (b) b.innerHTML = RN_PLAY; }
-function rnIr(q){ rn.q = q; const i = document.querySelector(".rn-ctl input"); if (i) i.value = q; rnPintar(); }
-function rnTocar(){
-  if (rn.timer) return rnParar();
-  document.querySelector(".rn-ctl button").innerHTML = RN_PAUSA;
-  const fim = rnD.quadros.length-1;
-  rnIr(rn.q >= fim ? 0 : rn.q);
-  rn.timer = setInterval(()=>{ if (!document.getElementById("rn")) return rnParar(); rnIr(rn.q+1); if (rn.q >= fim) rnParar(); }, 650);
-}
-function rnNome(c, i){ return c===0 ? rnD.nos[i] : c===3 ? "a saída" : `neurônio ${i+1} da ${c}ª camada`; }
-function rnPintar(){
-  const d = rnD, C = d.camadas, quadro = d.quadros[rn.q], s = rn.sel, fim = rn.q === d.quadros.length-1;
-  // a mesma régua em todos os quadros, para dar para ver os pesos crescerem
-  if (d.treinada && !d.maximos) d.maximos = C.slice(1).map((_,c)=>Math.max(...d.quadros.flatMap(q=>q.pesos[c].flatMap(l=>l.map(Math.abs))), 1e-6));
-  let n = 0;
-  for (let c=1; c<C.length; c++) for (let j=0; j<C[c]; j++) for (let i=0; i<C[c-1]; i++){
-    const el = rn.lig[n++], ver = !s || (s[0]===c && s[1]===j) || (s[0]===c-1 && s[1]===i);
-    if (!quadro){
-      el.setAttribute("style", `stroke:var(--txt2);stroke-width:.7;stroke-dasharray:2 4;opacity:${s ? (ver ? .7 : .04) : .16}`);
-      continue;
-    }
-    const p = quadro.pesos[c-1][j][i], f = Math.abs(p)/d.maximos[c-1];
-    el.setAttribute("style", `stroke:var(--rn-${p >= 0 ? "mais" : "menos"});stroke-width:${(.3+3*f).toFixed(2)};opacity:${(ver ? (s ? .25+.75*f : Math.min(.9, .03+1.1*f)) : .02).toFixed(2)}`);
-  }
-  const at = fim && d.exemplo ? d.exemplo.ativ : null;
-  rn.nos.forEach(g=>{
-    const c = +g.dataset.c, i = +g.dataset.i, on = !!s && s[0]===c && s[1]===i, a = g.querySelector(".a"), v = at ? at[c][i] : 0;
-    g.classList.toggle("on", on); const t = g.querySelector("text"); if (t) t.classList.toggle("on", on);
-    a.setAttribute("style", `fill:var(--rn-${v >= 0 ? "mais" : "menos"})`);
-    a.setAttribute("opacity", Math.min(1, Math.abs(v)/(c===0 ? 2 : c===3 ? .4 : 1)).toFixed(2));
-  });
-  const q = document.querySelector(".rn-q");
-  if (q) q.innerHTML = quadro.ep == null ? `<b>Versão final</b>, treinada com todos os dias`
-    : quadro.ep === 0 ? "<b>Antes do treino</b>: pesos sorteados"
-    : `<b>Época ${quadro.ep} de ${d.epoca}</b>: erra ±${mdN(quadro.teste*100)}% no teste, ±${mdN(quadro.treino*100)}% no treino`;
-  let t = "";
-  if (s){
-    const [c, i] = s, nome = rnNome(c, i);
-    if (!quadro) t = `<b>${esc(rnCurto(nome, 60))}</b>: ${c===0 ? "vai entrar nos "+C[1]+" neurônios da 1ª camada" : c===3 ? "vai dizer por quanto multiplicar a conta atual" : `vai receber ${C[c-1]} ligações`}. Ainda sem peso.`;
-    else {
-      const pares = c===0 ? quadro.pesos[0].map((l,j)=>[rnNome(1,j), l[i]]) : quadro.pesos[c-1][i].map((p,k)=>[rnNome(c-1,k), p]);
-      pares.sort((a,b)=>Math.abs(b[1])-Math.abs(a[1]));
-      t = `<b>${esc(rnCurto(nome, 60))}</b>${at ? ` (valor agora: ${mdN(at[c][i],2)})` : ""}<br>${c===0 ? "Pesa mais em" : "Ouve mais"}: ${pares.slice(0,3).map(([x,p])=>`${esc(x)} <span style="white-space:nowrap">(${p>=0?"+":"−"}${mdN(Math.abs(p),2)})</span>`).join(", ")}`;
-    }
-  }
-  document.getElementById("rn-sel").innerHTML = t ? `<div class="rn-sel">${t}</div>` : "";
-  const e = fim ? d.exemplo : null, min = v => `${mdN(v/60)} min`;
-  document.getElementById("rn-ex").innerHTML = !d.treinada ? "" : e ? `<div class="rn-sel"><span class="meta">Última previsão anotada, às ${fmtHora(e.ts)}: ${esc(nomeCurto(e.onde))}, ${fmtDist(e.m)} adiante. Os neurônios acesos são os dela.</span>
-    <div class="rn-conta"><div><b>${min(e.base_s)}</b><span>conta atual</span></div><i>×</i><div><b>${mdN(e.fator,2)}</b><span>correção da rede</span></div><i>=</i><div><b>${min(e.base_s*e.fator)}</b><span>rede neural</span></div></div>
-    <span class="meta" style="display:block;margin-top:8px">São ${d.redes} redes iguais, com sorteios diferentes. A correção é a média delas; o desenho é a primeira.</span></div>` : "";
-}
-/* linhas com eixo só, cruz e valores ao passar o dedo */
-function mdLinhas(id, xs, series, fmt){
-  const el = document.getElementById(id), W = Math.max(260, el.clientWidth), H = 170, L = 38, R = 10, T = 8, B = 22;
-  series = series.filter(s=>s.v.some(v=>v!=null));
-  const todos = series.flatMap(s=>s.v).filter(v=>v!=null), topo = Math.max(...todos)*1.12 || 1;
-  const X = i => xs.length < 2 ? (L+W-R)/2 : L + i*(W-L-R)/(xs.length-1), Y = v => T + (1-v/topo)*(H-T-B);
-  const grade = [0, .5, 1].map(f=>`<line x1="${L}" x2="${W-R}" y1="${Y(topo*f/1.12)}" y2="${Y(topo*f/1.12)}" stroke="var(--linha)"/><text x="${L-6}" y="${Y(topo*f/1.12)+4}" text-anchor="end">${fmt(topo*f/1.12).replace(" min","")}</text>`).join("");
-  const linhas = series.map(s=>{
-    let c = "", pontos = "";
-    s.v.forEach((v,i)=>{ if (v!=null){ c += (i && s.v[i-1]!=null ? "L" : "M")+X(i).toFixed(1)+" "+Y(v).toFixed(1);
-      if (xs.length < 2 || ((i===0 || s.v[i-1]==null) && s.v[i+1]==null)) pontos += `<circle cx="${X(i)}" cy="${Y(v)}" r="4" style="fill:${s.cor}"/>`; } });
-    return `<path d="${c}" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" style="stroke:${s.cor}"/>${pontos}`;
-  }).join("");
-  const eixo = xs.length < 2 ? `<text x="${X(0)}" y="${H-4}" text-anchor="middle">${xs[0]}</text>`
-    : `<text x="${L}" y="${H-4}">${xs[0]}</text><text x="${W-R}" y="${H-4}" text-anchor="end">${xs[xs.length-1]}</text>`;
-  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${series.map(s=>s.nome+": "+fmt(s.v.filter(v=>v!=null).pop())).join(", ")}">${grade}${linhas}${eixo}<line class="cruz" y1="${T}" y2="${H-B}" stroke="var(--txt2)" stroke-dasharray="3 3" visibility="hidden"/></svg><div class="md-tip"></div>`;
-  const svg = el.firstChild, cruz = svg.querySelector(".cruz"), tip = el.lastChild;
-  svg.onpointermove = svg.onpointerdown = e=>{
-    const r = svg.getBoundingClientRect(), px = (e.clientX-r.left)*W/r.width;
-    const i = xs.length < 2 ? 0 : Math.max(0, Math.min(xs.length-1, Math.round((px-L)/((W-L-R)/(xs.length-1)))));
-    cruz.setAttribute("x1", X(i)); cruz.setAttribute("x2", X(i)); cruz.setAttribute("visibility", "visible");
-    tip.innerHTML = `<b>${xs[i]}</b>`+series.filter(s=>s.v[i]!=null).map(s=>`<span><i style="--c:${s.cor}"></i>${s.nome} ${fmt(s.v[i])}</span>`).join("");
-    tip.style.display = "block";
-    tip.style.left = Math.max(0, Math.min(r.width-tip.offsetWidth, X(i)*r.width/W + (X(i) > W/2 ? -tip.offsetWidth-10 : 10)))+"px";
-  };
-  svg.onpointerleave = ()=>{ tip.style.display = "none"; cruz.setAttribute("visibility", "hidden"); };
-}
-
 /* ------------------------------------------------ aprendizado */
 const mesmaLinha = (a, b) => String(a).replace(/^0+/,"").toUpperCase() === String(b).replace(/^0+/,"").toUpperCase();
 let apItens = null, apItensEm = 0, apItensErro = false;

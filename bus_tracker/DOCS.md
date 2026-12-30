@@ -112,15 +112,28 @@ quanto prevê até 1, 2,5, 5 e 8 km adiante e depois grava a hora real.
 
 1. **Juntando dados**: até ter 3 dias, 40 viagens e 800 comparações.
 2. **Em teste**: os modelos preveem junto, sem mudar o que você vê, e treinam de novo toda
-   madrugada, entre 1h e 5h. A tela mostra as etapas do treino ao vivo e guarda as do último.
+   madrugada, entre 1h e 5h. **Mais > Rede neural** mostra as etapas ao vivo e guarda as do último.
 3. **Em uso**: cada linha aprova sozinha, quando um modelo cumpre os seis itens nas viagens dela dos
    últimos 14 dias. Se deixar de errar menos numa linha, só ela volta para a conta atual.
 
-Cada parte abre ao tocar: as regras de cada linha, os treinos, o que mais pesa e a rede por dentro.
+Cada parte abre ao tocar: as regras de cada linha, a chuva, as trocas de modelo e os dados gravados.
 
-O desenho da rede mostra as entradas à esquerda, os neurônios no meio e a correção à direita. A cor
-é o sinal do peso e a espessura é a força. O botão de tocar passa o treino época por época. Antes do
-primeiro treino aparece só o formato.
+### Rede neural
+
+**Mais > Rede neural** mostra a rede por dentro, em quatro abas. As contas são feitas no seu aparelho, com os pesos que o
+App treinou, e nada do que você mexe ali fica gravado.
+
+- **Previsão**: quanto a rede corrigiu, se as três redes concordam e quanto pesou cada uma das 11 informações. Abra uma e
+  arraste para ver a resposta mudar. O peso é o valor de Shapley: a rede responde com todos os 2.048 conjuntos possíveis
+  de informações, com as que faltam no valor médio, e cada uma leva a média do que muda quando ela entra. Os pesos somados
+  dão a resposta antes do corte.
+- **Por dentro**: o caminho do sinal. Cada linha é o peso vezes o valor que chegou, a cor é o sinal e a espessura é o
+  tamanho. Toque num neurônio para ver o que ele somou. Embaixo ficam todos os pesos.
+- **Treino**: as etapas ao vivo, o erro e o desenho época por época, os dias usados e o que mais faz falta.
+- **Acertos**: previsto e real, de que lado erra, onde erra mais e as seis regras. Toque num ponto para abrir aquela
+  previsão. O gráfico das regras são 400 sorteios das viagens, com repetição: a rede só passa se 97,5% derem ganho.
+
+Antes do primeiro treino aparecem só o formato, o que falta e o erro da conta atual.
 
 Ao iniciar, o App escreve no log a versão do numpy ou o erro, e depois o resultado de cada treino.
 

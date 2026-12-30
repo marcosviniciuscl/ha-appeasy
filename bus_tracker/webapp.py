@@ -21,6 +21,7 @@ from urllib.parse import parse_qs, urlparse
 
 import requests
 
+import acertos
 import aprendizado
 import avisos
 import cidade
@@ -387,10 +388,20 @@ class Handler(BaseHTTPRequestHandler):
         if caminho == "/api/treino":
             return self._json(modelos.andamento())
         if caminho == "/api/rede":
-            nomes = {x["id"]: f"{x['linha']} para {x['para']}" for x in
-                     aprendizado.itinerarios(motor.linhas_observadas(), motor.sigla_exib)}
-            return self._json(modelos.desenho(previsoes.ultima(), previsoes.chaves(), lambda k: nomes.get(
+            itens = aprendizado.itinerarios(motor.linhas_observadas(), motor.sigla_exib)
+            nomes = {x["id"]: f"{x['linha']} para {x['para']}" + (f", {x['por']}" if x["por"] else "") for x in itens}
+            return self._json(modelos.desenho(previsoes.chaves(), lambda k: nomes.get(
                 k, f"{motor.sigla_exib(k.split('|')[0])} ({k.split('|')[-1]})")))
+        if caminho == "/api/rede/notas":
+            return self._json(acertos.tela(previsoes.notas(), **previsoes.para_a_tela(), agora=time.time(),
+                                           tz=motor.fuso(), nome=motor.sigla_exib))
+        if caminho == "/api/rede/nota":
+            q = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
+            try:
+                a = previsoes.achar(int(q["ts"]), q["v"], int(q["m"]))
+            except (KeyError, ValueError):
+                a = None
+            return self._json({"ok": True, **acertos.inteira(a)}) if a else self._erro("Não está mais guardada.", 404)
         if caminho == "/api/aprendizado":
             return self._aprendizado(parse_qs(urlparse(self.path).query))
         return self._erro("rota desconhecida", 404)
@@ -854,10 +865,12 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def painel():
-    """(conteúdo, versão) do index.html; a versão muda junto com o arquivo."""
-    with open(os.path.join(DIR_WEB, "index.html"), "rb") as f:
-        dados = f.read()
-    return dados, hashlib.sha256(dados).hexdigest()[:12]
+    """(conteúdo, versão) do index.html; a versão muda junto com ele e com o rede.js, que ele carrega."""
+    dados = []
+    for nome in ("index.html", "rede.js"):
+        with open(os.path.join(DIR_WEB, nome), "rb") as f:
+            dados.append(f.read())
+    return dados[0], hashlib.sha256(b"".join(dados)).hexdigest()[:12]
 
 
 def criar(motor, porta, escutador=None):

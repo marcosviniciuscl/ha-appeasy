@@ -2,7 +2,10 @@
 
 import json
 import math
+import os
 import random
+import shutil
+import subprocess
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -147,6 +150,19 @@ def com_chuva(mm):
 ALTERNADA = lambda dia, r: 2.0 if dia % 2 and r.random() < .6 else 0.0      # noqa: E731
 
 
+def conferir_a_tela(d, x, fator):
+    """web/rede.js refaz a conta no aparelho: tem de dar o mesmo que `modelos.prever`."""
+    if not shutil.which("node"):
+        return
+    r = subprocess.run(["node", os.path.join(os.path.dirname(__file__), "rede_conta.js")], text=True, timeout=60,
+                       input=json.dumps({"rede": d, "k": "1|7", "x": x}), capture_output=True)
+    assert r.returncode == 0, r.stderr
+    r = json.loads(r.stdout)
+    assert r["fator"] == pytest.approx(fator, abs=.002)
+    assert r["medio"] + sum(r["phi"]) == pytest.approx(r["y"], abs=1e-9)        # Shapley fecha
+    assert r["y"] == pytest.approx(math.log(fator), abs=.002) and r["volta"] == pytest.approx(x, abs=.002)
+
+
 def test_treina_num_processo_a_parte_e_melhora(tmp_path):
     """O tempo real depende da chuva; a conta atual não sabe disso."""
     pytest.importorskip("numpy")
@@ -161,13 +177,17 @@ def test_treina_num_processo_a_parte_e_melhora(tmp_path):
     x = com_chuva(2)
     fator = modelos.prever("1|7", x)
     assert fator["arvore"] == pytest.approx(1.5, abs=.12) and fator["rede"] == pytest.approx(1.5, abs=.12)
-    d = modelos.desenho({"ts": 1, "k": "1|7", "m": 2500, "b": 500, "x": x}, [], str)
-    assert d["treinada"] and d["camadas"] == [len(d["nos"]), *modelos.CAMADAS, 1]
-    assert [len(p) for p in d["quadros"][0]["pesos"]] == [*modelos.CAMADAS, 1]
-    eps = [q["ep"] for q in d["quadros"]]
-    assert eps[0] == 0 and eps[-2:] == [d["epoca"], None] and eps[:-1] == sorted(set(eps[:-1]))
-    assert d["exemplo"]["fator"] == pytest.approx(fator["rede"], abs=.001)
-    assert abs(d["exemplo"]["ativ"][-1][0] - math.log(fator["rede"])) < .15      # a 1ª das três redes
+    d = modelos.desenho({"1|7", "9|1"}, str)
+    assert d["treinada"] and d["chaves"] == ["1|7", "9|1"] and d["conhece"] == 1 and d["clima"]
+    assert d["camadas"] == [len(modelos.ENTRADAS) + 1, *modelos.CAMADAS, 1] == [len(d["media"]), 24, 12, 1]
+    assert [[len(b) for _, b in rede] for rede in d["redes"]] == [[*modelos.CAMADAS, 1]] * 3
+    eps = [ep for ep, _ in d["filme"]["quadros"]]
+    assert eps[0] == 0 and eps[-1] == modelos._modelo["relatorio"]["epoca"] and eps == sorted(set(eps))
+    assert len(d["filme"]["media"]) == len(d["filme"]["desvio"]) == len(d["media"]) and d["filme"]["chaves"] == ["1|7"]
+    json.dumps(d)
+    assert "w" not in modelos._estado["ultimo"] and "regua" not in modelos._estado["ultimo"]
+    assert len(modelos._modelo["relatorio"]["datas"]) == 12
+    conferir_a_tela(d, x, fator["rede"])
     a = modelos.andamento()
     assert not a["treinando"] and [p["estado"] for p in a["treino"]["passos"]] == ["feito"] * 6
     assert all(p["s"] is not None for p in a["treino"]["passos"]) and len(a["treino"]["curva"]) > 3
@@ -197,9 +217,9 @@ def test_sem_numpy_o_app_segue_com_a_conta_atual(monkeypatch, tmp_path):
 
 
 def test_antes_do_treino_o_desenho_so_tem_o_formato():
-    d = modelos.desenho(None, {"1|7", "1|8"}, str)
-    assert not d["treinada"] and d["quadros"] == [] and d["exemplo"] is None
-    assert d["camadas"] == [16, 24, 12, 1] and d["nos"][-2:] == ["1|7", "1|8"]
+    d = modelos.desenho({"1|8", "1|7"}, str)
+    assert not d["treinada"] and d["redes"] == [] and d["filme"] is None and "media" not in d
+    assert d["camadas"] == [16, 24, 12, 1] and d["nomes"] == ["1|7", "1|8"]
     assert modelos.CAMADAS == pytest.importorskip("treino").OCULTAS
     assert len(modelos.ENTRADAS) == len(previsoes._entrada(
         {"hora": 1, "tipo": 0, "comprimento": 9000, "vel": 1, "ritmo": 0, "vizinho": 0, "ts": 0}, 0, 900, 9, 1))

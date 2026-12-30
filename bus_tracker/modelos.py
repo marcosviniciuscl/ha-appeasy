@@ -183,6 +183,16 @@ def _p90(v):
     return sorted(v)[min(len(v) - 1, int(0.9 * len(v)))]
 
 
+def _barras(medias, quantas=40):
+    """Os sorteios em barras, com o zero sempre à vista, para o desenho da tela."""
+    de, ate = min(0.0, medias[0]), max(0.0, medias[-1])
+    largura = (ate - de) / quantas or 1.0
+    n = [0] * quantas
+    for x in medias:
+        n[min(quantas - 1, int((x - de) / largura))] += 1
+    return {"de": round(de, 4), "ate": round(ate, 4), "n": n}
+
+
 def _comparar(notas, coluna, tz):
     """Erro do modelo e da conta atual nas mesmas previsões, em minutos."""
     if not notas:
@@ -207,6 +217,7 @@ def _comparar(notas, coluna, tz):
             "erro_base": round(mb, 2), "erro": round(mm, 2),
             "melhora": round((mb - mm) / mb, 3) if mb else 0.0,
             "ganho_min": [round(medias[int(len(medias) * q)], 2) for q in (0.025, 0.975)] if medias else None,
+            "sorteio": _barras(medias) if medias else None,
             "p90_base": round(_p90(base), 1), "p90": round(_p90(mod), 1),
             "dias_melhor": sum(g[0] > 0 for g in dias.values())}
 
@@ -371,7 +382,8 @@ def _comecar_andamento():
 
 
 def _anotar(m):
-    """Uma linha do treino: {p: etapa, d: detalhe, f: fração feita, c: [erro no treino, no teste]}."""
+    """Uma linha do treino: {p: etapa, d: detalhe, f: fração feita, c: [erro no treino, no teste],
+    regua: o que falta para usar os pesos, w: [época, pesos da 1ª rede]}."""
     agora = time.time()
     with _lock:
         for n, passo in enumerate(_andamento["passos"]):
@@ -383,11 +395,15 @@ def _anotar(m):
                 passo["detalhe"], passo["feito"] = m.get("d", passo["detalhe"]), m.get("f", passo["feito"])
         if m.get("c"):
             _andamento["curva"].append(m["c"])
+        for c in ("regua", "w"):                # só enquanto treina: `_fechar_andamento` descarta
+            if m.get(c):
+                _andamento[c] = m[c]
 
 
 def _fechar_andamento(erro):
     global _andamento
     _andamento.update(fim=round(time.time()), erro=erro)
+    _andamento.pop("regua", None), _andamento.pop("w", None)
     for passo in _andamento["passos"]:
         ini = passo.pop("_ini", None)
         if passo["estado"] == "agora":
@@ -469,39 +485,26 @@ def _por_distancia(notas):
     return saida
 
 
-def _ativacoes(mod, k, x):
-    """Saída de cada neurônio da primeira rede, camada por camada."""
-    x = _entradas(mod, k, x)
-    a = [(v - m) / d for v, m, d in zip(x, mod["media"], mod["desvio"])]
-    saida = [a]
-    for n, (pesos, vies) in enumerate(mod["redes"][0]):
-        a = [sum(p * v for p, v in zip(linha, a)) + b for linha, b in zip(pesos, vies)]
-        a = [math.tanh(v) for v in a] if n < len(mod["redes"][0]) - 1 else a
-        saida.append(a)
-    return [[round(v, 3) for v in c] for c in saida]
+def desenho(chaves, nome):
+    """Tudo o que a tela precisa para refazer a conta da rede no aparelho: pesos, vieses e régua.
 
-
-def desenho(ultima, chaves, nome):
-    """A rede por dentro: ligações, o filme do último treino e a última previsão anotada.
-
-    Antes do primeiro treino só há o formato: os pesos vão vazios, para a tela não inventar."""
+    Antes do primeiro treino só há o formato: os pesos vão vazios, para a tela não inventar.
+    As linhas vistas depois do treino vêm no fim de `chaves`: a rede ainda não as conhece."""
     mod = _modelo
-    chaves = mod["chaves"] if mod else sorted(chaves)
-    d = {"ok": True, "treinada": bool(mod), "nos": ENTRADAS + [nome(k) for k in chaves],
-         "camadas": [len(ENTRADAS) + len(chaves), *CAMADAS, 1], "quadros": [], "exemplo": None}
+    minhas = list(mod["chaves"]) if mod else []
+    todas = minhas + sorted(set(chaves) - set(minhas))
+    conhece = len(minhas) if mod else len(todas)
+    d = {"ok": True, "treinada": bool(mod), "entradas": ENTRADAS, "etapas": ETAPAS, "chaves": todas, "conhece": conhece,
+         "nomes": [nome(k) for k in todas], "corte": CORRECAO_MAX, "epocas": 80,
+         "camadas": [len(ENTRADAS) + conhece, *CAMADAS, 1], "clima": bool(mod and mod.get("clima")),
+         "indices_clima": CLIMA, "redes": [], "filme": None}
     if not mod:
         return d
-    rel = mod["relatorio"]
-    d.update(redes=len(mod["redes"]), camadas=rel["camadas"], epoca=rel["epoca"])
-    for ep, pesos in mod.get("filme", []):
-        treino, teste = rel["curva"][ep - 1] if ep else (None, None)
-        d["quadros"].append({"ep": ep, "treino": treino, "teste": teste, "pesos": [c[0] for c in pesos]})
-    d["quadros"].append({"ep": None, "pesos": [[[round(p, 3) for p in li] for li in c[0]] for c in mod["redes"][0]]})
-    if ultima and ultima["k"] in chaves:
-        p = prever(ultima["k"], ultima["x"])
-        if p:
-            d["exemplo"] = {"onde": nome(ultima["k"]), "m": ultima["m"], "ts": ultima["ts"], "base_s": ultima["b"],
-                            "fator": round(p["rede"], 3), "ativ": _ativacoes(mod, ultima["k"], ultima["x"])}
+    d.update({c: [round(v, 6) for v in mod[c]] for c in ("media", "desvio")})
+    d["redes"] = [[[[[round(p, 4) for p in li] for li in pesos], [round(v, 4) for v in vies]]
+                   for pesos, vies in rede] for rede in mod["redes"]]
+    if mod.get("regua_filme"):              # os modelos de antes da 0.565 não guardavam
+        d["filme"] = {**mod["regua_filme"], "quadros": mod["filme"]}
     return d
 
 

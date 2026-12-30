@@ -52,6 +52,23 @@ def _rota(cod_it):
         return None
 
 
+def _diferenciar(lista):
+    """Dá um `por` aos itinerários da mesma linha com o mesmo destino: uma rua que só aquele tem.
+
+    Sem rua só dele, a que menos dos outros têm não serve (enganaria): vira "caminho 1, 2..."."""
+    grupos = {}
+    for x in lista:
+        grupos.setdefault((x["linha"], x["para"]), []).append(x)
+    for xs in grupos.values():
+        for n, x in enumerate(xs, 1):
+            outras = {r for y in xs if y is not x for r in y["_ruas"]}
+            minhas = [r for r in x["_ruas"] if r and r not in outras]
+            x["por"] = "" if len(xs) < 2 else f"por {minhas[len(minhas) // 2]}" if minhas else f"caminho {n}"
+    for x in lista:
+        del x["_ruas"]
+    return lista
+
+
 def itinerarios(siglas, nome_sigla):
     """Itinerários com algo aprendido, das linhas monitoradas agora."""
     siglas = {(s or "").upper().lstrip("0") or "0" for s in siglas}
@@ -66,9 +83,9 @@ def itinerarios(siglas, nome_sigla):
         lista.append({"id": k, "linha": nome_sigla(sigla),
                       "de": paradas[0]["nome"] if paradas else "",
                       "para": paradas[-1]["nome"] if paradas else f"itinerário {cod}",
-                      "viagens": len(voltas.listar(k))})
+                      "viagens": len(voltas.listar(k)), "_ruas": [p["nome"].split(",")[0].strip() for p in paradas]})
     # o mesmo sentido pode ter um código antigo: o mais usado vem primeiro
-    return sorted(lista, key=lambda x: (x["linha"], -x["viagens"]))
+    return _diferenciar(sorted(lista, key=lambda x: (x["linha"], -x["viagens"])))
 
 
 def _conta(observacoes):
