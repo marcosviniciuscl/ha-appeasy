@@ -7,6 +7,8 @@ separado por faixa de 2 h. A previsão soma os trechos entre dois pontos.
 Desvio já confirmado (`desvios`) tem o tempo medido à parte: ele sai dos trechos vizinhos
 e entra inteiro na soma de quem passa por ele ("x": [[início, fim, segundos]]).
 
+Grava por itinerário e lê somando os de traçado idêntico (`variacoes`).
+
 Persistência: `<DIR_DADOS>/tempos.json`.
 """
 
@@ -16,6 +18,8 @@ import os
 import tempfile
 import threading
 import time
+
+import variacoes
 
 log = logging.getLogger("bus_tracker.tempos")
 
@@ -94,7 +98,7 @@ def minhas():
     with _lock:
         return {k: {"ts": d["ts"], "t": {c: list(x) for c, x in d["t"].items()
                                          if not _vizinho(d, int(c.split("|")[0]))}}
-                for k, d in _dados.items()}
+                for k, d in _dados.items() if d["t"]}
 
 
 def _vizinho(d, i):
@@ -108,47 +112,74 @@ def desvios(sigla, cod_it, lista):
 
     Quando um entra ou sai, os trechos em volta são medidos de novo: antes o tempo do
     desvio caía neles, e somar os dois contaria a mesma volta duas vezes. Devolve a lista
-    como ficou.
+    como ficou. Vale para todas as variações de traçado idêntico.
     """
     global _sujo
-    chave = _chave(sigla, cod_it)
     with _lock:
-        d = _dados.get(chave)
-        if not d:
-            if not lista:
-                return []
-            d = _dados.setdefault(chave, {"ts": time.time(), "t": {}})
-        antes, novos, mudou = d.get("x") or [], [], []
+        iguais = variacoes.iguais(_chave(sigla, cod_it))
+        antes = next((x for c in iguais if (x := (_dados.get(c) or {}).get("x"))), [])
+        novos = []
         for a, b, seg in lista:
-            igual = next((x for x in antes if abs(x[0] - a) <= 150 and abs(x[1] - b) <= 150), None)
+            igual = next((x for x in antes if _mesmo(x, (a, b))), None)
             novos.append([*(igual[:2] if igual else (round(a), max(round(b), round(a) + 1))), round(seg)])
-            if not igual:
-                mudou.append(novos[-1])
-        mudou += [x for x in antes if not any(x[:2] == n[:2] for n in novos)]
-        if novos == antes:
-            return novos
-        if mudou:
-            for c in [c for c in d["t"] if _vizinho({"x": mudou}, int(c.split("|")[0]))]:
-                del d["t"][c]
-        d["x"] = novos
-        _sujo = True
+        for c in iguais:
+            d = _dados.get(c)
+            if not d:
+                if not novos:
+                    continue
+                d = _dados[c] = {"ts": time.time(), "t": {}}
+            tinha = d.get("x") or []
+            if tinha == novos:
+                continue
+            mudou = [x for x in novos if not any(_mesmo(x, y) for y in tinha)] \
+                + [x for x in tinha if not any(_mesmo(x, y) for y in novos)]
+            for t in [t for t in d["t"] if _vizinho({"x": mudou}, int(t.split("|")[0]))]:
+                del d["t"][t]
+            d["x"] = [list(x) for x in novos]
+            _sujo = True
         return novos
 
 
+def _mesmo(x, y):
+    return abs(x[0] - y[0]) <= 150 and abs(x[1] - y[1]) <= 150
+
+
+def _daqui(chave):
+    """Os trechos medidos por este app, somando as variações de traçado idêntico."""
+    fontes = [t for c in variacoes.iguais(chave) if (t := (_dados.get(c) or {}).get("t"))]
+    return _juntar(fontes)
+
+
+def _juntar(fontes):
+    if len(fontes) < 2:
+        return fontes[0] if fontes else None
+    soma = {}
+    for t in fontes:
+        for c, (m, seg) in t.items():
+            x = soma.setdefault(c, [0.0, 0.0])
+            x[0] += m
+            x[1] += seg
+    return soma
+
+
 def _partes(chave, s0, s1):
-    """([(trecho, metros)], segundos nos desvios) entre dois pontos da rota."""
+    """([(trecho, metros)], segundos nos desvios) entre dois pontos da rota.
+
+    Dentro de um desvio, o `s` diz que parte dele já foi feita (`desvios.situar`)."""
     fatias, extra, s = [], 0.0, s0
     for a, b, seg in sorted((_dados.get(chave) or {}).get("x") or ()):
-        if s <= a and b <= s1:
-            fatias += _fatias(s, a)
-            extra += seg
-            s = b
+        ini, fim = max(s, a), min(b, s1)
+        if ini < fim:
+            fatias += _fatias(s, ini)
+            extra += seg * (fim - ini) / (b - a)
+            s = fim
     return fatias + _fatias(s, s1), extra
 
 
 def _de_fora(chave):
     """Os trechos importados, sem os vizinhos de um desvio que aqui é medido à parte."""
-    t, d = _fora.get(chave), _dados.get(chave) or {}
+    t = _juntar([t for c in variacoes.iguais(chave) if (t := _fora.get(c))])
+    d = _dados.get(chave) or {}
     if not t or not d.get("x"):
         return t
     return {c: x for c, x in t.items() if not _vizinho(d, int(c.split("|")[0]))}
@@ -232,7 +263,7 @@ def segundos(sigla, cod_it, s0, s1, hora):
     faixa = int(hora) // FAIXA_H
     with _lock:
         chave = _chave(sigla, cod_it)
-        fontes = [(t, _somar(t)) for t in (_dados.get(chave, {}).get("t"), _de_fora(chave)) if t]
+        fontes = [(t, _somar(t)) for t in (_daqui(chave), _de_fora(chave)) if t]
         if not fontes:
             return None
         total = medido = falta = 0.0
@@ -263,7 +294,7 @@ def medido(sigla, cod_it, s0, s1, faixa=None):
     """
     with _lock:
         chave = _chave(sigla, cod_it)
-        somas = [_somar(t, faixa) for t in (_dados.get(chave, {}).get("t"), _de_fora(chave)) if t]
+        somas = [_somar(t, faixa) for t in (_daqui(chave), _de_fora(chave)) if t]
         fatias, extra = _partes(chave, max(0.0, s0), s1)
     if s1 <= s0:
         return None
@@ -287,4 +318,4 @@ def _medido(soma, fatias, extra):
 
 def chaves():
     with _lock:
-        return set(_dados)
+        return {k for k, d in _dados.items() if d["t"]}

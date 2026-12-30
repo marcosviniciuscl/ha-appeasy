@@ -104,8 +104,9 @@ def test_desvio_confirmado_apaga_o_trecho_oficial():
 
 def test_desvio_encosta_na_linha_da_rota():
     guardado.por("ruas", tracado._chave(ROTA), tracado.encaixar(ROTA, servico(10))[0])
-    pts, a, b = desvios._emendar([p(1012, 25), p(1200, 200), p(1390, 25)], 1000, 1400, ROTA)
+    pts, a, b = desvios._emendar(
+        {"pts": [p(1012, 25), p(1200, 200), p(1390, 25)], "des": None, "a": 1000, "b": 1400}, ROTA)
     assert abs(a - 1012) < 3 and abs(b - 1390) < 3
     assert geo.haversine(pts[0], p(1012, 10)) < 3 and geo.haversine(pts[-1], p(1390, 10)) < 3
     longe = [p(1000, 200), p(1200, 200)]
-    assert desvios._emendar(longe, 1000, 1200, ROTA) == (longe, None, None)
+    assert desvios._emendar({"pts": longe, "des": None, "a": 1000, "b": 1200}, ROTA) == (longe, None, None)

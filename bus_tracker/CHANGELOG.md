@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.568.0
+
+- **A 085 para o aeroporto passa por cima do viaduto**: a cidade divide essa viagem em várias variações com o mesmo desenho
+  errado, e o App aprendia cada uma em separado. Agora as de caminho idêntico somam viagens, tempos e desvios. As saídas do
+  terminal e a chance de passar continuam separadas, porque dependem do horário de cada uma.
+- **Desvio já conhecido vale mais cedo no desenho**: se ele segue ruas que outra variação da linha já confirmou, deixa de ser
+  tracejado sem esperar 3 dias. A previsão mantém a regra de antes: 10 viagens em 3 dias.
+- **O roxo começa onde as pistas se separam**, e não depois do viaduto.
+- **Pontos que só o desvio atende** entram no trajeto, com a distância e a hora contadas pelo caminho real.
+- O caminho até o ponto e a rota da viagem também seguem os desvios confirmados.
+- Nada disso consulta mais a cidade.
+
 ## 0.567.0
 
 - **Tela nova da rede neural**, em **Mais > Rede neural**, com quatro abas para mexer:

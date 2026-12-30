@@ -212,6 +212,11 @@ segundo detecta embarque, passagem no ponto e chegada.
     respondendo, senão todo ônibus pareceria outro veículo, e não sai só porque a chance caiu: no trânsito ela cai.
 54. O que vem de `semgps` nunca vira aviso, `depois` nem opção do planejador: entra em `chance` só como leitura incerta. Se um
     ônibus com GPS passou na mesma hora, a passagem já está em `voltas` e o talvez some.
+55. `variacoes` junta itinerários da mesma linha com o traçado igual ponto a ponto. `voltas`, `tempos` e `percurso` gravam
+    por itinerário e só a leitura soma; `saidas` e `chance` nunca somam, porque a hora de cada variação é outra.
+56. Dentro de um desvio confirmado (`desvios.certos`), `s` vai de `a` a `b` na proporção do que já foi feito dele. Distância
+    entre dois `s` sai de `desvios.metros`, nunca da subtração, e o `s` de um ponto sai de `desvios.onde_para`.
+    `prova` (outra variação confirma) vale só para o desenho e a distância; o tempo espera `USO_*`.
 
 ## Testar
 

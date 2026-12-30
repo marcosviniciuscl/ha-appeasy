@@ -33,6 +33,7 @@ import semgps
 import siumobile as api
 import store
 import tempos
+import variacoes
 import viagem
 import voltas
 from siumobile import norm_sigla
@@ -189,13 +190,14 @@ def _lado_certo(paradas):
     return saida
 
 
-def _emprestar(paradas):
+def _emprestar(paradas, sigla=None):
     """Paradas que faltam na lista de uma variação, tiradas de outra da mesma linha.
 
     A cidade deixa pontos de fora em algumas variações, e o ônibus para neles do mesmo jeito.
     Vale o ponto a até `EMPRESTA_M` do traçado, à direita dele, com as duas variações no mesmo
-    rumo, antes do destino e sem outra parada da variação a menos de `LADO_MAX_M`. Mesmo
-    formato de `_lado_certo`; devolve só as emprestadas.
+    rumo, antes do destino e sem outra parada da variação a menos de `LADO_MAX_M`. Vale também o
+    ponto à direita de um desvio confirmado (`desvios`): o ônibus passa nele, embora o traçado não.
+    Mesmo formato de `_lado_certo`; devolve só as emprestadas.
     """
     its, donos = {}, {}
     for p, cod_it, s, s_dest, rota in paradas:
@@ -208,11 +210,12 @@ def _emprestar(paradas):
             pos = (p["lat"], p["lon"])
             if any(geo.haversine(pos, (q["lat"], q["lon"])) <= LADO_MAX_M for q in tem):
                 continue
-            for s, longe in rota.projecoes(pos, EMPRESTA_M):
-                rumo = _rumo_curto(rota, s)
+            aqui = [(s, longe, _rumo_curto(rota, s), rota.ponto_em(s)) for s, longe in rota.projecoes(pos, EMPRESTA_M)]
+            no_desvio = desvios.situar_ponto(voltas.chave(sigla, cod_it), rota, pos, EMPRESTA_M) if sigla else None
+            for s, longe, rumo, na_rua in aqui + ([no_desvio] if no_desvio else []):
                 # em cima da linha não dá para dizer o lado
                 direita = longe < 1 or math.sin(math.radians(
-                    geo.bearing(rota.ponto_em(s), pos) - rumo)) > 0
+                    geo.bearing(na_rua, pos) - rumo)) > 0
                 if s <= s_dest + 50 and direita and any(
                         geo.diferenca_rumo(rumo, _rumo_curto(r, x)) <= 45 for _, r, x in de):
                     saida.append((p, cod_it, s, s_dest, rota))
@@ -461,6 +464,10 @@ class Motor:
                     self._registrar_percurso(vid, sigla, cod_it, lat, lon)
                     voltas.registrar(vid, sigla, cod_it, rota, (lat, lon), agora)
                     novo["desvio"] = desvios.agora_em(voltas.fora_agora(vid))
+                    if not novo["acesso"]:
+                        novo["s"], novo["voltou"] = desvios.situar(
+                            voltas.chave(sigla, cod_it), novo, antigo if antigo and antigo.get("cod_it") == cod_it
+                            else None, agora)
                     if novo["desvio"] and novo["desvio"]["resto"] is not None:
                         tempos.esquecer(vid)      # este tempo é do desvio, não do trecho vizinho
                         self._medir_previsao(vid, {**novo, "s": novo["desvio"]["a"]}, rota, agora, local,
@@ -548,6 +555,7 @@ class Motor:
             return False
         if rota:
             lidos.append((sigla_exib, cod_it))
+            variacoes.anotar(voltas.chave(sigla_exib, cod_it), rota)
         for v in veiculos:
             vid = v.get("numVeicGestor")
             if not vid:
@@ -569,16 +577,26 @@ class Motor:
         if not self.cfg["ajustes"].get("aprender_percurso", True):
             return
         siglas = {norm_sigla(s) for s in self.linhas_observadas()}
-        for k in voltas.chaves():
+        rotas_ = {}
+        for k in sorted(voltas.chaves()):
             sigla, cod_it = k.split("|")
             if norm_sigla(sigla) not in siglas:
                 continue
             try:
                 rota = api.rota_do_itinerario(int(cod_it))
-                for texto in desvios.atualizar(k, rota, self.fuso()) if rota else ():
-                    self.registrar(f"{self.sigla_exib(sigla)}: {texto}")
+                if rota:
+                    rotas_[k] = rota
+                    variacoes.anotar(k, rota)     # todas antes da conta, para as iguais entrarem juntas
             except Exception as e:
                 log.debug(f"desvios {k}: {e}")
+        recados = []
+        for k, rota in rotas_.items():
+            try:
+                recados += [(k, texto) for texto in desvios.atualizar(k, rota, self.fuso())]
+            except Exception as e:
+                log.debug(f"desvios {k}: {e}")
+        for k, texto in recados + desvios.provar(rotas_, self.fuso()):
+            self.registrar(f"{self.sigla_exib(k.split('|')[0])}: {texto}")
 
     def _registrar_percurso(self, vid, sigla, cod_it, lat, lon):
         """Grava a trilha real do ônibus (com folga de tempo/distância)."""
@@ -1043,13 +1061,14 @@ class Motor:
         m = max(0.0, s1 - s0)
         seg = tempos.segundos(bus.get("linha"), bus.get("cod_it"), s0, s0 + m,
                               self._hora(time.time()))
+        extra = desvios.sem_tempo(voltas.chave(bus.get("linha"), bus.get("cod_it") or 0), s0, s0 + m)
         if seg is not None:
-            return seg / 60
+            return (seg + extra) / 60
         # a velocidade do momento sozinha engana (semáforo, avenida livre):
         # puxa para a média de um ônibus urbano
         vel = vel_kmh or max(((bus.get("vel_kmh") or VEL_MEDIA_KMH) + VEL_MEDIA_KMH) / 2,
                              float(self.cfg["ajustes"].get("velocidade_min_kmh", 12)))
-        return m / 1000 / vel * 60
+        return m / 1000 / vel * 60 + extra / 60
 
     def _minutos_do_onibus(self, bus, s, s_alvo, vel_kmh=None):
         """`_minutos` a partir do ônibus: num desvio confirmado, conta o que falta dele.
@@ -1067,7 +1086,7 @@ class Motor:
     @staticmethod
     def _falta_m(bus, s_alvo):
         """Metros do ônibus até `s_alvo`, com o que ele ainda anda por fora do traçado."""
-        return s_alvo - bus["s"] + ((bus.get("acesso") or {}).get("dist") or 0)
+        return desvios.metros(voltas.chave(bus.get("linha"), bus.get("cod_it") or 0), bus["s"], s_alvo) + ((bus.get("acesso") or {}).get("dist") or 0)
 
     @staticmethod
     def _sem_sinal(bus):
@@ -1125,6 +1144,7 @@ class Motor:
                     return float(p[1]), "cidade"
         # o modelo só muda isto depois de aprovado em `modelos.avaliar`
         if aprendido is not None:
+            aprendido += desvios.sem_tempo(voltas.chave(bus.get("linha"), bus.get("cod_it") or 0), s, s_alvo)
             return previsoes.corrigir(bus.get("id"), s, s_alvo, aprendido, True) / 60, "aprendido"
         return previsoes.corrigir(bus.get("id"), s, s_alvo, 60 * self._minutos(bus, s, s_alvo),
                                   False) / 60, "velocidade"
@@ -1154,7 +1174,7 @@ class Motor:
                   for m in saidas.habituais(linha, cod_it, agora.date())]
         for cod_it, saida in opcoes:
             rota, _, linha = its[cod_it]
-            s_p, _ = rota.projetar((ponto["lat"], ponto["lon"]))
+            s_p = desvios.onde_para(voltas.chave(linha, cod_it), rota, (ponto["lat"], ponto["lon"]))
             passa = saida + 60 * self._minutos({"linha": linha, "cod_it": int(cod_it)}, 0, s_p,
                                                VEL_MEDIA_KMH)
             sair = passa - 60 * (ponto["tempo_min"] + margem)
@@ -1167,7 +1187,9 @@ class Motor:
     def _trecho(self, sigla, cod_it, rota, s_ini, s_fim):
         """Caminho que o ônibus faz de verdade entre dois pontos da rota."""
         try:
-            pts = percurso.trecho(percurso.percurso_real(rota, sigla, cod_it), rota, s_ini, s_fim)
+            real = percurso.percurso_real(rota, sigla, cod_it)
+            pts = desvios.pelo_caminho(voltas.chave(sigla, cod_it), rota, max(0.0, s_ini), min(rota.comprimento, s_fim),
+                                       lambda a, b: percurso.trecho(real, rota, a, b))
         except Exception as e:
             log.debug(f"trecho {sigla}/{cod_it}: {e}")
             return []
@@ -1363,7 +1385,7 @@ class Motor:
             paradas = _lado_certo(paradas)
             reais = {}
             extras = []
-            for x in _emprestar(paradas):
+            for x in _emprestar(paradas, sigla):
                 p, cod_it, s_p, _, rota = x
                 if cod_it not in reais:
                     reais[cod_it] = percurso.percurso_real(rota, sigla, cod_it)
@@ -1452,7 +1474,7 @@ class Motor:
 
         def vai_passar(b, c):
             return b.get("cod_it") in c["its"] and b.get("s") is not None and \
-                b["s"] <= c["its"][b["cod_it"]][0] + 30       # tolerância do GPS
+                desvios.metros(voltas.chave(sigla, b["cod_it"]), b["s"], c["its"][b["cod_it"]][0]) >= -30  # tolerância do GPS
 
         # a previsão da cidade é uma consulta por parada: só uma parada por linha pergunta
         consultada, servem, passaram = None, [], []
@@ -2900,7 +2922,7 @@ class Motor:
         if not rota or bus.get("s") is None:
             return
         ponto = r["ponto"]
-        s_p = rota.projetar((ponto["lat"], ponto["lon"]))[0]
+        s_p = desvios.onde_para(voltas.chave(bus["linha"], bus["cod_it"]), rota, (ponto["lat"], ponto["lon"]))
         if bus.get("acesso") and bus["s"] > s_p + PASSOU_M:
             self.registrar(f"Veículo {bus['id']} entra na rota depois do ponto")
             self._largar_onibus(r)

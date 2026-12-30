@@ -10,6 +10,7 @@ import rotas
 import rotina
 import semgps
 import tracado
+import variacoes
 
 
 @pytest.fixture(autouse=True)
@@ -37,3 +38,8 @@ def disco_limpo(monkeypatch, tmp_path):
     monkeypatch.setattr(clima, "DIR_DADOS", str(tmp_path))
     yield
     guardado.limpar()
+
+
+@pytest.fixture(autouse=True)
+def sem_variacoes():
+    variacoes.limpar()

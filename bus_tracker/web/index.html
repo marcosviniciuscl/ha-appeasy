@@ -1650,7 +1650,7 @@ function txtDesvio(x, c){
   const min = x.mais_s >= 30 ? Math.max(1, Math.round(x.mais_s/60)) : 0;
   return `Passou em ${txtViagens(c)}, em ${c.dias} ${c.dias===1 ? "dia" : "dias"}.`
     + (min ? `<br>Leva cerca de ${min} min a mais.` : "")
-    + (x.uso ? "<br>Já entra na previsão." : c.aprendendo ? "<br>Ainda aprendendo: conclui com 3 dias." : "");
+    + (x.uso ? "<br>Já entra na previsão." : x.prova && c.dias < 3 ? "<br>Confirmado por outro horário desta linha." : c.aprendendo ? "<br>Ainda aprendendo: conclui com 3 dias." : "");
 }
 function desenharDesvio(x, c, camada, rotulo){
   // com poucos dias fica tracejado: ainda não dá para concluir
@@ -3745,7 +3745,7 @@ function renderAprendizado(){
   // guarda o que estava aberto: mudar o horário não fecha nada
   const abertos = [...corpo.querySelectorAll("details[open]")].map(x=>x.id);
   if (apMapa){ apMapa.remove(); apMapa = null; }
-  corpo.innerHTML = `<div class="card"><h2>Onde ele não costuma passar</h2>${
+  corpo.innerHTML = `${d.iguais ? `<p class="hint">Soma ${apNum(d.iguais+1,"variação","variações")} desta linha que a cidade desenha com o mesmo caminho.</p>` : ""}<div class="card"><h2>Onde ele não costuma passar</h2>${
       fora || `<p class="meta" style="margin:0">${falta > 0 ? `Ainda aprendendo. Com mais ${apNum(falta,"dia parecido","dias parecidos")} o app começa a concluir.` : "Pelo que foi visto, ele passa em todas as paradas."}</p>`}
       ${d.paradas.length ? `<button type="button" class="bt sec larga" style="margin-top:12px" aria-expanded="${!!ap.paradasAbertas}" onclick="ap.paradasAbertas=!ap.paradasAbertas;renderApParadas(apFaixas());this.setAttribute('aria-expanded',ap.paradasAbertas);this.textContent=apVerParadas()">${apVerParadas()}</button><div id="ap-paradas"></div>` : ""}</div>
     <div class="card"><h2>Saídas do terminal</h2><div id="ap-saidas"></div></div>

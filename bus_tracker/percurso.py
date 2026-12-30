@@ -23,6 +23,7 @@ import time
 
 import geo
 import tracado
+import variacoes
 
 log = logging.getLogger("bus_tracker.percurso")
 
@@ -141,10 +142,12 @@ def _limpar():
 
 def _celulas(chave):
     with _lock:
-        juntas = dict(_dados.get(chave) or {})
-        for k, (n, ts) in _fora.get(chave, {}).items():
-            meu = juntas.get(k, (0, 0))
-            juntas[k] = [meu[0] + n, max(meu[1], ts)]
+        juntas = {}
+        for fonte in (_dados, _fora):
+            for c in variacoes.iguais(chave):
+                for k, (n, ts) in fonte.get(c, {}).items():
+                    meu = juntas.get(k, (0, 0))
+                    juntas[k] = [meu[0] + n, max(meu[1], ts)]
         return juntas
 
 

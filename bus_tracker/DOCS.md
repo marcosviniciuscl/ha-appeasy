@@ -300,7 +300,7 @@ O mapa mostra só a rota do ônibus da sua viagem, até o destino. Toque em outr
 ônibus para ver a dele; o traçado oficial aparece pontilhado quando é diferente.
 
 Quando os ônibus saem da rota sempre no mesmo lugar, como num retorno mais adiante que o
-do traçado, esse trecho aparece em **roxo** com o percentual das viagens que passam por ele.
+do traçado, esse trecho aparece em **roxo** com o percentual das viagens que passam por ele. Variações da linha que a cidade desenha com o mesmo caminho somam as viagens nessa conta.
 Aparece a partir de 3 viagens e 10% delas, e fica tracejado até ser visto em 3 dias. Toque
 nele para ver os detalhes. Com 10 viagens em 3 dias, e 80% delas por ali, o tempo desse
 trecho entra na previsão e nos avisos; abaixo de 60% ele deixa de valer.

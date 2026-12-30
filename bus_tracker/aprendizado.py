@@ -12,6 +12,7 @@ import percurso
 import saidas
 import siumobile as api
 import tempos
+import variacoes
 import voltas
 
 log = logging.getLogger("bus_tracker.aprendizado")
@@ -137,7 +138,9 @@ def detalhe(k, tipo, tz):
         return {"ok": False, "erro": "a cidade não respondeu com o traçado desta linha agora"}
     paradas = _paradas(cod, rota)
     n = int(rota.comprimento // voltas.PASSO_M) + 1
-    todas = [v for v in voltas.listar(k) if len(v["t"]) == n]
+    variacoes.anotar(k, rota)
+    iguais = [c for c in variacoes.iguais(k) if c == k or voltas.listar(c)]
+    todas = [v for c in iguais for v in voltas.listar(c) if len(v["t"]) == n]
     viagens = [v for v in todas
                if saidas.tipo_do_dia(datetime.fromtimestamp(v["i"], tz)) == tipo]
     real = percurso.percurso_real(rota, sigla, cod)
@@ -164,6 +167,7 @@ def detalhe(k, tipo, tz):
         "comprimento": round(rota.comprimento),
         "desde": min((v["i"] for v in todas), default=None),
         "viagens_total": len(todas),
+        "iguais": len(iguais) - 1,          # outras variações com o mesmo traçado, somadas aqui
         "dias": len({datetime.fromtimestamp(v["i"], tz).date() for v in viagens}),
         "viagens_tipo": len(viagens),
         "paradas": [{**p, "s": round(p["s"])} for p in paradas],

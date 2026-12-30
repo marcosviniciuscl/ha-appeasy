@@ -199,6 +199,12 @@ def _chave(rota):
     return c
 
 
+def pronta(rota):
+    """A linha já está em cima das ruas? (se não, `forma` a põe na fila)"""
+    forma(rota)
+    return bool(guardado.pegar("ruas", _chave(rota))[0])
+
+
 def forma(rota):
     """A linha para desenhar: nas ruas, ou o traçado da cidade enquanto não há encaixe."""
     chave = _chave(rota)
