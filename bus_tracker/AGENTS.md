@@ -15,6 +15,7 @@ guia a pessoa até descer. O comportamento para o usuário está em `DOCS.md`.
 | `diario.py` | Previsto e real de cada viagem (`/data/diario.json`) |
 | `embarque.py` | Filtro de estados que calcula a chance de embarque; em teste, só grava (`/data/embarque.jsonl`) |
 | `no_onibus.py` | Com a tela aberta, pergunta se a pessoa está num ônibus e começa a viagem pelo "Sim" |
+| `semgps.py` | Ônibus sem GPS confirmado pela pessoa: o "talvez passe" e o dia que não conta como falta (`/data/semgps.json`) |
 | `outro.py` | Pessoa em outro transporte (van, carona): quando entra, quando sai e a chegada pelo ritmo do GPS |
 | `rotina.py` | Reconhece as viagens de ônibus no histórico do GPS, aprende as linhas e sugere o trajeto (`/data/rotina.json`) |
 | `caminhada.py` | Metros que faltam a pé e ritmo, pelo contador de passos (`/data/caminhadas.json`) |
@@ -98,6 +99,7 @@ segundo detecta embarque, passagem no ponto e chegada.
     Lista do que já aconteceu mostra o mais recente em cima (pedido do dono). O que ainda vai acontecer (paradas,
     próximos ônibus, passos da rota) segue a ordem natural, e gráfico vai da esquerda para a direita.
     Número de linha em lista vai com o nome (`nomeEDestino()`, `linhaComNome()`): quem é novo na cidade procura pelo nome.
+    Os três desenhos do mapa se escolhem numa tela só, `s-marcador` (`MK_QUAIS`). O ponto é `htmlMarcaPonto()` (`marcador_pontos`).
     O desenho do ônibus é um dos 4 de `MARCAS` (`marcador_onibus`, lista também em `store.MARCADORES`). Marcador
     novo sai de `htmlMarca()`. O vermelho de "não dá tempo" é a classe `perdeu` no `#mapa`, posta em `desenharMapa`. `noTraco()` só ajusta o desenho à rota visível; as contas usam a posição original.
     As pessoas saem de `htmlPessoas()` (`marcador_pessoas`, lista em `store.MARCADORES_PESSOAS`), agrupadas pela distância na tela.
@@ -208,6 +210,8 @@ segundo detecta embarque, passagem no ponto e chegada.
 53. Embarque exige ônibus junto ou resposta da pessoa: seguir o traçado não prova nada, van e carona fazem o mesmo caminho.
     `r["outro"]` (`outro.py`) pausa a espera como `a_bordo`; quem pula um precisa pular o outro. Só entra com a cidade
     respondendo, senão todo ônibus pareceria outro veículo, e não sai só porque a chance caiu: no trânsito ela cai.
+54. O que vem de `semgps` nunca vira aviso, `depois` nem opção do planejador: entra em `chance` só como leitura incerta. Se um
+    ônibus com GPS passou na mesma hora, a passagem já está em `voltas` e o talvez some.
 
 ## Testar
 

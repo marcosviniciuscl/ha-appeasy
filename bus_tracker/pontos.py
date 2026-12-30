@@ -13,6 +13,7 @@ import chance
 import cidade
 import geo
 import rotas as rotas_ruas
+import semgps
 import siumobile as api
 import tempos
 import voltas
@@ -265,6 +266,17 @@ def _depois(motor, passam, vindo, agora):
     return saida[:MAX_DEPOIS]
 
 
+def _talvez(motor, lat, lon, vindo, depois):
+    """Ônibus sem GPS que alguém já pegou aqui, fora dos horários que já se sabe."""
+    ja = {}
+    for o in vindo:
+        if o["eta_min"] is not None and not o["no_terminal"]:
+            ja.setdefault(norm_sigla(o["linha"]), []).append(o["eta_min"])
+    for h in depois:
+        ja.setdefault(norm_sigla(h["linha"]), []).append(h["em_min"])
+    return semgps.na_tela(motor, lat, lon, ja=ja, ate_min=DEPOIS_MIN)
+
+
 def _agora(motor):
     return datetime.fromtimestamp(time.time(), motor.fuso())
 
@@ -388,10 +400,11 @@ def ponto(motor, cods, lat, lon, nome, pid=None):
         if alvo:
             trecho = motor._ate_o_ponto(b, alvo[0]["rota"], alvo[1])
     todos = vindo + ([destaque] if destaque else [])
+    depois = _depois(motor, passam, todos, _agora(motor))
     return {"ok": True, "cods": cods, "nome": nome, "lat": lat, "lon": lon, "pe": pe,
             "idade_s": None if idade is None else round(idade), "pos": pos,
             "destaque": destaque, "vindo": vindo, "trecho": trecho,
-            "depois": _depois(motor, passam, todos, _agora(motor)),
+            "depois": depois, "talvez": _talvez(motor, lat, lon, todos, depois),
             "linhas": _atendem(motor, cods, passam),
             "acompanhadas": sorted({motor.sigla_exib(li["sigla"]) for li, _, _, _ in passam}),
             "aviso": _situacao_leitura(motor, falhou)}

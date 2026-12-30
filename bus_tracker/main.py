@@ -42,6 +42,7 @@ import percurso
 import previsoes
 import rotina
 import saidas
+import semgps
 import rotas
 import siumobile as api
 import tempos
@@ -114,6 +115,7 @@ def main():
     embarque.carregar()
     linhas_cidade.carregar()
     rotina.carregar()
+    semgps.carregar()
     caminhada.carregar()
     opcoes = opcoes_app()
 

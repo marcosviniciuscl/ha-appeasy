@@ -10,6 +10,7 @@ import statistics
 from datetime import date, datetime, timedelta
 
 import saidas
+import semgps
 import voltas
 
 FOLGA_MIN = 10          # passagens a até isso uma da outra são o mesmo horário
@@ -70,6 +71,9 @@ def passagens(sigla, itinerarios, tz, minhas=False):
     """{"AAAA-MM-DD": ([minutos certos], [minutos incertos])}; itinerarios = [(cod_it, s)]."""
     dias = {}
     for cod_it, s in itinerarios:
+        # ônibus sem GPS que alguém pegou: não prova que ele sempre vem, mas também não é falta
+        for d, m in semgps.minutos(sigla, cod_it, s, tz):
+            dias.setdefault(d, ([], []))[1].append(m)
         if s <= TERMINAL_M:
             for d, minutos in saidas.do_itinerario(sigla, cod_it, minhas).items():
                 dias.setdefault(d, ([], []))[0].extend(minutos)

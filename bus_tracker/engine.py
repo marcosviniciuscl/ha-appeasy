@@ -29,6 +29,7 @@ import previsoes
 import rotas as rotas_ruas
 import rotina
 import saidas
+import semgps
 import siumobile as api
 import store
 import tempos
@@ -3280,6 +3281,9 @@ class Motor:
                 })
             rastreios = [{k: v for k, v in r.items() if k != "diario"}
                          for r in self.rastreios.values()]
+            for r in rastreios:
+                if r.get("outro"):
+                    r["outro"] = {k: r["outro"][k] for k in ("ts", "chega_ts")}
             registros = list(self.log)[:60]
             if self.cfg["ajustes"].get("diagnostico"):
                 registros = sorted(registros + list(self.log_diag)[:60], key=lambda x: -x["ts"])
@@ -3316,6 +3320,13 @@ class Motor:
                 info["rota"], info["feito"] = self._rota_da_viagem(info)
                 info["a_bordo"] = bool((self.rastreios.get(str(t.get("id"))) or {}).get("a_bordo"))
                 info["encerrada"] = self._viagem_encerrada(t)
+                p = info.get("ponto")
+                if p and info.get("agora"):
+                    ja = {}
+                    for b in (b for b in info["onibus"] if b.get("eta_min") is not None):
+                        ja.setdefault(norm_sigla(b["linha"]), []).append(b["eta_min"])
+                    info["talvez"] = semgps.na_tela(self, p["lat"], p["lon"], ja=ja,
+                                                    siglas={norm_sigla(s) for s in self.linhas_do_trajeto(t)})
                 em_outro = bool((self.rastreios.get(str(t.get("id"))) or {}).get("outro"))
                 if info["a_bordo"] or info["encerrada"] or em_outro:
                     # já embarcou ou já terminou: não há ponto de embarque a mostrar
@@ -3338,5 +3349,7 @@ class Motor:
                           "pessoa": (self._pessoa(v["r"].get("pessoa_id")) or {}).get("nome", "")}
                          for k, v in list(self.desfazer.items())
                          if v["ate"] > agora and k not in self.rastreios],
+            "foi_onibus": [{"id": x["id"], "ts": x["ts"], "linhas": sorted(x["linhas"]),
+                            "pessoa": (self._pessoa(x["quem"]) or {}).get("nome", "")} for x in semgps.perguntas()],
             "log": registros,
         }

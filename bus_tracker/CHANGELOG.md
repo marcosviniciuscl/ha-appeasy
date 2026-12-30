@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.567.0
+
+- **Tela nova da rede neural**, em **Mais > Rede neural**, com quatro abas para mexer:
+  - **Previsão**: quanto ela corrigiu, se as três redes concordam e o peso de cada informação. Arraste uma e veja a hora mudar.
+  - **Por dentro**: o caminho do sinal em cada neurônio e todos os pesos guardados.
+  - **Treino**: as etapas ao vivo e o filme do treino, época por época.
+  - **Acertos**: previsto e real, de que lado erra, onde erra mais e as seis regras de cada linha.
+- Funciona também antes do primeiro treino: mostra o que já foi gravado e o que falta, sem parecer que já aprendeu.
+- Caminhos diferentes da mesma linha para o mesmo destino ganham o nome de uma rua por onde só aquele passa.
+- **Mais > Previsão** ficou só com o resumo, as linhas, a chuva, as trocas e os dados gravados.
+- A regra que escolhe o modelo não mudou, e nada disso consulta a cidade.
+
+## 0.566.0
+
+- **O App aprende com os ônibus que a cidade não mostra**: quando você toca em **Estou num ônibus**, ele guarda a linha, o
+  ponto e a hora, sem o caminho do GPS.
+- **Talvez**: nos dias parecidos, o ponto e a tela da viagem mostram "Talvez a 059 passe às 10:13", com quem já pegou e
+  quantas vezes. Fica separado do que vem ao vivo e nunca gera aviso.
+- Naquele horário, o dia deixa de contar como "a linha não passou" na chance.
+- **Pergunta depois da chegada**: se você chegou em outro transporte pelo caminho de uma linha, a tela pergunta se era
+  ônibus. Vale por 12 horas e não gera notificação.
+- Desligar o aprendizado em **Mais > Rotinas** também apaga essas passagens. Nada disso consulta a cidade.
+
+## 0.565.0
+
+- **Ponto de ônibus com desenho próprio** no lugar do círculo, em quatro opções: placa de ponto (padrão), gota, abrigo
+  e etiqueta. Laranja é o ponto da sua viagem, vermelho quando não dá mais tempo, escuro com as linhas os que estão
+  perto, e cinza os demais.
+- **Mais > Desenhos no mapa** junta numa tela só o que eram Ônibus no mapa e Pessoas no mapa, e agora os pontos.
+- No ponto, a foto da pessoa fica embaixo dele, para um não cobrir o outro.
+
 ## 0.564.0
 
 - **Van, carona ou carro não vira mais ônibus**: antes, bastava andar pelo caminho de uma linha para o App dizer que você
