@@ -21,6 +21,12 @@ ACC_MAX_M = 100
 ATRASO_S = 40             # a posição da cidade chega atrasada: só compara quando ela já alcançou o celular
 NAO_REPETE_S = 1800
 OPCOES = 2
+GPS_CALA_S = 1800         # o mesmo estado do GPS da tela só volta ao registro depois disto
+GPS_TELA = {"ok": "chegou ao app", "negado": "o celular não deu permissão",
+            "falhou": "o celular não conseguiu ler a posição",
+            "calado": "o celular não respondeu ao pedido",
+            "sem": "este aparelho não deixa a tela ler"}
+CHANCE_MIN = 0.05         # com o filtro certo do embarque, os ônibus que ainda podem ser o dela
 
 
 def juntos(fixes, trilha):
@@ -43,11 +49,25 @@ def juntos(fixes, trilha):
     return melhor, sum(ds) / len(ds)
 
 
+def provaveis(fixes, trilhas, livres):
+    """[(ônibus, chance)] quando o filtro de `embarque` tem certeza de que a pessoa embarcou.
+
+    Precisa de menos GPS que `juntos`: basta o ônibus passar por ela e a posição seguinte bater.
+    Os recusados entram na conta, senão a chance deles iria para o ônibus ao lado.
+    """
+    est = embarque.estimar(fixes, trilhas)
+    p = {v: c for v, c in est["p"].items() if v in livres} if est else {}
+    if sum(p.values()) < embarque.CONFIRMA:
+        return []
+    return sorted(((v, c) for v, c in p.items() if c >= CHANCE_MIN), key=lambda x: -x[1])[:OPCOES]
+
+
 class NoOnibus:
     def __init__(self, motor):
         self.motor = motor
         self.tela = {}        # pessoa_id -> [Fix] lidos pela tela
         self.recusas = {}     # (pessoa_id, veículo) -> até quando não perguntar
+        self.gps_visto = {}   # (pessoa_id, estado do GPS da tela) -> última vez
         self.fins = {}        # pessoa_id -> quando terminou a última viagem a bordo
 
     # ------------------------------------------------------------- entradas
@@ -61,6 +81,15 @@ class NoOnibus:
         with self.motor.lock:
             viagem.guardar_fix(self.tela.setdefault(pessoa_id, []),
                                viagem.Fix(time.time() - (idade or 0), lat, lon, acc, None))
+
+    def anotar_gps(self, pessoa, estado):
+        """Conta em Atividade se o GPS da tela chegou, uma vez a cada uso do app."""
+        if estado not in GPS_TELA:
+            return
+        k, agora = (pessoa["id"], estado), time.time()
+        if agora - self.gps_visto.get(k, 0) > GPS_CALA_S:
+            self.motor.registrar(f"GPS da tela de {pessoa['nome']}: {GPS_TELA[estado]}")
+        self.gps_visto[k] = agora
 
     def terminou(self, r):
         """A viagem acabou: só o que andarem juntos depois disso vale para perguntar."""
@@ -81,22 +110,25 @@ class NoOnibus:
     # ------------------------------------------------------------- pergunta
     def _candidatos(self, pessoa):
         m, pid, agora = self.motor, pessoa["id"], time.time()
-        desde = max(agora - JANELA_S, self.fins.get(pid, 0))
-        fixes = sorted({f.ts: f for f in m.atualizar_gps(pessoa) + list(self.tela.get(pid) or [])
-                        if f.ts >= desde and (f.acc or 0) <= ACC_MAX_M}.values(), key=lambda f: f.ts)
-        if len(fixes) < 2 or agora - fixes[-1].ts > VELHA_S:
+        todos = sorted({f.ts: f for f in m.atualizar_gps(pessoa) + list(self.tela.get(pid) or [])
+                        if f.ts >= self.fins.get(pid, 0) and (f.acc or 0) <= ACC_MAX_M}.values(), key=lambda f: f.ts)
+        fixes = [f for f in todos if f.ts >= agora - JANELA_S]
+        if len(todos) < 2 or agora - todos[-1].ts > VELHA_S:
             return []
         with m.lock:
             buses = {v: dict(b) for v, b in m.onibus.items()}
             trilhas = {v: list(m.trilhas.get(v) or []) for v in buses}
+        livres = {v: b for v, b in buses.items() if self.recusas.get((pid, v), 0) <= agora}
         achados = []
-        for v, b in buses.items():
-            if self.recusas.get((pid, v), 0) > agora:
-                continue
+        for v, b in livres.items():
             metros, media = juntos(fixes, trilhas[v])
             if metros:
-                achados.append((media, metros, b))
-        return sorted(achados, key=lambda x: x[0])[:OPCOES]
+                achados.append((media, metros, b, None))
+        if achados:
+            return sorted(achados, key=lambda x: x[0])[:OPCOES]
+        # a espera no ponto pode ter uma posição só, mais velha que a janela
+        chances = provaveis(todos[-len(fixes) - 1:], {v: tr for v, tr in trilhas.items() if tr}, livres)
+        return [(1 - c, 0, livres[v], c) for v, c in chances]
 
     def destinos(self, pessoa, bus):
         """Trajetos da pessoa que este ônibus serve: [(trajeto, destino)]. O do horário vem só."""
@@ -130,7 +162,7 @@ class NoOnibus:
             return None
         achados = self._candidatos(pessoa)
         # "Você pegou?" já está na tela e pergunta a mesma coisa
-        if any((r.get("passou") or {}).get("bus_id") in [b["id"] for _, _, b in achados]
+        if any((r.get("passou") or {}).get("bus_id") in [x[2]["id"] for x in achados]
                and not r.get("bus_id") for r in rs):
             return None
         if not achados:
@@ -142,11 +174,12 @@ class NoOnibus:
         if guardada and len(achados) == 1:
             k, v = guardada
             return {"voltar": k, "linha": v["r"]["linha"], "ts": v["ts"], "onibus": []}
-        repete = len({b["linha"] for _, _, b in achados}) < len(achados)
+        repete = len({x[2]["linha"] for x in achados}) < len(achados)
         onibus = []
-        for _, metros, b in achados:
+        for _, metros, b, chance in achados:
             ds = self.destinos(pessoa, b)
             onibus.append({"id": b["id"], "linha": b["linha"], "metros": round(metros / 50) * 50,
+                           "chance": chance and min(99, int(chance * 100)),
                            "rotulo": f"{b['linha']} ({b['id']})" if repete else b["linha"],
                            "desce": ds[0][1].get("nome") if len(ds) == 1 else None})
         return {"voltar": None, "onibus": onibus}

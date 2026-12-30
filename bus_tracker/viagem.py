@@ -18,6 +18,7 @@ PRECISAO_MAX_M = 150      # leitura pior que isso não serve para nada aqui
 JUNTO_M = 150             # pessoa e ônibus no mesmo lugar (mais a imprecisão)
 FOLGA_S = 60              # atraso tolerado entre o GPS do ônibus e o do celular
 CHEGAR_ANTES_MIN = 180    # "chegar às X": até quanto antes procura ônibus
+NO_PONTO_MAX_MIN = 300    # com a pessoa esperando no ponto, até quando depois do horário
 LIVRE_DEPOIS_MIN = 60     # "fico livre às X": por quanto tempo procura ônibus
 ZONA_ANTES_MIN = 90       # com local de saída: sair até isso antes já vale
 ZONA_DEPOIS_MIN = 180     # com local de saída: até quanto depois ainda espera sair
@@ -46,11 +47,12 @@ def janela(tipo, dt, margem_min, com_zona=False):
     return dt - timedelta(minutes=margem_min), dt + timedelta(minutes=depois)
 
 
-def ocorrencias(t, agora, margem_min):
+def ocorrencias(t, agora, margem_min, depois_min=0):
     """[(horário, início, fim)] de ontem a amanhã, nos dias do trajeto.
 
     Olhar ontem e amanhã faz a janela funcionar na virada da meia-noite. O dia
-    da semana é sempre o do horário, não o do início da janela.
+    da semana é sempre o do horário, não o do início da janela. `depois_min` estica o
+    fim, sem passar do limite que a pessoa pôs no trajeto.
     """
     try:
         dias = {int(d) for d in (t.get("dias") or range(7))}
@@ -68,6 +70,7 @@ def ocorrencias(t, agora, margem_min):
         for m in minutos:
             dt = meia_noite + timedelta(minutes=m)
             ini, fim = janela(tipo, dt, margem_min, bool(t.get("zona_saida")))
+            fim = max(fim, dt + timedelta(minutes=depois_min))
             if limite is not None:
                 # limite menor que todos os horários = madrugada do dia seguinte
                 extra = 1440 if limite < minutos[0] else 0
@@ -116,7 +119,8 @@ def guardar_fix(fixes, fix):
                 return True
             return False
     fixes.append(fix)
-    while len(fixes) > 1 and (fix.ts - fixes[0].ts > HISTORICO_S or len(fixes) > 60):
+    # a anterior fica, por velha que seja: parado no ponto, o iPhone passa meia hora sem mandar outra
+    while len(fixes) > 2 and (fix.ts - fixes[0].ts > HISTORICO_S or len(fixes) > 60):
         fixes.pop(0)
     return True
 

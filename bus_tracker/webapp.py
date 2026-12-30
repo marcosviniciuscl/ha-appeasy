@@ -615,6 +615,7 @@ class Handler(BaseHTTPRequestHandler):
             if caminho == "/api/aqui":        # a tela aberta diz onde está e recebe a pergunta
                 if isinstance(corpo.get("pos"), dict):
                     motor.no_onibus.posicao(pessoa["id"], corpo["pos"])
+                motor.no_onibus.anotar_gps(pessoa, "ok" if corpo.get("pos") else str(corpo.get("gps") or ""))
                 return self._json({"ok": True, "pessoa": pessoa["id"], "gps": motor.no_onibus.ler_gps(pessoa),
                                    "pergunta": motor.no_onibus.pergunta(pessoa)})
             if not corpo.get("sim"):

@@ -1970,14 +1970,21 @@ const botaoDesci = v => respondendo[v.r.chave]==="DESCI" ? '<button class="bt" t
   : `<button class="bt sec seg" type="button"${respondendo[v.r.chave] ? " disabled" : ""} data-seg="desci" data-k="${esc(v.r.chave)}" data-aviso="A viagem termina e os avisos dela param.">Já desci</button>`;
 /* Com o app aberto, o servidor compara o GPS desta tela com os ônibus e diz o que perguntar.
    A posição só é lida com a opção ligada, a página visível e ninguém a bordo. */
-let aquiD = null, aquiPos = null, aquiVigia = null, aquiNegou = false, aquiErro = "", aquiIndo = "", aquiOnde = null, aquiTodas = false, aquiSeq = 0;
+let aquiD = null, aquiPos = null, aquiVigia = null, aquiNegou = false, aquiErro = "", aquiIndo = "", aquiOnde = null, aquiTodas = false, aquiSeq = 0, aquiDesde = 0, aquiVeio = false, aquiFalha = false;
 const aquiLigado = () => !!(est.ajustes||{}).perguntar_onibus && !document.hidden;
 const aquiBordo = () => !!aquiD && rastreiosLive.some(r=>r.a_bordo && r.pessoa_id===aquiD.pessoa);
+const aquiPode = () => !!navigator.geolocation && window.isSecureContext;
+const aquiPrecisa = () => aquiLigado() && !!aquiD && !!aquiD.gps && !aquiBordo() && matchMedia("(pointer:coarse)").matches;
+/* o que contar em Atividade quando a posição desta tela não chega */
+const aquiEstado = () => !aquiPrecisa() ? null : !aquiPode() ? "sem" : aquiNegou ? "negado" : aquiFalha ? "falhou" : !aquiVeio && aquiVigia !== null && Date.now()-aquiDesde > 30000 ? "calado" : null;
 function aquiGps(){
   // no computador a posição vem da rede e atrapalha: ali vale só a do Home Assistant
-  const quer = aquiLigado() && !!aquiD && !!aquiD.gps && !aquiBordo() && !aquiNegou && !!navigator.geolocation && window.isSecureContext && matchMedia("(pointer:coarse)").matches;
-  if (quer && aquiVigia === null) aquiVigia = navigator.geolocation.watchPosition(p=>{ aquiPos = p; },
-    e=>{ if (e.code === 1){ aquiNegou = true; aquiGps(); renderAjustes(); } }, {enableHighAccuracy:true, maximumAge:5000});
+  const quer = aquiPrecisa() && !aquiNegou && aquiPode();
+  if (quer && aquiVigia === null){
+    aquiDesde = Date.now(); aquiVeio = aquiFalha = false;
+    aquiVigia = navigator.geolocation.watchPosition(p=>{ aquiPos = p; aquiVeio = true; aquiFalha = false; },
+      e=>{ if (e.code === 1){ aquiNegou = true; aquiGps(); renderAjustes(); } else aquiFalha = true; }, {enableHighAccuracy:true, maximumAge:5000});
+  }
   if (!quer && aquiVigia !== null){ navigator.geolocation.clearWatch(aquiVigia); aquiVigia = aquiPos = null; }
 }
 async function aquiVez(){
@@ -1989,7 +1996,7 @@ async function aquiVez(){
   if (aquiIndo || aquiOnde) return;
   const p = aquiPos, seq = ++aquiSeq, sem = !!aquiD && !aquiD.pessoa; aquiPos = null;
   let d;
-  try { d = await api("/api/aqui", {pos: p && {lat:p.coords.latitude, lon:p.coords.longitude, acc:p.coords.accuracy, idade_s:Math.max(0, (Date.now()-p.timestamp)/1000)}}, true); } catch(e){ return; }
+  try { d = await api("/api/aqui", {pos: p && {lat:p.coords.latitude, lon:p.coords.longitude, acc:p.coords.accuracy, idade_s:Math.max(0, (Date.now()-p.timestamp)/1000)}, gps:aquiEstado()}, true); } catch(e){ return; }
   if (seq !== aquiSeq || aquiIndo || aquiOnde || !d || !d.ok) return;
   aquiD = d; aquiGps(); renderPontos();
   if (sem !== !d.pessoa) renderAjustes();
@@ -2021,10 +2028,10 @@ function htmlNoOnibus(){
   if (q.voltar) return cartao(`Você ainda está n${artigo(q.linha)}?`, `A viagem foi encerrada às ${fmtHora(q.ts)}, mas você e o ônibus continuam andando juntos.`,
     `<div class="bts">${botaoResposta({r:{chave:q.voltar}},"VOLTAR","Voltar à viagem")}${botaoResposta({r:{chave:q.voltar}},"DESCIMESMO","Desci mesmo",true)}</div>`);
   const os = q.onibus, nao = {sim:false, ids:os.map(o=>o.id)};
-  if (os.length > 1) return cartao("Em qual ônibus você está?", "Dois ônibus estão andando junto com você.",
+  if (os.length > 1) return cartao("Em qual ônibus você está?", os[0].metros ? "Dois ônibus estão andando junto com você." : "Pelo seu GPS, você está em um destes dois.",
     `<div class="bts">${os.map(o=>bt("s"+o.id, o.rotulo, {sim:true, id:o.id})).join("")}${bt("nao", "Nenhum", nao, true)}</div>`);
   const o = os[0];
-  return cartao(`Você está n${artigo(o.linha)}?`, `Você e o ônibus ${esc(o.id)} andaram ${fmtDist(o.metros)} juntos.${o.desce ? ` Desce em ${esc(nomeBonito(o.desce))}.` : ""}`,
+  return cartao(`Você está n${artigo(o.linha)}?`, `${o.metros ? `Você e o ônibus ${esc(o.id)} andaram ${fmtDist(o.metros)} juntos.` : `Pelo seu GPS, a chance de você estar no ônibus ${esc(o.id)} é de ${o.chance}%.`}${o.desce ? ` Desce em ${esc(nomeBonito(o.desce))}.` : ""}`,
     `<div class="bts">${bt("s"+o.id, "Sim, estou nela", {sim:true, id:o.id})}${bt("nao", "Não", nao, true)}</div>`);
 }
 const htmlVoltar = () => (mapaD.encerrou||[]).filter(e=>e.ate > agoraSrv() && e.chave !== ((aquiD||{}).pergunta||{}).voltar).map(e=>`<div class="conf volta" role="status"><b>Viagem da ${esc(e.linha)} encerrada</b>
