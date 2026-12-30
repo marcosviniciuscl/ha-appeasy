@@ -922,12 +922,19 @@ let marcandoRota = false;
 /* ------------------------------------------------ menu do Home Assistant */
 /* O painel do HA escuta mensagens do iframe (ha-panel-app.ts). Ao assinar, ele responde com "properties":
    é a prova de que estamos dentro dele, e só então o botão aparece. kioskMode esconde o menu lateral e a
-   barra do topo; ao sair do App o próprio HA os traz de volta. A escolha é de cada aparelho. */
+   barra do topo; ao sair do App o próprio HA os traz de volta. A escolha é de cada aparelho; o padrão é esconder.
+   O app do HA no iPhone manda "kiosk_mode/set" desligado a cada reconexão (updateFrontendKioskMode), e a barra
+   volta. Quando ela volta, a altura (ou a largura) do iframe muda: por isso o pedido se repete no "resize".
+   Repetir é seguro: com o quiosque já ligado, o HA não faz nada. */
 const menuHA = {
-  tem:false, estreito:false, some:false,
+  tem:false, estreito:false, some:true, guia:false,
   diz(tipo, d={}){ if (window.parent !== window) window.parent.postMessage({type:"home-assistant/"+tipo, ...d}, location.origin); },
-  assina(){ this.diz("subscribe-properties", this.some ? {kioskMode:true} : {}); },
-  comeca(){ try { this.some = localStorage.getItem("bt_menu_ha") === "0"; } catch(e){} this.assina(); },
+  assina(){ this.diz("subscribe-properties", this.some && !this.guia ? {kioskMode:true} : {}); },
+  comeca(){ try { this.some = localStorage.getItem("bt_menu_ha2") !== "1"; } catch(e){} this.assina(); },
+  repete(){ if (this.tem && this.some && !this.guia) this.assina(); },
+  aplica(){ if (!this.some || this.guia) this.diz("unsubscribe-properties"); this.assina(); },   // só a saída tira do quiosque
+  /* o primeiro uso cobre o botão: o menu fica à mostra até ele acabar */
+  noGuia(v){ if (v !== this.guia){ this.guia = v; this.aplica(); } },
   ouve(e){
     const d = e.data;
     if (window.parent === window || e.source !== window.parent || !d || d.type !== "home-assistant/properties") return;
@@ -935,9 +942,8 @@ const menuHA = {
   },
   muda(some){
     this.some = some;
-    try { localStorage.setItem("bt_menu_ha", some ? "0" : "1"); } catch(e){}
-    if (!some) this.diz("unsubscribe-properties");   // só a saída do quiosque; assina de novo para seguir a largura
-    this.assina(); this.desenha();
+    try { localStorage.setItem("bt_menu_ha2", some ? "0" : "1"); } catch(e){}
+    this.aplica(); this.desenha();
   },
   /* no celular, com a barra escondida, o toque só abre o menu por cima: a barra volta pela chave em Mais */
   toca(){ if (this.some && this.estreito) this.diz("toggle-menu"); else this.muda(!this.some); },
@@ -948,6 +954,7 @@ const menuHA = {
     if (document.body.dataset.aba === "mais") renderMais();
   }};
 window.addEventListener("message", e=>menuHA.ouve(e)); menuHA.comeca();
+window.addEventListener("resize", ()=>menuHA.repete());
 
 /* ------------------------------------------------ navegação */
 /* 4 abas. Cada uma tem uma tela de lista; as outras telas são detalhes dela.
@@ -4172,7 +4179,7 @@ setInterval(()=>{ if (!document.hidden) carregarRotinas(); }, 300000);
 setInterval(aquiVez, 10000);
 // o celular congela a página em segundo plano: ao voltar, atualiza na hora
 document.addEventListener("visibilitychange", ()=>{
-  aquiVez();
+  aquiVez(); if (!document.hidden) menuHA.repete();
   if (!document.hidden && est){ carregarMapa(); carregarEstado(); atualizarPontos(); atualizarRota(); }
 });
 
@@ -4216,7 +4223,7 @@ function iniReconhece(){
 function iniIr(t){
   ini.tela = t; ini.erro = ""; ini.troca = "";
   clearInterval(iniRelogio);
-  document.getElementById("ini").classList.add("on");
+  document.getElementById("ini").classList.add("on"); menuHA.noGuia(ini.modo === "tudo");
   iniDesenha(true);
   if (ini.modo === "tudo" && INI_PASSO[t] < 5 && INI_PASSO[t] > ini.d.passo) iniManda({passo:INI_PASSO[t]});
   if (t === "onde") iniProcura();
@@ -4230,7 +4237,7 @@ async function iniManda(corpo){
 }
 function iniFecha(){
   clearInterval(iniRelogio); iniSeq++;
-  document.getElementById("ini").classList.remove("on");
+  document.getElementById("ini").classList.remove("on"); menuHA.noGuia(false);
   ini.tela = "";
 }
 async function iniDepois(){

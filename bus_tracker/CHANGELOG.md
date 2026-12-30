@@ -9,6 +9,13 @@
   à cidade por minuto enquanto fica aberto.
 - O mesmo ônibus não aparece mais duas vezes, pelo quadro e ao vivo.
 
+## 0.571.0
+
+- **A barra do Home Assistant não volta mais no iPhone** quando você sai do app do Home Assistant e abre de novo. Ele desliga
+  o modo que esconde a barra a cada reconexão; agora o App percebe e esconde outra vez.
+- **O menu do Home Assistant já começa escondido**, no computador e no celular. O botão no canto esquerdo do topo mostra.
+  Quem já tinha escolhido começa pelo padrão novo. No primeiro uso, o menu fica à mostra até o passo a passo acabar.
+
 ## 0.570.0
 
 - **Paradas do ônibus de baixo para cima**: o fim da linha no topo, o ônibus embaixo e, depois dele, as que já passaram,
