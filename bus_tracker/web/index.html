@@ -1976,14 +1976,21 @@ const botaoDesci = v => respondendo[v.r.chave]==="DESCI" ? '<button class="bt" t
   : `<button class="bt sec seg" type="button"${respondendo[v.r.chave] ? " disabled" : ""} data-seg="desci" data-k="${esc(v.r.chave)}" data-aviso="A viagem termina e os avisos dela param.">Já desci</button>`;
 /* Com o app aberto, o servidor compara o GPS desta tela com os ônibus e diz o que perguntar.
    A posição só é lida com a opção ligada, a página visível e ninguém a bordo. */
-let aquiD = null, aquiPos = null, aquiVigia = null, aquiNegou = false, aquiErro = "", aquiIndo = "", aquiOnde = null, aquiTodas = false, aquiSeq = 0;
+let aquiD = null, aquiPos = null, aquiVigia = null, aquiNegou = false, aquiErro = "", aquiIndo = "", aquiOnde = null, aquiTodas = false, aquiSeq = 0, aquiDesde = 0, aquiVeio = false, aquiFalha = false;
 const aquiLigado = () => !!(est.ajustes||{}).perguntar_onibus && !document.hidden;
 const aquiBordo = () => !!aquiD && rastreiosLive.some(r=>r.a_bordo && r.pessoa_id===aquiD.pessoa);
+const aquiPode = () => !!navigator.geolocation && window.isSecureContext;
+const aquiPrecisa = () => aquiLigado() && !!aquiD && !!aquiD.gps && !aquiBordo() && matchMedia("(pointer:coarse)").matches;
+/* o que contar em Atividade quando a posição desta tela não chega */
+const aquiEstado = () => !aquiPrecisa() ? null : !aquiPode() ? "sem" : aquiNegou ? "negado" : aquiFalha ? "falhou" : !aquiVeio && aquiVigia !== null && Date.now()-aquiDesde > 30000 ? "calado" : null;
 function aquiGps(){
   // no computador a posição vem da rede e atrapalha: ali vale só a do Home Assistant
-  const quer = aquiLigado() && !!aquiD && !!aquiD.gps && !aquiBordo() && !aquiNegou && !!navigator.geolocation && window.isSecureContext && matchMedia("(pointer:coarse)").matches;
-  if (quer && aquiVigia === null) aquiVigia = navigator.geolocation.watchPosition(p=>{ aquiPos = p; },
-    e=>{ if (e.code === 1){ aquiNegou = true; aquiGps(); renderAjustes(); } }, {enableHighAccuracy:true, maximumAge:5000});
+  const quer = aquiPrecisa() && !aquiNegou && aquiPode();
+  if (quer && aquiVigia === null){
+    aquiDesde = Date.now(); aquiVeio = aquiFalha = false;
+    aquiVigia = navigator.geolocation.watchPosition(p=>{ aquiPos = p; aquiVeio = true; aquiFalha = false; },
+      e=>{ if (e.code === 1){ aquiNegou = true; aquiGps(); renderAjustes(); } else aquiFalha = true; }, {enableHighAccuracy:true, maximumAge:5000});
+  }
   if (!quer && aquiVigia !== null){ navigator.geolocation.clearWatch(aquiVigia); aquiVigia = aquiPos = null; }
 }
 async function aquiVez(){
@@ -1995,7 +2002,7 @@ async function aquiVez(){
   if (aquiIndo || aquiOnde) return;
   const p = aquiPos, seq = ++aquiSeq, sem = !!aquiD && !aquiD.pessoa; aquiPos = null;
   let d;
-  try { d = await api("/api/aqui", {pos: p && {lat:p.coords.latitude, lon:p.coords.longitude, acc:p.coords.accuracy, idade_s:Math.max(0, (Date.now()-p.timestamp)/1000)}}, true); } catch(e){ return; }
+  try { d = await api("/api/aqui", {pos: p && {lat:p.coords.latitude, lon:p.coords.longitude, acc:p.coords.accuracy, idade_s:Math.max(0, (Date.now()-p.timestamp)/1000)}, gps:aquiEstado()}, true); } catch(e){ return; }
   if (seq !== aquiSeq || aquiIndo || aquiOnde || !d || !d.ok) return;
   aquiD = d; aquiGps(); renderPontos();
   if (sem !== !d.pessoa) renderAjustes();
@@ -2027,10 +2034,11 @@ function htmlNoOnibus(){
   if (q.voltar) return cartao(`Você ainda está n${artigo(q.linha)}?`, `A viagem foi encerrada às ${fmtHora(q.ts)}, mas você e o ônibus continuam andando juntos.`,
     `<div class="bts">${botaoResposta({r:{chave:q.voltar}},"VOLTAR","Voltar à viagem")}${botaoResposta({r:{chave:q.voltar}},"DESCIMESMO","Desci mesmo",true)}</div>`);
   const os = q.onibus, nao = {sim:false, ids:os.map(o=>o.id)};
-  if (os.length > 1) return cartao("Em qual ônibus você está?", `Dois ônibus estão andando junto com você.${[...new Set(os.map(o=>o.linha).filter(Boolean))].map(l=>linhaComNome(l)).join("")}`,
+  if (os.length > 1) return cartao("Em qual ônibus você está?", (os[0].metros ? "Dois ônibus estão andando junto com você." : "Pelo seu GPS, você está em um destes dois.")
+      + [...new Set(os.map(o=>o.linha).filter(Boolean))].map(l=>linhaComNome(l)).join(""),
     `<div class="bts">${os.map(o=>bt("s"+o.id, o.rotulo, {sim:true, id:o.id})).join("")}${bt("nao", "Nenhum", nao, true)}</div>`);
   const o = os[0];
-  return cartao(`Você está n${artigo(o.linha)}?`, `Você e o ônibus ${esc(o.id)} andaram ${fmtDist(o.metros)} juntos.${o.desce ? ` Desce em ${esc(nomeBonito(o.desce))}.` : ""}`,
+  return cartao(`Você está n${artigo(o.linha)}?`, `${o.metros ? `Você e o ônibus ${esc(o.id)} andaram ${fmtDist(o.metros)} juntos.` : `Pelo seu GPS, a chance de você estar no ônibus ${esc(o.id)} é de ${o.chance}%.`}${o.desce ? ` Desce em ${esc(nomeBonito(o.desce))}.` : ""}`,
     `<div class="bts">${bt("s"+o.id, "Sim, estou nela", {sim:true, id:o.id})}${bt("nao", "Não", nao, true)}</div>`);
 }
 const htmlVoltar = () => (mapaD.encerrou||[]).filter(e=>e.ate > agoraSrv() && e.chave !== ((aquiD||{}).pergunta||{}).voltar).map(e=>`<div class="conf volta" role="status"><b>Viagem da ${esc(e.linha)} encerrada</b>
@@ -2051,7 +2059,7 @@ async function tentarAgora(b){ b.disabled = true; b.textContent = "Tentando…";
 function htmlViagem(v){
   const {t, r, b} = v, linha = v.estado==="bordo" ? r.linha : v.estado==="pergunta" ? r.passou.linha : b ? b.linha : t.linha;
   const quem = quemE(v), para = destinoDe(v);
-  const cab = (sub, tag="") => `<div class="lh">${linha ? `<span class="pt-l a">${esc(linha)}</span>` : ""}<span class="c cab-l">${linha && nomeLinha(linha) ? (NL_DESTINO ? `<b>${sub}</b><span class="meta uma">${esc(nomeLinha(linha))}</span>` : `<b class="nl">${esc(nomeLinha(linha))}</b><span class="meta uma">${sub}</span>`) : `<span class="meta">${sub}</span>`}</span>${tag}</div>`;
+  const cab = (sub, tag="") => `<div class="lh">${linha ? `<span class="pt-l a">${esc(linha)}</span>` : ""}<span class="c cab-l">${linha && nomeLinha(linha) ? `<b class="nl">${esc(nomeLinha(linha))}</b><span class="meta uma">${sub}</span>` : `<span class="meta">${sub}</span>`}</span>${tag}</div>`;
   const parar = r ? `<button class="bt lk seg" type="button" data-seg="pararViagem" data-k="${esc(r.chave)}" data-aviso="Os avisos desta viagem param por hoje.">Parar de acompanhar</button>` : "";
   const erro = semDados() ? caixaErro() : "";
   const deQuem = quem ? esc(quem)+", " : "", paraTxt = para ? (quem ? "para " : "Para ")+esc(para) : t.tipo_horario ? "Sem destino" : "";
@@ -2102,7 +2110,7 @@ function htmlViagem(v){
   return topo + `<div class="hero">${titulo}</div>
     <p class="meta sub">A ${esc(linha)} ${v.noPonto && para ? "para "+esc(para)+" " : ""}${b.sem_sinal && b.atraso_min >= 1 ? "devia passar" : "passa"} às ${fmtHora(h.passa)} ${v.noPonto ? "aqui" : "em "+esc(ruaDoPonto((b.ponto||t.ponto).nome))}.</p>${v.noPonto && nomeLinha(linha) ? `<p class="meta sub">Linha ${esc(nomeLinha(linha))}</p>` : ""}
     ${h.chega ? fita(partes, horas) : ""}
-    ${erro || (b.sem_sinal ? caixa("ale", `Sem posição nova desde ${fmtHora(b.sem_sinal)}. A hora é uma estimativa.`, "am") : "")}
+    ${erro || (b.sem_sinal ? caixa("ale", `Sem posição nova desde ${fmtHora(b.sem_sinal)}. A hora é uma estimativa.`, "am") : b.aprox ? caixa("ale", "Hora aproximada: o ônibus vem por um trecho que o App ainda não mediu.", "am") : "")}
     ${antes && t.comparacao ? caixa("bus", esc(t.comparacao).replace(/~/g, "às ").replace("Chega às", "Você chega às")) : ""}
     ${prox ? caixa("clock", `Se perder, ${prox}`) : ""}${parar}`;
 }
@@ -2160,14 +2168,12 @@ function nomeBonito(s){
 }
 /* nome oficial da linha, da lista da cidade que já vem em /api/estado: quem é novo na cidade procura pelo nome, não pelo número */
 const nomeLinha = l => nomeBonito(String(((est.linhas||[]).find(x=>mesmaLinha(x.sigla, l))||{}).nome||"").replace(/\s*\/\s*/g, " / ").replace(/\s+-\s*/g, " - ").trim());
-const NL_DESTINO = new URLSearchParams(location.search).get("nl") === "destino";
-/* duas linhas de texto: o nome da linha e para onde este ônibus vai */
+/* duas linhas de texto: o nome da linha e, menor, para onde este ônibus vai (o nome é o mesmo nos dois sentidos) */
 function nomeEDestino(l, destino){
   const n = nomeLinha(l), d = destino ? nomeBonito(destino) : "";
   if (!n || !d || d === n) return {a: n || d || "Linha "+l, b: ""};
-  return NL_DESTINO ? {a:d, b:n} : {a:n, b:"Para "+d};
+  return {a:n, b:"Para "+d};
 }
-const ondeLinha = l => { const n = nomeLinha(l); return n ? `<span class="meta nl">${esc(n)}</span>` : ""; };
 const linhaComNome = (l, cls="") => `<span class="ln-n"><span class="pt-l${cls}">${esc(l)}</span><span class="c">${esc(nomeLinha(l)||"Linha "+l)}</span></span>`;
 const ptMin = m => m < 1 ? '<span class="mi">agora</span>' : m < 60 ? `<span class="mi">${Math.round(m)} <small>min</small></span>`
   : `<span class="mi">${fmtHora(agoraSrv()+m*60)}</span>`;
@@ -2922,10 +2928,10 @@ function renderLinhas(){
   porHtml(el, '<div class="sec">Você acompanha</div>' + linhas.map(l=>{
     const s = sentidosDaLinha(l), n = (apItens||[]).filter(x=>mesmaLinha(x.linha, l)).reduce((t,x)=>t+x.viagens, 0);
     const meus = bus.filter(b=>mesmaLinha(b.linha, l)).sort((a,b)=>a.sem_sinal-b.sem_sinal);
-    const of = nomeLinha(l), fins = s.slice(0,2).map(x=>esc(fimDaLinha(x.para))).join(" e ");
-    const nome = of ? (NL_DESTINO && fins ? fins : esc(of)) : s.length ? s.slice(0,2).map(x=>esc(fimDaLinha(x.para))).join(", ") : esc(nomeBonito(((est.linhas||[]).find(x=>mesmaLinha(x.sigla, l))||{}).nome)||"Linha "+l);
+    const of = nomeLinha(l), fins = s.slice(0,2).map(x=>esc(fimDaLinha(x.para))).filter(x=>x!=="Fim da linha").join(" e ");
+    const nome = of ? esc(of) : s.length ? s.slice(0,2).map(x=>esc(fimDaLinha(x.para))).join(", ") : esc(nomeBonito(((est.linhas||[]).find(x=>mesmaLinha(x.sigla, l))||{}).nome)||"Linha "+l);
     return `<div class="card ln-c${aberta && mesmaLinha(aberta,l)?" sel":""}"><button type="button" class="li semb" onclick="abrirLinha('${esc(l)}')"><span class="pt-l g">${esc(l)}</span>
-        <span class="c"><b class="q">${nome}</b>${of && fins ? `<span class="meta">${NL_DESTINO ? esc(of) : "Vai para "+fins}</span>` : ""}<span class="meta">${!apItens ? (apItensErro ? "Não consegui ler o que já foi visto" : "Lendo o que já foi visto") : n ? apNum(n,"viagem vista","viagens vistas") : "Ainda não vi nenhuma viagem"}</span></span><span class="ir">${ic("ir")}</span></button>${
+        <span class="c"><b class="q">${nome}</b>${of && fins ? `<span class="meta">Vai para ${fins}</span>` : ""}<span class="meta">${!apItens ? (apItensErro ? "Não consegui ler o que já foi visto" : "Lendo o que já foi visto") : n ? apNum(n,"viagem vista","viagens vistas") : "Ainda não vi nenhuma viagem"}</span></span><span class="ir">${ic("ir")}</span></button>${
       meus.map(b=>{ const it = (apItens||[]).find(x=>x.id===normLinha(b.linha)+"|"+b.cod_it);
         return `<button type="button" class="li" onclick="trocarAba('mapa');selecionarOnibus('${esc(b.id)}')"><i class="dot${b.sem_sinal?" nada":""}" style="margin:0 2px 0 4px"></i><span class="c"><b>${it ? "Indo para "+esc(fimDaLinha(it.para)).replace("Fim da","o fim da") : "Veículo "+esc(b.id)}</b>
           <span class="meta">${b.sem_sinal ? textoSemSinal(b) : b.vel_kmh ? Math.round(b.vel_kmh)+" km/h, posição de agora" : "Parado, posição de agora"}</span></span><span class="ir">${ic("map")}</span></button>`; }).join("")

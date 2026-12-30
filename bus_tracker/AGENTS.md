@@ -16,6 +16,7 @@ guia a pessoa até descer. O comportamento para o usuário está em `DOCS.md`.
 | `embarque.py` | Filtro de estados que calcula a chance de embarque; em teste, só grava (`/data/embarque.jsonl`) |
 | `no_onibus.py` | Com a tela aberta, pergunta se a pessoa está num ônibus e começa a viagem pelo "Sim" |
 | `tempos.py` | Tempo real por trecho (`/data/tempos.json`) |
+| `acesso.py` | Ônibus que ainda vem por fora do traçado: onde entra e em quanto tempo (`/data/acessos.json`) |
 | `voltas.py` | Cada viagem dos ônibus: passou, pulou ou sem leitura (`/data/voltas.jsonl`) |
 | `desvios.py` | Caminho real fora do traçado: agrupa as saídas da rota, percentual, forma e tempo (`/data/desvios.json`) |
 | `tracado.py` | A rota encaixada nas ruas, só para o desenho (`/data/guardado/ruas`) |
@@ -88,6 +89,7 @@ segundo detecta embarque, passagem no ponto e chegada.
     `_tick_a_bordo` calcula. Não escolha a posição de novo na tela.
     Lista do que já aconteceu mostra o mais recente em cima (pedido do dono). O que ainda vai acontecer (paradas,
     próximos ônibus, passos da rota) segue a ordem natural, e gráfico vai da esquerda para a direita.
+    Número de linha em lista vai com o nome (`nomeEDestino()`, `linhaComNome()`): quem é novo na cidade procura pelo nome.
     O desenho do ônibus é um dos 4 de `MARCAS` (`marcador_onibus`, lista também em `store.MARCADORES`). Marcador
     novo sai de `htmlMarca()`. O vermelho de "não dá tempo" é a classe `perdeu` no `#mapa`, posta em `desenharMapa`. `noTraco()` só ajusta o desenho à rota visível; as contas usam a posição original.
     As pessoas saem de `htmlPessoas()` (`marcador_pessoas`, lista em `store.MARCADORES_PESSOAS`), agrupadas pela distância na tela.
@@ -168,9 +170,18 @@ segundo detecta embarque, passagem no ponto e chegada.
 41. `no_onibus` só pergunta, e em casa a tela não lê o GPS (`ler_gps`): senão o iPhone pediria a permissão ali. As posições da tela ficam em `NoOnibus.tela`, na memória: não entram em `Motor.fixes`, porque
     uma por segundo expulsaria as antigas que as regras de embarque usam, nem no disco. A pergunta espera `ATRASO_S`,
     pois a posição da cidade chega depois da do celular. Depois de uma viagem, só conta o que andarem juntos a partir dali.
+    Sem os 300 m, vale o filtro de `embarque` (`provaveis`); ele nunca começa a viagem sozinho.
 42. Viagem sem trajeto cadastrado ("onde você desce?") leva o trajeto dentro do rastreio, em `avulsa`. Quem percorre os
     trajetos de viagens em andamento precisa somar `Motor._avulsas()`, senão ela é encerrada.
 43. Quem abriu a tela sai do `X-Remote-User-Id` do ingress, nunca do corpo do pedido (`Motor.pessoa_do_usuario`).
+44. Com a pessoa no ponto, `ocorrencia` devolve o horário vencido como ativo (`r["no_ponto"]`, até `NO_PONTO_MAX_MIN`).
+    Só posição nova longe do ponto conta como saída, e ainda há `SAIU_PONTO_S`: a primeira posição fora do ponto costuma
+    ser a de quem acabou de embarcar. Casa e local de saída ao lado do ponto não contam como espera.
+45. Ônibus que ainda não entrou no traçado tem `acesso`, e o `s` dele é onde vai entrar, não onde está: distância sai de
+    `Motor._falta_m`, desenho de `_ate_o_ponto`, tempo de `_minutos_do_onibus`. Quem vai para o início (`TERMINAL_M`) não
+    tem `acesso`: a hora é a da saída de lá.
+46. Ponto emprestado de outra variação (`_emprestar`) vale só no trajeto e nunca pergunta a previsão à cidade, que não
+    a tem para aquela variação.
 
 ## Testar
 

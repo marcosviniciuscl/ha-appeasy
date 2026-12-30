@@ -68,6 +68,22 @@ def _osrm(origem, destino):
     return {"dist_m": dist, "pontos": pts, "fonte": "ruas"}
 
 
+def de_carro(origem, destino):
+    """[[lat, lon]] do caminho de carro entre dois pontos, ou None. Só para o ônibus fora do traçado."""
+    base = _base.replace("routed-foot", "routed-car")
+    coords = f"{origem[1]:.5f},{origem[0]:.5f};{destino[1]:.5f},{destino[0]:.5f}"
+    consultas.contar("desenho")
+    try:
+        r = requests.get(f"{base}/route/v1/driving/{coords}", timeout=TIMEOUT,
+                         params={"overview": "full", "geometries": "geojson"})
+        r.raise_for_status()
+        pts = [[c[1], c[0]] for c in r.json()["routes"][0]["geometry"]["coordinates"]]
+        return pts if len(pts) > 1 else None
+    except Exception as e:
+        log.debug(f"caminho de carro falhou: {e}")
+        return None
+
+
 def encaixe(pontos, raios=None, **params):
     """A resposta crua do encaixe em ruas (match), no perfil de carro. No máximo `MAX_PONTOS`."""
     base = _base.replace("routed-foot", "routed-car")

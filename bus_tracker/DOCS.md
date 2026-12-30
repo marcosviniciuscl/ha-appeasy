@@ -168,6 +168,9 @@ horário** aparece no mapa, mas não avisa. A tolerância é de 30 min:
 | **Fico livre** | do horário até 60 min depois; com **Saindo de**, veja abaixo |
 | **Quero chegar** | até 3 h antes, só para o ônibus que chega dentro da tolerância |
 
+Se o horário acabar com você no ponto, a viagem segue aberta enquanto você estiver nele, até 5 h depois do horário (ou
+até o limite que você pôs no trajeto). Quando você sai do ponto, o App espera mais 10 min para confirmar o embarque.
+
 Em **Fico livre**, um resumo chega no horário: o próximo ônibus e a hora de sair.
 Se não houver ônibus vindo, ele diz isso e avisa quando aparecer um. Nos outros
 tipos, o App começa quando faltam uns 10 min para você sair (ou quando o ônibus
@@ -253,6 +256,11 @@ passou em 80% das viagens ou mais, *não costuma ir* em 20% ou menos. Se a posi�
 ou o ônibus sumiu do mapa, a parada fica *sem leitura* e não conta. As viagens ficam
 guardadas por 45 dias. Dos avisos, só o último ônibus, a linha sem ônibus e o tempo dos
 desvios confirmados usam as viagens gravadas.
+
+Algumas variações começam longe do desenho que a cidade publica. Enquanto o ônibus não entra
+na rota, a hora soma o caminho pelas ruas, a 18 km/h, com o tempo já aprendido na rota, e o
+cartão avisa que ela é aproximada. Depois de 3 viagens medidas no mesmo lugar e sentido, vale
+a mediana do tempo delas.
 
 O mapa mostra só a rota do ônibus da sua viagem, até o destino. Toque em outro
 ônibus para ver a dele; o traçado oficial aparece pontilhado quando é diferente.
@@ -347,7 +355,7 @@ confirmação, mas o cartão dela passa a ter o mesmo botão de voltar.
 ### Você está neste ônibus?
 
 Vem ligado; para desligar, **Mais > Avisos > Perguntar se estou num ônibus**. Com o app aberto, se você e um ônibus
-andarem 300 m juntos, ele pergunta em **Agora**. **Sim** começa a viagem já a bordo, mesmo fora do
+andarem 300 m juntos, ou se a chance de você ter embarcado chegar a 95%, ele pergunta em **Agora**. **Sim** começa a viagem já a bordo, mesmo fora do
 horário do trajeto. **Não** vale por 30 min para aquele ônibus. Só entram os ônibus que o App já acompanha.
 
 O celular pede permissão para ler o GPS na primeira vez que você abre o App fora de casa. Sem ela, e no app do Home Assistant para Android, vale a posição

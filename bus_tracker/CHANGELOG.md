@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.555.0
+
+- **Nome da linha junto do número**, para quem procura pelo nome e não pelo número. O nome fica em destaque e o
+  destino do ônibus vem embaixo, menor. Vale em Agora, ponto, viagem, Trajetos, Linhas, rota, Histórico, Previsão e
+  Compartilhar.
+- No ponto, "Todas as linhas deste ponto" virou uma lista com número e nome.
+- No mapa e nas notificações continua só o número. No mapa, o nome aparece ao tocar no ônibus.
+- O nome vem da lista de linhas que o App já guarda: nenhuma consulta a mais à cidade.
+
+## 0.554.0
+
+- **Ônibus que passa no seu ponto e não aparecia**: em algumas variações da linha, a cidade deixa pontos fora da lista.
+  Agora o App usa o ponto que outra variação da mesma linha tem, se a rota passar a até 15 m dele, no mesmo sentido, com
+  o ponto do lado direito.
+- **Hora certa para quem vem por fora do desenho da rota**: o App calcula pelas ruas o tempo até o ônibus entrar na rota
+  e, depois de medir 3 viagens, usa o tempo delas. Até lá, o cartão diz que a hora é aproximada.
+- Nenhuma consulta a mais à cidade.
+
+## 0.553.0
+
+- **"Você está na 059?" aparece mais cedo**: além dos 300 m andados juntos, a pergunta vem quando a chance de você ter
+  embarcado, calculada pelo seu GPS e pelo do ônibus, chega a 95%. Ajuda quando o celular manda poucas posições. O
+  cartão mostra a chance, e a viagem continua só começando com o seu "Sim".
+- **A viagem não fecha mais com você no ponto**: enquanto você espera, ela segue aberta até 5 h depois do horário. Se
+  você sai do ponto, o app ainda espera 10 min pelo GPS que confirma o embarque, e só então fecha. Fora do ponto,
+  valem os 60 min de antes. Depois deles, o cartão no celular muda no máximo a cada 5 min.
+- **GPS pedido até confirmar**: o app continua pedindo a posição ao celular até a viagem começar, no máximo 3 vezes por hora.
+- **Atividade** mostra se o GPS da tela chegou ao app, foi negado ou não respondeu.
+
 ## 0.550.1
 
 - **"Saia agora" só na hora de sair**, na notificação e na tela. Antes a notificação dizia "agora" até 2 min

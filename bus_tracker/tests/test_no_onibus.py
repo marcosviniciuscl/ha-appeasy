@@ -48,8 +48,9 @@ def primeira(vistas):
 @pytest.mark.parametrize("tela, ate", [(True, 130), (False, 260)])
 def test_pergunta_quando_andam_juntos(mundo, tela, ate):
     m = mundo()
-    s, q = primeira(andar(m, hora(12), 400, lambda s: 4000 + s * MS, tela))
-    assert s is not None and s <= ate
+    vistas = andar(m, hora(12), 400, lambda s: 4000 + s * MS, tela)
+    s, q = next((s, q) for s, q in vistas if q and q["onibus"][0]["metros"])
+    assert s <= ate and primeira(vistas)[0] <= s
     assert q["voltar"] is None and [o["id"] for o in q["onibus"]] == ["b1"]
     assert q["onibus"][0]["desce"] == "P10000" and q["onibus"][0]["metros"] >= 300
     assert not m.motor.rastreios          # perguntar não começa nada
@@ -220,3 +221,69 @@ def test_quem_abriu_a_tela(mundo, monkeypatch):
     finally:
         httpd.shutdown()
         httpd.server_close()
+
+
+def esparso(m, onde, onibus, fixes, seg=400):
+    """Só as posições do HA, nos segundos de `fixes`, como quando o iPhone manda poucas."""
+    vistas, pessoa = [], m.cfg["pessoas"][0]
+
+    def passo(s):
+        m.bus = onibus(s)
+        if any(s - 15 < f <= s for f in fixes):
+            m.pessoa(p(onde(s), 5))
+        vistas.append((s, m.motor.no_onibus.pergunta(pessoa)))
+    ini = hora(12)
+    m.rodar(ini, ini + timedelta(seconds=seg), passo)
+    return vistas
+
+
+def test_pergunta_pela_chance_com_pouco_gps(mundo):
+    """Parado no ponto, o ônibus passa e só chega mais uma posição, a menos de 300 m dali."""
+    m = mundo()
+    s, q = primeira(esparso(m, lambda s: 6000 + max(0, s - 120) * MS, lambda s: {"b1": 6000 + (s - 120) * MS}, [0, 105, 150]))
+    assert s is not None and s <= 200
+    o = q["onibus"][0]
+    assert o["id"] == "b1" and o["metros"] == 0 and 95 <= o["chance"] <= 99
+    assert not m.motor.rastreios
+
+
+def test_chance_com_dois_onibus_deixa_escolher(mundo):
+    m = mundo()
+    s, q = primeira(esparso(m, lambda s: 6000 + max(0, s - 120) * MS,
+                            lambda s: {"b1": 6000 + (s - 120) * MS, "b2": 6030 + (s - 120) * MS}, [0, 105, 150]))
+    assert q and {o["id"] for o in q["onibus"]} == {"b1", "b2"}
+    pessoa = m.cfg["pessoas"][0]
+    m.motor.no_onibus.nao(pessoa, ["b1", "b2"])
+    assert m.motor.no_onibus.pergunta(pessoa) is None
+
+
+@pytest.mark.parametrize("onde", [
+    lambda s: 6000,                                     # ficou no ponto
+    lambda s: 6000 + max(0, s - 120) * 1.3,             # saiu a pé no mesmo rumo
+])
+@pytest.mark.parametrize("fixes", [[0, 105, 150], [0, 60, 105, 150, 210, 270, 330], list(range(0, 400, 15))])
+def test_chance_nao_pergunta_a_toa(mundo, onde, fixes):
+    assert primeira(esparso(mundo(), onde, lambda s: {"b1": 6000 + (s - 120) * MS}, fixes))[1] is None
+
+
+def test_gps_da_tela_vai_para_a_atividade_uma_vez(mundo):
+    m = mundo()
+    m.agora = hora(12)
+    n, pessoa = m.motor.no_onibus, m.cfg["pessoas"][0]
+    for estado in ("ok", "ok", "calado", "ok", "", "inventado"):
+        n.anotar_gps(pessoa, estado)
+    msgs = [x["msg"] for x in m.motor.log if "GPS da tela" in x["msg"]]
+    assert sorted(msgs) == ["GPS da tela de Marcos: chegou ao app",
+                            "GPS da tela de Marcos: o celular não respondeu ao pedido"]
+    m.agora += timedelta(minutes=31)
+    n.anotar_gps(pessoa, "ok")
+    assert len([x for x in m.motor.log if "GPS da tela" in x["msg"]]) == 3
+
+
+def test_chance_com_uma_posicao_so_na_espera(mundo):
+    """O iPhone mandou uma posição ao chegar no ponto e outra 40 min depois, já no ônibus."""
+    m = mundo()
+    sai = 2400
+    s, q = primeira(esparso(m, lambda s: 6000 + max(0, s - sai) * MS,
+                            lambda s: {"b1": 6000 + (s - sai) * MS} if s > sai - 800 else {}, [0, sai + 35], sai + 200))
+    assert s is not None and q["onibus"][0]["chance"] >= 95

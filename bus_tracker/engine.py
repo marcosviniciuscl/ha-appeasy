@@ -12,6 +12,7 @@ from collections import deque
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
+import acesso
 import avisos
 import desvios
 import diario
@@ -40,6 +41,7 @@ VOLTAR_S = 600             # tempo para voltar à viagem depois do "Já desci"
 BORDO_MAX_MIN = 150         # dentro do ônibus
 SUMIDO_S = 180              # ônibus fora da API por menos que isso continua valendo
 CARTOES_POR_HORARIO = 4     # vezes que o cartão pode recomeçar no mesmo horário
+PERGUNTAS_COM_SOM = 4       # "você pegou?" que toca, na mesma viagem; depois a pergunta só fica no cartão
 ALERTAS_POR_HORARIO = 4     # "saia agora" no mesmo horário
 ESPERA_EMBARQUE_S = 360     # ônibus passou com a pessoa no ponto: espera confirmar
 PERGUNTAR_S = 120           # sem confirmação depois disso, a pergunta toca
@@ -47,12 +49,17 @@ SAIR_JA_MIN = 0.5          # "saia agora" só quando faltar isso; a tela segue r
 SAIR_VOLTA_MIN = 6         # depois do "agora", só volta a contar se a saída adiar isso
 SAIR_ANTES_MIN = 10         # começa a acompanhar quando faltar isso para sair
 NO_PONTO_M = 100
+SAIU_PONTO_M = 200          # mais longe que isso saiu do ponto; entre os dois, fica como estava
+SAIU_PONTO_S = 600          # saiu do ponto: ainda espera isto pelo GPS que confirma o embarque
+OUTRO_PONTO_S = 120         # parado noutro ponto por isto, a espera passa a ser nele
+CADENCIA_PONTO_S = 300      # horas de espera não podem gastar a cota de notificações
 MUDOU_S = 90                # previsão mudou menos que isso: não reenvia o cartão
 VEL_MEDIA_KMH = 18.0        # sem ônibus na rua nem tempos aprendidos
 RETOMAR_MAX_S = 3 * 3600    # viagem guardada há mais tempo que isso já acabou
 TENTAR_ENVIO_S = 600        # HA fora do ar: insiste no mesmo aviso por este tempo
 DESTINO_TOL_M = 500         # a linha atende o destino se passar a menos que isso
 LADO_MAX_M = 60             # dois pontos mais perto que isso são os dois lados da rua
+EMPRESTA_M = 15             # a variação passa rente a um ponto que só outra da linha tem
 LADO_MIN_M = 6              # e um está à direita do outro com pelo menos isso
 CHEGADA_M = 200
 PASSOU_M = 60
@@ -148,6 +155,10 @@ def _rumo_mapa(b, rota):
     return None if rumo is None else round(rumo) % 360
 
 
+def _rumo_curto(rota, s):
+    return geo.bearing(rota.ponto_em(max(0, s - 30)), rota.ponto_em(min(rota.comprimento, s + 30)))
+
+
 def _lado_certo(paradas):
     """Troca a parada cadastrada na calçada contrária pela do lado em que o ônibus passa.
 
@@ -155,9 +166,7 @@ def _lado_certo(paradas):
     pela direita: se outra variação que vai no mesmo rumo tem um ponto logo à direita, é nele
     que se espera. `paradas` = [(parada, cod_it, s, s_dest, rota)].
     """
-    def rumo(rota, s):
-        return geo.bearing(rota.ponto_em(max(0, s - 30)), rota.ponto_em(min(rota.comprimento, s + 30)))
-    com_rumo = [(x, rumo(x[4], x[2])) for x in paradas]
+    com_rumo = [(x, _rumo_curto(x[4], x[2])) for x in paradas]
     saida = []
     for x, r in com_rumo:
         p, cod_it, _, s_dest, rota = x
@@ -173,6 +182,37 @@ def _lado_certo(paradas):
         if certa:
             x = (certa, cod_it, rota.projetar((certa["lat"], certa["lon"]))[0], s_dest, rota)
         saida.append(x)
+    return saida
+
+
+def _emprestar(paradas):
+    """Paradas que faltam na lista de uma variação, tiradas de outra da mesma linha.
+
+    A cidade deixa pontos de fora em algumas variações, e o ônibus para neles do mesmo jeito.
+    Vale o ponto a até `EMPRESTA_M` do traçado, à direita dele, com as duas variações no mesmo
+    rumo, antes do destino e sem outra parada da variação a menos de `LADO_MAX_M`. Mesmo
+    formato de `_lado_certo`; devolve só as emprestadas.
+    """
+    its, donos = {}, {}
+    for p, cod_it, s, s_dest, rota in paradas:
+        its.setdefault(cod_it, (rota, s_dest, []))[2].append(p)
+        donos.setdefault(p.get("cod") or (p["lat"], p["lon"]), []).append((p, rota, s))
+    saida = []
+    for cod_it, (rota, s_dest, tem) in its.items():
+        for de in donos.values():
+            p = de[0][0]
+            pos = (p["lat"], p["lon"])
+            if any(geo.haversine(pos, (q["lat"], q["lon"])) <= LADO_MAX_M for q in tem):
+                continue
+            for s, longe in rota.projecoes(pos, EMPRESTA_M):
+                rumo = _rumo_curto(rota, s)
+                # em cima da linha não dá para dizer o lado
+                direita = longe < 1 or math.sin(math.radians(
+                    geo.bearing(rota.ponto_em(s), pos) - rumo)) > 0
+                if s <= s_dest + 50 and direita and any(
+                        geo.diferenca_rumo(rumo, _rumo_curto(r, x)) <= 45 for _, r, x in de):
+                    saida.append((p, cod_it, s, s_dest, rota))
+                    break
     return saida
 
 
@@ -346,6 +386,7 @@ class Motor:
             for sigla, cod_it in lidos:
                 saidas.olhou(sigla, cod_it, local)
         chuva = aprender and self._chovendo(agora)
+        fora = self._por_fora(vistos, agora, aprender)     # pode ir à internet: sem a trava
         with self.lock:
             for vid, (sigla, cod_it, rota, lat, lon, bruto) in vistos.items():
                 antigo = self.onibus.get(vid)
@@ -399,6 +440,9 @@ class Motor:
                     novo["s"] = s
                     novo["offset"] = offset
                     novo["comprimento_rota"] = rota.comprimento
+                    novo["entrou"], novo["acesso"] = fora[vid]
+                    if novo["acesso"]:
+                        novo["s"] = novo["acesso"]["s"]     # onde vai entrar no traçado
                 else:
                     novo["comprimento_rota"] = antigo.get("comprimento_rota") if antigo else None
                 self.onibus[vid] = novo
@@ -414,7 +458,7 @@ class Motor:
                         tempos.esquecer(vid)      # este tempo é do desvio, não do trecho vizinho
                         self._medir_previsao(vid, {**novo, "s": novo["desvio"]["a"]}, rota, agora, local,
                                              chuva, anotar=False)
-                    elif novo["offset"] <= percurso.DESVIO_MAX_M:
+                    elif novo["offset"] <= percurso.DESVIO_MAX_M and not novo["acesso"]:
                         tempos.registrar(vid, sigla, cod_it, novo["s"], agora, self._hora(agora))
                         saidas.registrar(vid, sigla, cod_it, novo["s"], local)
                         self._medir_previsao(vid, novo, rota, agora, local, chuva)
@@ -430,6 +474,7 @@ class Motor:
                 del self.onibus[vid]
                 self._perc_ult.pop(vid, None)
                 tempos.esquecer(vid)
+                acesso.esquecer(vid)
             voltas.varrer(agora)
 
             for vid in [v for v, p in self.trilhas.items()
@@ -448,6 +493,38 @@ class Motor:
                 self.ultimo_ok = self.ultimo_ciclo
         if novos or sumidos:
             self.registrar(f"{len(vistos)} ônibus no mapa ({novos} novo(s), {len(sumidos)} saiu/saíram)")
+
+    def _por_fora(self, vistos, agora, aprender):
+        """{veículo: (já entrou no traçado?, como chega até ele ou None)}. Ver `acesso`."""
+        saida = {}
+        with self.lock:
+            antigos = {vid: dict(b) for vid, b in self.onibus.items() if vid in vistos}
+        for vid, (sigla, cod_it, rota, lat, lon, _) in vistos.items():
+            antigo = antigos.get(vid) or {}
+            mesmo = antigo.get("cod_it") == cod_it
+            if not rota or (mesmo and antigo.get("entrou")):
+                saida[vid] = bool(rota), None
+                continue
+            if not mesmo:
+                acesso.esquecer(vid)
+            pos, rumo = (lat, lon), antigo.get("rumo")
+            if antigo and geo.haversine((antigo["lat"], antigo["lon"]), pos) > 15:
+                rumo = geo.bearing((antigo["lat"], antigo["lon"]), pos)
+            s, longe = rota.projetar(pos)
+            if longe <= acesso.NA_ROTA_M and acesso.no_sentido(rota, s, rumo):
+                if aprender:
+                    acesso.entrou(vid, s, agora)
+                saida[vid] = True, None
+                continue
+            como = None
+            if longe > acesso.FORA_M or (mesmo and antigo.get("acesso")):
+                if aprender:
+                    acesso.registrar(vid, sigla, cod_it, pos, agora)
+                como = acesso.prever(vid, sigla, cod_it, rota, pos, rumo, agora)
+                if como["s"] < tempos.TERMINAL_M:
+                    como = None         # vai para o terminal: a hora é a da saída de lá
+            saida[vid] = False, como
+        return saida
 
     def _ler_itinerario(self, sigla_exib, cod_it, vistos, lidos):
         """Põe em `vistos` os ônibus de um itinerário. False se a cidade não respondeu."""
@@ -663,7 +740,7 @@ class Motor:
                 paradas.append({
                     "cod": p.get("cod"), "nome": p["nome"], "lat": p["lat"], "lon": p["lon"],
                     "cor": p.get("cor"),
-                    "dist_m": round(max(d, 0)) if d is not None else None,
+                    "dist_m": round(max(self._falta_m(b, s_p), 0)) if d is not None else None,
                     "eta_min": round(self._minutos_do_onibus(b, s_bus, s_p), 1) if d is not None else None,
                     "passou": bool(d is not None and d < -40),
                     "s": s_p,
@@ -977,11 +1054,22 @@ class Motor:
         return m / 1000 / vel * 60
 
     def _minutos_do_onibus(self, bus, s, s_alvo, vel_kmh=None):
-        """`_minutos` a partir do ônibus: num desvio confirmado, conta o que falta dele."""
+        """`_minutos` a partir do ônibus: num desvio confirmado, conta o que falta dele.
+
+        Ainda por fora do traçado, conta o tempo até entrar nele.
+        """
+        a = bus.get("acesso")
+        if a and s <= a["s"]:
+            return a["seg"] / 60 + self._minutos(bus, a["s"], s_alvo, vel_kmh)
         d = bus.get("desvio")
         if d and d["resto"] is not None and s_alvo >= d["b"]:
             return d["resto"] / 60 + self._minutos(bus, d["b"], s_alvo, vel_kmh)
         return self._minutos(bus, s, s_alvo, vel_kmh)
+
+    @staticmethod
+    def _falta_m(bus, s_alvo):
+        """Metros do ônibus até `s_alvo`, com o que ele ainda anda por fora do traçado."""
+        return s_alvo - bus["s"] + ((bus.get("acesso") or {}).get("dist") or 0)
 
     @staticmethod
     def _sem_sinal(bus):
@@ -1017,6 +1105,9 @@ class Motor:
         no trecho; previsão da cidade para a parada; velocidade atual.
         """
         s = bus["s"]
+        a = bus.get("acesso")
+        if a:
+            return self._minutos_do_onibus(bus, s, s_alvo), "aprendido" if a["medido"] else "velocidade"
         d = bus.get("desvio")
         if d and d["resto"] is not None and s_alvo >= d["b"]:
             return self._minutos_do_onibus(bus, s, s_alvo), "aprendido"
@@ -1085,6 +1176,12 @@ class Motor:
         passo = max(1, len(pts) // 1500)
         return pts[::passo] + (pts[-1:] if passo > 1 else [])
 
+    def _ate_o_ponto(self, bus, rota, s_alvo):
+        """`_trecho` do ônibus até `s_alvo`, começando pelas ruas se ele ainda vem por fora."""
+        a = bus.get("acesso") or {}
+        return [list(q) for q in a.get("caminho") or []] + self._trecho(
+            bus["linha"], bus["cod_it"], rota, bus["s"], s_alvo)
+
     def _dist_destino(self, pessoa, destino):
         """Distância da pessoa ao ponto de destino (m) ou None se não der."""
         if not pessoa or not destino:
@@ -1120,9 +1217,9 @@ class Motor:
             eta, b["fonte"] = self._eta(b, s_alvo)
             if eta < -SEM_SINAL_FOLGA_MIN:
                 continue  # sem sinal e já devia ter passado
-            b["dist_ponto"] = s_alvo - b["s"]
+            b["dist_ponto"] = self._falta_m(b, s_alvo)
             b["eta_min"], b["atraso_min"] = round(max(0.0, eta), 1), max(0.0, -eta)
-            b["trecho"] = self._trecho(b["linha"], b["cod_it"], rota, b["s"], s_alvo)
+            b["trecho"] = self._ate_o_ponto(b, rota, s_alvo)
             saida.append(b)
         saida.sort(key=lambda x: x["dist_ponto"])
         return saida
@@ -1265,7 +1362,17 @@ class Motor:
                     if not percurso.atende(real, s_p, (p["lat"], p["lon"])):
                         continue  # na prática os ônibus desviam e não passam nela
                     paradas.append((p, cod_it, s_p, s_dest, rota))
-            base = {"ts": agora, "cod_its": its_atuais, "paradas": _lado_certo(paradas)}
+            paradas = _lado_certo(paradas)
+            reais = {}
+            extras = []
+            for x in _emprestar(paradas):
+                p, cod_it, s_p, _, rota = x
+                if cod_it not in reais:
+                    reais[cod_it] = percurso.percurso_real(rota, sigla, cod_it)
+                if percurso.atende(reais[cod_it], s_p, (p["lat"], p["lon"])):
+                    extras.append(x)
+            base = {"ts": agora, "cod_its": its_atuais, "paradas": paradas + extras,
+                    "extras": {(id(x[0]), x[1]) for x in extras}}
             self._cand_cache[chave] = base
             if len(self._cand_cache) > 80:   # limpeza simples
                 for k in sorted(self._cand_cache, key=lambda k: self._cand_cache[k]["ts"])[:20]:
@@ -1278,9 +1385,11 @@ class Motor:
             e = validas.get(k)
             if not e:
                 e = {"parada": p, "dist": geo.haversine(ref, (p["lat"], p["lon"])),
-                     "its": {}, "oficial": True}
+                     "its": {}, "extras": set(), "oficial": True}
                 validas[k] = e
             e["its"][cod_it] = (s_p, s_dest, rota)
+            if (id(p), cod_it) in base["extras"]:
+                e["extras"].add(cod_it)
         return validas, sorted(validas.values(), key=lambda e: e["dist"])
 
     def _melhor_parada(self, opcoes, atual=None):
@@ -1358,7 +1467,9 @@ class Motor:
             if not suas:
                 continue
             base = marcada if marcada in suas else suas[0]
-            consultada = consultada or base
+            # vindo por fora ou num ponto emprestado, a cidade não tem previsão para dar
+            if not b.get("acesso") and b["cod_it"] not in base["extras"]:
+                consultada = consultada or base
             cod = base["parada"].get("cod") if base is consultada else None
             s_base = base["its"][b["cod_it"]][0]
             eta, b["fonte"] = self._eta(b, s_base, cod)
@@ -1379,10 +1490,10 @@ class Motor:
                 continue
             folga, _, c, eta = self._melhor_parada(opcoes, marcada)
             s_p, s_dest, rota = c["its"][b["cod_it"]]
-            b["parada"], b["dist_ponto"] = c["parada"], max(0.0, s_p - b["s"])
+            b["parada"], b["dist_ponto"] = c["parada"], max(0.0, self._falta_m(b, s_p))
             b["tracados"] = [r for _, _, r in c["its"].values()]
             b["eta_min"], b["atraso_min"] = round(max(0.0, eta), 1), max(0.0, -eta)
-            b["trecho"] = self._trecho(sigla, b["cod_it"], rota, b["s"], s_p)
+            b["trecho"] = self._ate_o_ponto(b, rota, s_p)
             b["tempo_viagem_min"] = round(self._minutos(b, s_p, max(s_p, s_dest)), 1)
             resto = geo.haversine(rota.ponto_em(s_dest), destino)
             b["pe_final_min"] = round(self._tempo_pe_min(
@@ -1535,6 +1646,8 @@ class Motor:
         janela = float(self.cfg["ajustes"].get("janela_saida_min", 30))
         prox = self.situacao(t, pessoa)
         alvo_min = prox["alvo_min"]   # minutos até o horário (None = sem horário hoje)
+        if tipo == "chegar" and prox["ativa"] and alvo_min < 0:
+            tipo = "liberado"         # já não chega a tempo, mas segue esperando no ponto
         destino = self._destino_trajeto(t.get("destino") or {}, linhas)
         destino_pos = None
         if destino and destino.get("lat") is not None and destino.get("lon") is not None:
@@ -1603,6 +1716,8 @@ class Motor:
                     "bus": {
                         "id": b["id"], "linha": self.sigla_exib(sigla),
                         "eta_min": eta, "fonte": b.get("fonte"),
+                        # ainda sem viagens medidas até o traçado
+                        "aprox": bool(b.get("acesso") and not b["acesso"]["medido"]),
                         "sem_sinal": self._sem_sinal(b), "atraso_min": b["atraso_min"],
                         "ponto": {k: ponto[k] for k in ("nome", "cod", "lat", "lon",
                                                         "dist_m", "tempo_min")},
@@ -1832,9 +1947,46 @@ class Motor:
         Horários já resolvidos (chegou, parou, recusou) não contam mais.
         """
         aj = self.cfg["ajustes"]
-        return viagem.ocorrencia_atual(
-            t, datetime.now(_tz(aj["fuso"])), float(aj.get("janela_saida_min", 30)),
-            self.encerradas.get(str(t.get("id")), {}))
+        agora, margem = datetime.now(_tz(aj["fuso"])), float(aj.get("janela_saida_min", 30))
+        oc = viagem.ocorrencia_atual(t, agora, margem, self.encerradas.get(str(t.get("id")), {}))
+        if oc and oc[2]:
+            return oc
+        dt = self._segura_no_ponto(t, agora, margem)
+        return (dt, (dt - agora).total_seconds() / 60, True) if dt else oc
+
+    def _segura_no_ponto(self, t, agora, margem):
+        """Horário que já acabou, mas segue valendo porque a pessoa espera no ponto; ou None."""
+        r = self.rastreios.get(str(t.get("id"))) or {}
+        np = r.get("no_ponto")
+        if not np or r.get("a_bordo") or not r.get("horario") \
+                or (np["saiu"] and time.time() - np["saiu"] >= SAIU_PONTO_S):
+            return None
+        return next((dt for dt, ini, fim in
+                     viagem.ocorrencias(t, agora, margem, viagem.NO_PONTO_MAX_MIN)
+                     if dt.timestamp() == r["horario"] and ini <= agora <= fim), None)
+
+    def _anotar_no_ponto(self, pessoa, r, ponto, sit):
+        """Atualiza `r["no_ponto"]`: onde a pessoa espera e quando se soube que ela saiu dali.
+
+        Sem posição nova nada muda: parado, o iPhone fica muitos minutos sem mandar.
+        """
+        fixes = self.fixes.get(pessoa["id"]) or []
+        if sit["ativa"] and sit["dt"]:
+            r["horario"] = sit["dt"].timestamp()
+        if not fixes or not ponto:
+            return
+        f, np, folga = fixes[-1], r.get("no_ponto"), min(fixes[-1].acc or 0, 50)
+        # quem mora ou trabalha ao lado do ponto não está esperando
+        fora = sit["local"] == "dentro" or not self.no_onibus.ler_gps(pessoa)
+        d = geo.haversine((f.lat, f.lon), (np["lat"], np["lon"])) if np else None
+        if np and not fora and d <= NO_PONTO_M + folga:
+            np["saiu"] = None
+            return
+        desde = None if fora else avisos.chegou_ao_ponto(fixes, ponto, NO_PONTO_M)
+        if desde and (not np or time.time() - desde >= OUTRO_PONTO_S):
+            r["no_ponto"] = {"lat": ponto["lat"], "lon": ponto["lon"], "saiu": None}
+        elif np and not np["saiu"] and (fora or d > SAIU_PONTO_M + folga):
+            np["saiu"] = time.time()
 
     def _zona(self, t):
         """(lat, lon, raio, nome) do local de saída do trajeto, ou None."""
@@ -1903,8 +2055,14 @@ class Motor:
                 sit.update(local="fora", ativa=False)    # hoje não foi para lá
         else:
             # sem GPS ou zona: vale só o relógio, com a janela normal
-            sit["ativa"] = ativa and -viagem.LIVRE_DEPOIS_MIN <= alvo <= margem
+            sit["ativa"] = ativa and alvo <= margem and (alvo >= -viagem.LIVRE_DEPOIS_MIN
+                                                         or self._esperando(t))
         return sit
+
+    def _esperando(self, t):
+        aj = self.cfg["ajustes"]
+        return bool(self._segura_no_ponto(t, datetime.now(_tz(aj["fuso"])),
+                                          float(aj.get("janela_saida_min", 30))))
 
     def encerrar_viagem(self, trajeto_id, motivo):
         """Não avisa mais sobre os horários deste trajeto que estão valendo agora."""
@@ -2053,7 +2211,7 @@ class Motor:
         if embarque.anotar(f, fixes, trilhas, est, agora):
             self.registrar(f"Filtro (em teste): {pessoa['nome']} teria embarcado no veículo "
                            f"{est['bus']}, chance de {est['embarcou']:.0%}")
-        if not r.get("a_bordo") and not f["confirmou"]:
+        if not r.get("a_bordo"):      # mesmo com o filtro certo: quem começa a viagem são as regras
             feitos = self._pedidos_gps.get(pessoa["id"]) or []
             if embarque.hora_de_pedir(fixes[-1], trilhas, feitos, agora):
                 self._pedir_gps(pessoa, f)
@@ -2135,7 +2293,9 @@ class Motor:
             # fora do horário não começa nada; o ônibus que já era acompanhado
             # segue até passar, e o embarque ainda pode ser confirmado
             if r and r.get("espera_ate", 0) <= time.time():
-                self.parar_rastreio(chave, "acabou o horário sem embarque confirmado")
+                self.parar_rastreio(chave, "saiu do ponto sem embarque confirmado"
+                                    if (r.get("no_ponto") or {}).get("saiu")
+                                    else "acabou o horário sem embarque confirmado")
             return
         if not r:
             emb = self.detectar_embarque(t, pessoa)
@@ -2161,6 +2321,7 @@ class Motor:
             r = self._comecar_cartao(pessoa, t, info, sit, novo)
             if not r:
                 return
+        self._anotar_no_ponto(pessoa, r, info.get("ponto"), sit)
         self._escolher_onibus(r, info, novo)
         self._mostrar_espera(pessoa, t, r, info, sit)
 
@@ -2478,6 +2639,8 @@ class Motor:
         falta = max(0, round((ref - agora) / 60)) if ref and "{em}" in texto else None
         texto = texto.replace("{em}", f" (em {falta} min)" if falta else "")
         onde = (r.get("ponto") or {}).get("nome")
+        # esperando no ponto há muito tempo: só toca quando o ônibus chega
+        longa = not r.get("a_bordo") and agora - r.get("horario", agora) > viagem.LIVRE_DEPOIS_MIN * 60
         igual = (r.get("fase"), r.get("cartao_bus"), r.get("cartao_ponto")) == \
             (fase, r["bus_id"], onde)
         if igual:
@@ -2489,10 +2652,14 @@ class Motor:
             if falta is not None and r.get("falta") is not None:
                 mudou = mudou or r["falta"] - falta >= (2 if falta <= 10 else 5)
             cadencia = float(self.cfg["ajustes"].get("atualizacao_rastreio_s", 90))
+            if longa:
+                cadencia = max(cadencia, CADENCIA_PONTO_S)
             if not mudou or agora - r["ultimo_push"] < cadencia:
                 return False
         if som is None:
             som = not r.get("fase")
+        if longa and fase not in ("chegando", "pergunta"):
+            som = False
         antes = {k: r.get(k) for k in ("fase", "cartao_bus", "cartao_ponto", "ref",
                                           "ultimo_push", "cartao_sinal", "falta")}
         r.update(fase=fase, cartao_bus=r["bus_id"], cartao_ponto=onde, ref=ref,
@@ -2695,7 +2862,10 @@ class Motor:
         if not r["bus_id"]:
             p = r.get("passou")
             if p and r.get("espera_ate", 0) > time.time() and \
-                    time.time() - p["ts"] - 60 >= PERGUNTAR_S:
+                    time.time() - p["ts"] - 60 >= PERGUNTAR_S and \
+                    (r.get("fase") == "pergunta" or r.get("perguntas", 0) < PERGUNTAS_COM_SOM):
+                if r.get("fase") != "pergunta":
+                    r["perguntas"] = r.get("perguntas", 0) + 1
                 self._perguntar_embarque(pessoa, r, som=True)
             return            # procurando: quem escolhe o ônibus é avaliar_trajetos
         if time.time() - r["bus_ts"] > RASTREIO_MAX_MIN * 60:
@@ -2718,7 +2888,11 @@ class Motor:
             return
         ponto = r["ponto"]
         s_p = rota.projetar((ponto["lat"], ponto["lon"]))[0]
-        falta = s_p - bus["s"]
+        if bus.get("acesso") and bus["s"] > s_p + PASSOU_M:
+            self.registrar(f"Veículo {bus['id']} entra na rota depois do ponto")
+            self._largar_onibus(r)
+            return
+        falta = self._falta_m(bus, s_p)
         pos = self.posicao(pessoa.get("entidade"))
         perto = not pos or geo.haversine(pos, (ponto["lat"], ponto["lon"])) <= 300
         if falta <= -PASSOU_M:
