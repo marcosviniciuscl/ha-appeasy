@@ -601,7 +601,7 @@
   .lados{display:flex;gap:8px;margin:10px 0 2px;flex-wrap:wrap}
   .lado{flex:1 1 140px;display:flex;align-items:center;gap:10px;min-height:52px;padding:7px 11px;text-align:left;
         border:1px solid var(--linha);border-radius:14px;background:var(--card2);cursor:pointer}
-  .lado .ic{color:var(--txt2)} .lado b{display:block;font-size:14px;font-weight:650}
+  .lado .ic{color:var(--txt2)} .lado b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:14px;font-weight:650}
   .lado[aria-pressed="true"]{background:var(--acento-f);border-color:var(--acento);cursor:default}
   .lado[aria-pressed="true"] .ic,.lado[aria-pressed="true"] b{color:var(--acento-t)}
   @media (min-width:900px){ .so-cel{display:none!important} }
@@ -2669,7 +2669,7 @@ function htmlLados(ls){
   if (!ls || ls.length < 2) return "";
   // a mesma ordem dos dois lados, qualquer que seja o aberto
   const ordem = [...ls].sort((a,b)=>a.cods[0].localeCompare(b.cods[0], undefined, {numeric:true}));
-  return `<div class="lados" role="group" aria-label="Sentido">${ordem.map(l=>`<button type="button" class="lado" aria-pressed="${!!l.aberto}"${l.aberto ? "" : ` onclick="trocarLado('${esc(l.cods.join(","))}')"`}>${ic(ICONE_LADO[l.icone]||"home")}<span class="c"><b>${esc(l.destino)}</b><span class="meta">${l.proximo ? `${esc(l.proximo.linha)} em ${Math.max(0, Math.round(l.proximo.eta_min))} min` : l.aberto ? "&nbsp;" : "Toque para ver"}</span></span></button>`).join("")}</div>`;
+  return `<div class="lados" role="group" aria-label="Sentido">${ordem.map(l=>`<button type="button" class="lado" aria-pressed="${!!l.aberto}"${l.aberto ? "" : ` onclick="trocarLado('${esc(l.cods.join(","))}')"`}>${ic(ICONE_LADO[l.icone]||"home")}<span class="c"><b>${esc(nomeBonito(l.destino))}</b><span class="meta">${l.proximo ? `${esc(l.proximo.linha)} em ${Math.max(0, Math.round(l.proximo.eta_min))} min` : l.aberto ? "&nbsp;" : "Toque para ver"}</span></span></button>`).join("")}</div>`;
 }
 function fecharPonto(){
   ladosAntes = null;

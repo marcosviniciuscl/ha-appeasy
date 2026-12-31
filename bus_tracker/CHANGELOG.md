@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.582.0
+
+- **Nome curto nos botões dos dois sentidos.** O botão mostra só o lugar em que as linhas daquele lado terminam, como
+  "Aeroporto" ou "Terminal Central". Antes ele juntava o nome inteiro da última parada com o nome da linha, como "Estr. do
+  Aeroporto - Aeroporto / TAPERA II / TERMINAL CENTRAL - VIA SANTO ANTONIO". Linha que termina numa parada sem nome não
+  entra no botão, porque o nome da linha não diz para que lado o ônibus vai.
+- **O botão aberto mostra o mesmo ônibus que encabeça a lista.** Com dois ônibus quase na mesma hora, ele podia mostrar um
+  e a lista começar pelo outro.
+
 ## 0.581.0
 
 - **O App não manda mais ninguém subir num "PC".** O cadastro de Feira de Santana tem 59 paradas com nome começado em "PC",

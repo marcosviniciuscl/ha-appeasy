@@ -131,3 +131,30 @@ def test_verde_agua_chega_separado_e_o_card_traz_os_dois_sentidos(m, monkeypatch
     r = pontos.ponto(m.motor, ["4000"], *p(4000), "COND. VERDE AGUA (CHEGADA)")
     assert [x["cods"] for x in r["lados"]] == [["4000"], ["9001"]]
     assert r["lados"][0]["nome"] == "COND. VERDE AGUA"
+
+
+@pytest.mark.parametrize("nome, curto", [
+    ("Estr. do Aeroporto - Aeroporto", "Aeroporto"), ("TERMINAL CENTRAL - VIA SANTO ANTONIO", "TERMINAL CENTRAL"),
+    ("R. Papa Joao XXIII, 945 - Chacara Sao Cosme", "Chacara Sao Cosme"), ("R. X, 120", "R. X"),
+    ("TERMINAL CENTRAL (SAIDA)", "TERMINAL CENTRAL")])
+def test_rotulo_curto_do_lugar(nome, curto):
+    assert pontos._curto(nome) == curto
+
+
+def _it(cod_it, fim_nome, cod=4000):
+    return {"sigla": "059", "cod_it": cod_it, "rota": type("R", (), {"comprimento": 9000})(),
+            "paradas": [{"cod": cod, "nome": "COND. VERDE AGUA (CHEGADA)", "s": 100},
+                        {"cod": 1, "nome": fim_nome, "s": 9000}], "destino": "TAPERA II / TERMINAL CENTRAL"}
+
+
+def test_botao_usa_a_ultima_parada_e_nunca_o_nome_da_linha():
+    passam = [(_it(1, "Estr. do Aeroporto - Aeroporto"), 100, 4000, False), (_it(2, "unnamed road"), 100, 4000, False)]
+    assert pontos._rotulo(passam) == "Aeroporto"
+    assert pontos.icone(pontos._rotulo(passam)) == "aviao"
+
+
+def test_botao_aberto_mostra_o_onibus_que_encabeca_a_lista():
+    o = lambda linha, eta: {"linha": linha, "eta_min": eta, "termina": False, "no_terminal": False}  # noqa: E731
+    lista = [o("059", 49.4), o("085", 49.1)]          # destaque primeiro, como na tela
+    assert pontos._proximo(lista, True)["linha"] == "059"
+    assert pontos._proximo(lista)["linha"] == "085"

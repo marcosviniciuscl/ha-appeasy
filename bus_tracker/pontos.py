@@ -595,12 +595,29 @@ def _do_outro_lado(cods, lat, lon, nome, linhas):
     return outros
 
 
+def _curto(nome):
+    """O lugar de um nome de parada, para caber no botão: "Estr. do Aeroporto - Aeroporto" vira "Aeroporto",
+    "TERMINAL CENTRAL - VIA SANTO ANTONIO" vira "TERMINAL CENTRAL", "R. X, 120" vira "R. X"."""
+    n = re.sub(r"\s*-?\s*\bvia\b.*$", "", _nome(nome), flags=re.I).strip(" -")
+    if " - " in n:
+        n = n.rsplit(" - ", 1)[1]
+    return n.split(",")[0].strip()
+
+
 def _rotulo(passam):
-    """O destino do letreiro que mais se repete no lado; dois, se as linhas vão a lugares diferentes."""
+    """O lugar em que terminam os itinerários do lado; dois, se vão a lugares diferentes.
+
+    Vem do nome da última parada (`_curto`), nunca do nome da linha: "TAPERA II / TERMINAL CENTRAL" não diz
+    para que lado o ônibus vai. Itinerário que termina numa parada sem nome não conta.
+    """
     conta = {}
     for li, _, _, fim in passam:
-        if not fim:
-            conta[li["destino"]] = conta.get(li["destino"], 0) + 1
+        nome = _nome(li["paradas"][-1]["nome"]) if li["paradas"] else ""
+        if fim or not nome or nome.lower().startswith("unnamed"):
+            continue
+        k = _curto(nome)
+        if k:
+            conta[k] = conta.get(k, 0) + 1
     return " / ".join(sorted(conta, key=lambda x: -conta[x])[:2])
 
 
@@ -611,13 +628,14 @@ def _a_frente(passam):
             continue
         p = next((p for p in li["paradas"] if p["s"] >= s + A_FRENTE_M and not _endereco(p["nome"])), None)
         if p:
-            return _nome(p["nome"])
+            return _curto(p["nome"])
     return ""
 
 
-def _proximo(lista):
-    o = min((o for o in lista if o["eta_min"] is not None and not o["termina"] and not o["no_terminal"]),
-            key=lambda o: o["eta_min"], default=None)
+def _proximo(lista, na_ordem=False):
+    """O primeiro ônibus que dá para pegar. `na_ordem`: a lista já vem na ordem da tela (destaque primeiro)."""
+    pegaveis = [o for o in lista if o["eta_min"] is not None and not o["termina"] and not o["no_terminal"]]
+    o = (pegaveis[0] if pegaveis else None) if na_ordem else min(pegaveis, key=lambda o: o["eta_min"], default=None)
     return {"linha": o["linha"], "eta_min": o["eta_min"]} if o else None
 
 
@@ -654,7 +672,8 @@ def lados(motor, cods, lat, lon, nome, linhas, vindo, pid=None):
         passam = _passam(todas, set(x["cods"]))
         x["_passam"] = passam
         x["destino"] = _rotulo(passam)
-        x["proximo"] = _proximo(vindo if x["aberto"] else _ao_vivo(motor, passam))
+        # o aberto mostra o mesmo ônibus que encabeça a lista; o fechado, o primeiro ao vivo
+        x["proximo"] = _proximo(vindo, True) if x["aberto"] else _proximo(_ao_vivo(motor, passam))
     if len({x["destino"] for x in lista}) < len(lista):        # linha circular: mesmo letreiro dos dois lados
         for x in lista:
             x["destino"] = _a_frente(x["_passam"]) or x["destino"]
@@ -695,7 +714,8 @@ def ponto(motor, cods, lat, lon, nome, pid=None):
     todos = vindo + ([destaque] if destaque else [])
     depois = _depois(motor, passam, todos, _agora(motor))
     # o tocado já tem o nome sem "(SAIDA)" e "(CHEGADA)" quando vem da lista; os outros lados, não
-    sentidos = _seguro(lados, motor, cods, lat, lon, nome, minhas, todos, pid, padrao=[])
+    sentidos = _seguro(lados, motor, cods, lat, lon, nome, minhas, ([destaque] if destaque else []) + vindo, pid,
+                       padrao=[])
     return {"ok": True, "cods": cods, "nome": nome, "lat": lat, "lon": lon, "pe": pe,
             "lados": sentidos,
             "idade_s": None if idade is None else round(idade), "pos": pos,
