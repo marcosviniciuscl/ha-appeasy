@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.585.0
+
+- **Embarque provisório.** Quando o ônibus chega ao ponto (até 60 m) com você nele (até 100 m), o App assume na hora que
+  você subiu: "Você deve estar na 059. Confirmando pelo GPS". Também vale se você sair do ponto em ritmo de veículo, na
+  direção da rota, com o ônibus a até 2 min dali. Enquanto confirma, ele não manda correr nem troca de ponto ou de ônibus.
+- **Confirma com uma posição só**, se ela mostrar você a 15 km/h ou mais, junto do ônibus, na mesma direção e a pelo menos
+  50 m do ponto, mais o erro do GPS. As outras regras e o "Peguei" continuam valendo. O celular recebe um pedido silencioso
+  de posição após 45 s e 2,5 min, no máximo 3 por hora. Sem confirmação em 2 min, a pergunta toca uma vez.
+- **Desfaz** com o "Não peguei", se o ônibus já estiver a 300 m e uma posição nova mostrar você no ponto, ou se você
+  estiver a mais de 300 m dele. Sem prova em 6 min, volta a procurar.
+- O ônibus que acabou de chegar ao ponto não volta a ser "o próximo" por 30 min, mesmo que a cidade repita a posição.
+
 ## 0.584.0
 
 - **Todas as listas de escolha com o mesmo visual e busca.** No celular, a lista sobe de baixo, com título e opções grandes;

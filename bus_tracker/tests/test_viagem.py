@@ -1016,7 +1016,8 @@ def so_ate_passar(m):
 def test_pergunta_se_pegou_e_toca_uma_vez(mundo):
     m = mundo()
     m.rodar(hora(6, 20), hora(6, 32), so_ate_passar(m))
-    perg = [d for _, d in m.avisos() if "Você pegou?" in d["message"]]
+    perg = [d for _, d in m.avisos() if d["data"]["actions"][0]["title"] == "Peguei"]
+    assert ["deve estar" in d["message"] for d in perg] == [True, False]
     assert [a["title"] for a in perg[0]["data"]["actions"]] == ["Peguei", "Não peguei"]
     assert [d["data"]["push"].get("sound") != "none" for d in perg] == [False, True]
 

@@ -17,6 +17,7 @@ guia a pessoa até descer. O comportamento para o usuário está em `DOCS.md`.
 | `no_onibus.py` | Com a tela aberta, pergunta se a pessoa está num ônibus e começa a viagem pelo "Sim" |
 | `semgps.py` | Ônibus sem GPS confirmado pela pessoa: o "talvez passe" e o dia que não conta como falta (`/data/semgps.json`) |
 | `outro.py` | Pessoa em outro transporte (van, carona): quando entra, quando sai e a chegada pelo ritmo do GPS |
+| `provisorio.py` | Embarque provisório: quando assumir que a pessoa subiu, confirmar com uma posição e desfazer |
 | `rotina.py` | Reconhece as viagens de ônibus no histórico do GPS, aprende as linhas e sugere o trajeto (`/data/rotina.json`) |
 | `caminhada.py` | Metros que faltam a pé e ritmo, pelo contador de passos (`/data/caminhadas.json`) |
 | `entidades.py` | Quatro sensores por pessoa no HA, com a resposta pronta; só lê o que `_avaliar` calculou |

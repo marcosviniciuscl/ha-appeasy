@@ -26,6 +26,7 @@ import no_onibus
 from outro import OutroTransporte
 import percurso
 import previsoes
+import provisorio
 import rotas as rotas_ruas
 import rotina
 import saidas
@@ -49,6 +50,7 @@ CARTOES_POR_HORARIO = 4     # vezes que o cartão pode recomeçar no mesmo horá
 PERGUNTAS_COM_SOM = 4       # "você pegou?" que toca, na mesma viagem; depois a pergunta só fica no cartão
 ALERTAS_POR_HORARIO = 4     # "saia agora" no mesmo horário
 ESPERA_EMBARQUE_S = 360     # ônibus passou com a pessoa no ponto: espera confirmar
+JA_PASSOU_S = 1800          # por este tempo, o ônibus que já chegou ao ponto não é "o próximo"
 PERGUNTAR_S = 120           # sem confirmação depois disso, a pergunta toca
 SAIR_JA_MIN = 0.5          # "saia agora" só quando faltar isso; a tela segue r["sair"]
 SAIR_VOLTA_MIN = 6         # depois do "agora", só volta a contar se a saída adiar isso
@@ -182,6 +184,7 @@ class Motor:
         self.infos = {}           # trajeto_id -> {"ts", "info"} a última conta, para `entidades`
         self._saidas_pe = {}      # pessoa_id -> posição de onde a caminhada começou
         self.fixes = {}           # pessoa_id -> [viagem.Fix] posições recebidas
+        self._repetida = {}       # pessoa -> (ts, lat, lon) da última vez que o celular repetiu a posição
         self.trilhas = {}         # veículo -> [(ts, lat, lon)] últimos 30 min
         self.encerradas = {}      # trajeto_id -> {horário: ts} viagens já resolvidas
         self._inicios = {}        # (trajeto_id, horário) -> cartões iniciados
@@ -2083,6 +2086,8 @@ class Motor:
             fixes = self.fixes.setdefault(pessoa["id"], [])
             if lat is not None and lon is not None and idade is not None:
                 vel = viagem.numero(a.get("speed"))      # m/s, só no device_tracker
+                if fixes and (lat, lon) == (fixes[-1].lat, fixes[-1].lon):
+                    self._repetida[pessoa["id"]] = (time.time() - idade, lat, lon)
                 viagem.guardar_fix(fixes, viagem.Fix(
                     round(time.time() - idade, 1), lat, lon,
                     viagem.numero(a.get("gps_accuracy")),
@@ -2152,8 +2157,11 @@ class Motor:
         Se a cidade parou de atualizar o ônibus, vale ela ter seguido pela rota dele."""
         r = self.rastreios.get(str(t.get("id"))) or {}
         p = r.get("passou")
-        return bool(p and p["bus_id"] == bus_id and 0 < fix.ts - p["ts"] < 900
-                    and geo.haversine((fix.lat, fix.lon), (p["lat"], p["lon"])) >= 300
+        if not p or p["bus_id"] != bus_id or not 0 < fix.ts - p["ts"] < 900:
+            return False
+        if provisorio.uma_posicao(fix, trilha, (p["lat"], p["lon"])):
+            return True
+        return bool(geo.haversine((fix.lat, fix.lon), (p["lat"], p["lon"])) >= 300
                     and (viagem.junto(trilha, fix) or viagem.onibus_sem_sinal(trilha, fix, rota)))
 
     def _filtro_em_paralelo(self, t, pessoa, r):
@@ -2182,7 +2190,9 @@ class Motor:
             self.outro.conferir(pessoa, r, fixes, trilhas, hist)
         if not r.get("a_bordo") and not r.get("outro"):      # mesmo com o filtro certo: quem começa a viagem são as regras
             feitos = self._pedidos_gps.get(pessoa["id"]) or []
-            if embarque.hora_de_pedir(fixes[-1], trilhas, feitos, agora):
+            duvida = r.get("espera_ate", 0) > agora and r.get("passou")
+            if embarque.hora_de_conferir(duvida["desde"], feitos, agora) if duvida and "desde" in duvida \
+                    else embarque.hora_de_pedir(fixes[-1], trilhas, feitos, agora):
                 self._pedir_gps(pessoa, f)
 
     def _pedir_gps(self, pessoa, f):
@@ -2272,7 +2282,7 @@ class Motor:
             if emb:
                 self.marcar_embarque(t, pessoa, emb)
                 return
-        elif r.get("espera_ate", 0) > time.time():
+        elif r.get("espera_ate", 0) > time.time() or self._saiu_no_onibus(pessoa, r):
             return
         info = self.calcular_trajeto(t)
         if not info:
@@ -2302,6 +2312,9 @@ class Motor:
         bus = next((b for b in info["onibus"] if b["id"] == info.get("avisar_id")), None)
         if not bus or not sit["ativa"] or bus["id"] in (r or {}).get("pulados", []):
             return None
+        p = (r or {}).get("passou")
+        if p and p["bus_id"] == bus["id"] and time.time() - p["ts"] < JA_PASSOU_S:
+            return None       # já esteve no ponto; a cidade pode estar repetindo a posição dele
         if info["tipo_horario"] == "chegar" and info["alvo_min"] - bus["chega_min"] > \
                 float(self.cfg["ajustes"].get("janela_saida_min", 30)):
             return None       # chegaria cedo demais; um próximo deve servir melhor
@@ -2630,7 +2643,7 @@ class Motor:
                 return False
         if som is None:
             som = not r.get("fase")
-        if longa and fase not in ("chegando", "pergunta"):
+        if longa and fase not in ("chegando", "pergunta", "passou"):
             som = False
         antes = {k: r.get(k) for k in ("fase", "cartao_bus", "cartao_ponto", "ref",
                                           "ultimo_push", "cartao_sinal", "falta")}
@@ -2840,8 +2853,10 @@ class Motor:
                     self.fixes.get(pessoa["id"]) or [], r["ponto"], NO_PONTO_M, saiu))
         if not r["bus_id"]:
             p = r.get("passou")
+            if p and r.get("espera_ate", 0) > time.time() and self._nao_embarcou(pessoa, r):
+                return
             if p and r.get("espera_ate", 0) > time.time() and \
-                    time.time() - p["ts"] - 60 >= PERGUNTAR_S and \
+                    time.time() - p.get("desde", p["ts"] + 60) >= PERGUNTAR_S and \
                     (r.get("fase") == "pergunta" or r.get("perguntas", 0) < PERGUNTAS_COM_SOM):
                 if r.get("fase") != "pergunta":
                     r["perguntas"] = r.get("perguntas", 0) + 1
@@ -2871,20 +2886,24 @@ class Motor:
             self.registrar(f"Veículo {bus['id']} entra na rota depois do ponto")
             self._largar_onibus(r)
             return
+        if self._saiu_no_onibus(pessoa, r):
+            return
         falta = self._falta_m(bus, s_p)
         pos = self.posicao(pessoa.get("entidade"))
         perto = not pos or geo.haversine(pos, (ponto["lat"], ponto["lon"])) <= 300
+        fixes = self.fixes.get(pessoa["id"]) or []
         if falta <= -PASSOU_M:
             # passou do ponto. Se a pessoa estava lá, deve ter embarcado: segura
             # o próximo aviso até o GPS do celular confirmar
-            self._anotar_passagem(r, bus["id"], bus["cod_it"], bus["linha"])
-            self._largar_onibus(r)
             if perto:
-                r["espera_ate"] = time.time() + ESPERA_EMBARQUE_S
-                r["passou"] = {"bus_id": bus["id"], "ts": time.time() - 60,
-                               "lat": ponto["lat"], "lon": ponto["lon"],
-                               "linha": bus["linha"], "cod_it": bus["cod_it"]}
-                self._perguntar_embarque(pessoa, r)
+                self._embarque_provisorio(pessoa, r, bus, time.time() - 60)
+            else:
+                self._anotar_passagem(r, bus["id"], bus["cod_it"], bus["linha"])
+                self._largar_onibus(r)
+        elif abs(falta) <= PASSOU_M and bus["s"] >= tempos.TERMINAL_M and fixes \
+                and provisorio.no_ponto(fixes[-1], (ponto["lat"], ponto["lon"])):
+            # chegou ao ponto com a pessoa lá: não espera a cidade mostrar que ele já saiu
+            self._embarque_provisorio(pessoa, r, bus, time.time())
         elif falta <= CHEGADA_M and perto and not r.get("avisou_chegou"):
             ok = self._cartao(pessoa, r, "chegando", f"A {bus['linha']} está chegando ao "
                               f"ponto, a {_fmt_dist(max(falta, 0))}.", som=True)
@@ -2896,11 +2915,77 @@ class Motor:
             r["perdido"] = {"linha": bus["linha"], "desde": bus["pos_ts"]}
             self._largar_onibus(r)
 
-    def _perguntar_embarque(self, pessoa, r, som=False):
+    def _embarque_provisorio(self, pessoa, r, bus, ts):
+        """O ônibus chegou ao ponto com a pessoa nele: assume que ela subiu, até confirmar ou desfazer.
+
+        `ts`: desde quando uma posição do celular já pode ser de dentro do ônibus.
+        """
+        ponto, agora = r["ponto"], time.time()
+        som = not r.get("avisou_chegou") and agora - ts < 5       # o "está chegando" não chegou a tocar
+        self._anotar_passagem(r, bus["id"], bus["cod_it"], bus["linha"])
+        self._largar_onibus(r)
+        with self.lock:
+            r["espera_ate"] = agora + ESPERA_EMBARQUE_S
+            r["passou"] = {"bus_id": bus["id"], "ts": ts, "desde": agora,
+                           "lat": ponto["lat"], "lon": ponto["lon"],
+                           "linha": bus["linha"], "cod_it": bus["cod_it"]}
+        self.registrar(f"A {bus['linha']} (veículo {bus['id']}) chegou ao ponto de {pessoa['nome']}: "
+                       "embarque provisório")
+        self._perguntar_embarque(pessoa, r, som=som, assumido=True)
+
+    def _saiu_no_onibus(self, pessoa, r):
+        """A pessoa deixou o ponto em ritmo de veículo com o ônibus quase nele? Começa o provisório.
+
+        A posição da cidade atrasa: o celular pode mostrar a saída antes do ônibus.
+        """
+        ponto = r.get("ponto")
+        if not r.get("bus_id") or not ponto or r.get("a_bordo") or r.get("outro"):
+            return False
+        fixes, pos = self.atualizar_gps(pessoa), (ponto["lat"], ponto["lon"])
+        with self.lock:
+            bus = dict(self.onibus.get(r["bus_id"]) or {})
+        if not fixes or provisorio.no_ponto(fixes[-1], pos) or bus.get("s") is None:
+            return False
+        try:
+            rota = api.rota_do_itinerario(bus["cod_it"])
+        except Exception:
+            rota = None
+        if not rota or not provisorio.saiu_em_veiculo(
+                fixes, pos, rota, time.time(), self._repetida.get(pessoa["id"])):
+            return False
+        s_p = desvios.onde_para(voltas.chave(bus["linha"], bus["cod_it"]), rota, pos)
+        if self._falta_m(bus, s_p) > PASSOU_M and \
+                self._eta(bus, s_p, ponto.get("cod"))[0] > provisorio.SAIU_MIN_ONIBUS:
+            return False
+        # a posição que mostrou a saída já é de dentro do ônibus
+        self._embarque_provisorio(pessoa, r, bus, fixes[-1].ts - 1)
+        return True
+
+    def _nao_embarcou(self, pessoa, r):
+        """Desfaz o provisório se o GPS provar que ela não está no ônibus."""
+        p, f = r["passou"], r.get("filtro") or {}
+        with self.lock:
+            trilha = list(self.trilhas.get(p["bus_id"]) or [])
+        # a mesma posição só vale como nova se for a resposta a um pedido
+        _, idade = self.posicao_com_idade(pessoa.get("entidade"))
+        lida = None if idade is None else time.time() - idade
+        pedido = (f.get("pedidos") or [[None]])[-1][0]
+        motivo = provisorio.nao_embarcou(self.fixes.get(pessoa["id"]) or [], trilha, p,
+                                         lida if lida and pedido and lida >= pedido - 2 else None)
+        if not motivo:
+            return False
+        self.registrar(f"{pessoa['nome']} {motivo}: não pegou a {p['linha']}; procurando o próximo")
+        with self.lock:
+            r["pulados"].append(p["bus_id"])
+            r.update(espera_ate=0, passou=None)
+        return True
+
+    def _perguntar_embarque(self, pessoa, r, som=False, assumido=False):
         """"Você pegou?" no cartão. Responder é opcional: o GPS continua valendo."""
-        k = r["chave"]
-        self._cartao(pessoa, r, "pergunta" if som else "passou",
-                     f"A {r['passou']['linha']} passou no ponto. Você pegou? Toque para responder.", som=som,
+        k, linha = r["chave"], r["passou"]["linha"]
+        self._cartao(pessoa, r, "passou" if assumido else "pergunta",
+                     f"A {linha} chegou ao ponto. Você deve estar nela, confirmando pelo GPS." if assumido else
+                     f"A {linha} passou no ponto. Você pegou? Toque para responder.", som=som,
                      acoes=[(f"PEGUEI|{k}", "Peguei"), (f"NAOPEGUEI|{k}", "Não peguei")])
 
     def responder_embarque(self, chave, pegou):
