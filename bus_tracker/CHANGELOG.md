@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.579.0
+
+- **Os dois lados do ponto no mesmo card.** Em pontos como o Cond. Verde Água, que têm uma parada de cada lado da rua, o
+  card mostra um botão para cada sentido, com o destino do letreiro e um ícone, e um toque troca de lado. Antes só aparecia
+  o lado que você tocou no mapa.
+- **Como o App acha o outro lado**: mesmo nome (sem "(SAIDA)" e "(CHEGADA)", acentos e abreviações) a até 150 m, ou a mesma
+  rua a até 40 m quando o nome é só o endereço, e algum ônibus de cada lado andando em sentido contrário. Sem o traçado de
+  um dos lados, vale só "(SAIDA)" de um e "(CHEGADA)" do outro. No mesmo sentido, fica a parada mais perto; num cruzamento,
+  até três sentidos.
+- **O ícone sai do destino**: avião para aeroporto; terminal para terminal, estação, rodoviária e integração; saúde para
+  hospital, UPA e policlínica; estudo para UEFS, universidade, faculdade, campus e IFBA; compras para shopping, mercado e
+  Centro de Abastecimento; prédio para centro; casa para o resto. Vale o primeiro que bater, nessa ordem.
+- **Que lado abre**: o último que você escolheu nas últimas 6 horas, neste aparelho. Sem isso, o lado em que um trajeto seu
+  embarca, ou o contrário daquele em que ele desce. Senão, o lado que você tocou.
+- **Consultas à cidade**: uma busca de paradas em volta do ponto, no primeiro toque, guardada por 7 dias. O par achado fica
+  guardado por um dia. O botão do outro lado mostra só o ônibus que o App já acompanha ao vivo; a previsão da cidade daquele
+  lado só é pedida quando você toca nele.
+
 ## 0.578.0
 
 - **Simular uma viagem com um ônibus que já passou.** Ligue **Mais > Modo desenvolvedor** (vem desligado) e abra **Simular

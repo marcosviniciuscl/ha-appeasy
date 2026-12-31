@@ -27,7 +27,7 @@ guia a pessoa até descer. O comportamento para o usuário está em `DOCS.md`.
 | `tracado.py` | A rota encaixada nas ruas, só para o desenho (`/data/guardado/ruas`) |
 | `aprendizado.py` | Junta tudo para Linhas > Memória; só lê |
 | `calcadas.py` | As paradas de cada variação na calçada certa, quando a cidade cadastra as do sentido contrário |
-| `pontos.py` | Pontos perto da pessoa e o que vem em cada um; não avisa nada |
+| `pontos.py` | Pontos perto da pessoa, o que vem em cada um e os dois lados da rua; não avisa nada |
 | `planejador.py` | Rota até um lugar, com a confiança de cada parte; não avisa nem cria viagem |
 | `inicio.py` | Primeiro uso: o que já vem preenchido, as linhas da casa ao destino e o trajeto sem linha (`completar`) |
 | `lugares.py` | Destinos: zonas do HA, pontos e endereço (Nominatim, só a pedido) |
@@ -233,6 +233,10 @@ segundo detecta embarque, passagem no ponto e chegada.
     pasta temporária e nunca recebe o token do HA. Função nova que fala com o HA ou com a cidade precisa de resposta em
     `simulador.py`. Arquivo novo do aprendizado entra em `main.carregar_dados`. Na tela, "agora" é `agoraSrv()`, nunca
     `Date.now()`, e o roxo (`--sim`) só existe na simulação.
+59. Os dois lados do ponto saem de `pontos.lados`, só na hora do toque: a busca em volta do ponto (`cidade.perto`, guardada)
+    é a única consulta, e o lado fechado nunca pergunta previsão à cidade. O par exige rumo oposto (`calcadas.RUMO_OPOSTO`)
+    ou, sem traçado, "(SAIDA)" e "(CHEGADA)"; mesmo nome no mesmo sentido não é par. A escolha do lado é de cada aparelho
+    (`bt_lados` no `localStorage`, 6 h) e o ícone vem de `pontos.ICONES`, a mesma tabela do `CHANGELOG`.
 
 ## Testar
 

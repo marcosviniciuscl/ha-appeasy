@@ -597,6 +597,13 @@
   .mudar{background:none;border:0;padding:8px 6px;margin:-8px 0;color:var(--acento-t);font-weight:600;cursor:pointer}
   .pt-ac{color:var(--txt)} [aria-expanded="true"] .ir{transform:rotate(90deg)}
   .chips .pt-l{min-height:32px}
+  /* os dois lados do ponto: um botão por sentido, com o destino e o ícone dele */
+  .lados{display:flex;gap:8px;margin:10px 0 2px;flex-wrap:wrap}
+  .lado{flex:1 1 140px;display:flex;align-items:center;gap:10px;min-height:52px;padding:7px 11px;text-align:left;
+        border:1px solid var(--linha);border-radius:14px;background:var(--card2);cursor:pointer}
+  .lado .ic{color:var(--txt2)} .lado b{display:block;font-size:14px;font-weight:650}
+  .lado[aria-pressed="true"]{background:var(--acento-f);border-color:var(--acento);cursor:default}
+  .lado[aria-pressed="true"] .ic,.lado[aria-pressed="true"] b{color:var(--acento-t)}
   @media (min-width:900px){ .so-cel{display:none!important} }
 
   /* ---------- primeiro uso ---------- */
@@ -705,6 +712,9 @@
   <symbol id="ic-car" viewBox="0 0 24 24"><path d="M5 11l1.5-4.5h11L19 11m-1.5 5a1.5 1.5 0 0 1-1.5-1.5 1.5 1.5 0 0 1 1.5-1.5 1.5 1.5 0 0 1 1.5 1.5 1.5 1.5 0 0 1-1.5 1.5m-11 0A1.5 1.5 0 0 1 5 14.500 1.5 1.5 0 0 1 6.500 13 1.5 1.5 0 0 1 8 14.500 1.5 1.5 0 0 1 6.500 16M18.920 6c-.200-.580-.760-1-1.420-1h-11c-.660 0-1.220.420-1.420 1L3 12v8a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-1h12v1a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-8l-2.080-6z"/></symbol>
   <symbol id="ic-walk" viewBox="0 0 24 24"><path d="M14.12,10H19V8.2H15.38L13.38,4.87C13.08,4.37 12.54,4.03 11.92,4.03C11.74,4.03 11.58,4.06 11.42,4.11L6,5.8V11H7.8V7.33L9.91,6.67L6,22H7.8L10.67,13.89L13,17V22H14.8V15.59L12.31,11.05L13.04,8.18M12,4.5A2,2 0 0,0 14,2.5A2,2 0 0,0 12,0.5A2,2 0 0,0 10,2.5A2,2 0 0,0 12,4.5Z"/></symbol>
   <symbol id="ic-clock" viewBox="0 0 24 24"><path d="M12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12.5,7V12.25L17,14.92L16.25,16.15L11,13V7H12.5Z"/></symbol>
+  <symbol id="ic-aviao" viewBox="0 0 24 24"><path d="M20.56,3.91C21.15,4.5 21.15,5.45 20.56,6.03L16.67,9.92L18.79,19.11L17.38,20.53L13.5,13.1L9.6,17L9.96,19.47L8.89,20.53L7.13,17.35L3.94,15.58L5,14.5L7.5,14.87L11.37,11L3.94,7.09L5.36,5.68L14.55,7.8L18.44,3.91C19,3.33 20,3.33 20.56,3.91Z"/></symbol>
+  <symbol id="ic-saude" viewBox="0 0 24 24"><path d="M19,3H5C3.89,3 3,3.89 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V5C21,3.89 20.1,3 19,3M18,14H14V18H10V14H6V10H10V6H14V10H18V14Z"/></symbol>
+  <symbol id="ic-compras" viewBox="0 0 24 24"><path d="M19,6H17A5,5 0 0,0 12,1A5,5 0 0,0 7,6H5C3.89,6 3,6.89 3,8V20A2,2 0 0,0 5,22H19A2,2 0 0,0 21,20V8C21,6.89 20.1,6 19,6M12,3A3,3 0 0,1 15,6H9A3,3 0 0,1 12,3Z"/></symbol>
   <symbol id="ic-home" viewBox="0 0 24 24"><path d="M10,20V14H14V20H19V12H22L12,3L2,12H5V20H10Z"/></symbol>
   <symbol id="ic-wheel" viewBox="0 0 24 24"><path d="M14 16L15.32 17.76C14.32 19.68 12.31 21 10 21C6.69 21 4 18.31 4 15C4 12.57 5.46 10.5 7.55 9.55L7.76 11.72C6.71 12.44 6 13.63 6 15C6 17.21 7.79 19 10 19C11.86 19 13.41 17.72 13.86 16H14M19.55 16.11L18.3 16.73L15.5 13H10.91L10.71 11H14V9H10.5L10.2 6C11.21 5.88 12 5.04 12 4C12 2.9 11.11 2 10 2S8 2.9 8 4C8 4.03 8 4.07 8 4.1H8L9.1 15H14.5L17.7 19.27L20.45 17.9L19.55 16.11Z"/></symbol>
   <symbol id="ic-search" viewBox="0 0 24 24"><path d="M9.5,3A6.5,6.5 0 0,1 16,9.5C16,11.11 15.41,12.59 14.44,13.73L14.71,14H15.5L20.5,19L19,20.5L14,15.5V14.71L13.73,14.44C12.59,15.41 11.11,16 9.5,16A6.5,6.5 0 0,1 3,9.5A6.5,6.5 0 0,1 9.5,3M9.5,5C7,5 5,7 5,9.5C5,12 7,14 9.5,14C12,14 14,12 14,9.5C14,7 12,5 9.5,5Z"/></symbol>
@@ -963,6 +973,7 @@ let editandoPessoa = null;
 let paradasSelList = [], paradasSelLinha = "";
 let rotaSelMarkers = [], focoParadaMk = null;
 let pontosLayer, pontosD = null, pontoSel = null, pontoD = null;   // lista, ponto aberto e o que vem nele
+let ladosAntes = null;      // os sentidos do ponto, enquanto o outro lado carrega
 let pontosCentro = null, pontosMin = false, pontosSeq = 0, pontosVez = 0;
 let pontosPessoa = "", pontosErro = false, pontosTodos = false, pontosOutros = [];
 let paradasLayer, areaD = [], areaChave = null, areaTimer = null, mapaMexido = false;
@@ -2592,6 +2603,7 @@ async function carregarPontos(){
     if (seq !== pontosSeq) return;            // chegou depois de uma escolha mais nova
     if (sel) pontoD = d; else pontosD = d;
     pontosErro = false;
+    if (sel && ladoInicial(d)) return;      // abriu no outro lado: ele carrega e desenha
   } catch(e){
     if (seq !== pontosSeq) return;
     pontosErro = true;
@@ -2610,8 +2622,9 @@ function atualizarPontos(){
 function abrirPonto(p){
   if (rotaDest) sairDaRota(true);
   if (onibusSel) limparSelecao();
-  pontoSel = {cods:p.cods, nome:p.nome, lat:p.lat, lon:p.lon, tempo_min:p.pe ? p.pe.min : p.tempo_min};
+  pontoSel = {cods:p.cods, nome:p.nome, lat:p.lat, lon:p.lon, tempo_min:p.pe ? p.pe.min : p.tempo_min, lado:!!p.lado};
   pontoD = null;
+  if (!p.lado) ladosAntes = null;
   pontosMin = false;
   const el = painelPontos();
   if (painelMinimizado(el)) restaurarPainel(el); else abrirPainel(el);
@@ -2620,7 +2633,46 @@ function abrirPonto(p){
   if (mapaD) desenharMapa();
   carregarPontos().then(enquadrarPonto);
 }
+/* os dois lados do ponto: abre no último sentido escolhido neste aparelho (6 h) ou no que o trajeto pede */
+const LADO_H = 6, ICONE_LADO = {aviao:"aviao", terminal:"bus", saude:"saude", estudo:"learn", compras:"compras", centro:"cid", bairro:"home"};
+const chaveLados = ls => ls.flatMap(l=>l.cods).sort().join(",");
+function lerLados(){
+  try { return JSON.parse(localStorage.getItem("bt_lados")||"{}") || {}; } catch(e){ return {}; }
+}
+function ladoGuardado(ls){
+  const g = lerLados()[chaveLados(ls)];
+  return g && agoraSrv()*1000 - g.em < LADO_H*3600e3 ? ls.find(l=>l.cods.join(",") === g.cods) : null;
+}
+function guardarLado(ls, l){
+  const t = lerLados();
+  const agora = agoraSrv()*1000;
+  t[chaveLados(ls)] = {cods:l.cods.join(","), em:agora};
+  for (const k of Object.keys(t)) if (!(agora - (t[k]||{}).em < LADO_H*3600e3)) delete t[k];
+  try { localStorage.setItem("bt_lados", JSON.stringify(t)); } catch(e){}
+}
+function trocarLado(cods, guardar=true){
+  const ls = (pontoD && pontoD.ok && pontoD.lados) || ladosAntes, l = ls && ls.find(x=>x.cods.join(",") === cods);
+  if (!l) return;
+  if (guardar) guardarLado(ls, l);
+  ladosAntes = ls.map(x=>({...x, aberto: x === l}));
+  abrirPonto({cods:l.cods, nome:l.nome, lat:l.lat, lon:l.lon, lado:true});
+}
+function ladoInicial(d){
+  // só no toque no mapa ou na lista: depois de trocar, vale o que a pessoa escolheu
+  if (!d || !d.ok || (d.lados||[]).length < 2 || pontoSel.lado) return false;
+  const l = ladoGuardado(d.lados) || d.lados.find(x=>x.sugerido);
+  if (!l || l.aberto) return false;
+  trocarLado(l.cods.join(","), false);
+  return true;
+}
+function htmlLados(ls){
+  if (!ls || ls.length < 2) return "";
+  // a mesma ordem dos dois lados, qualquer que seja o aberto
+  const ordem = [...ls].sort((a,b)=>a.cods[0].localeCompare(b.cods[0], undefined, {numeric:true}));
+  return `<div class="lados" role="group" aria-label="Sentido">${ordem.map(l=>`<button type="button" class="lado" aria-pressed="${!!l.aberto}"${l.aberto ? "" : ` onclick="trocarLado('${esc(l.cods.join(","))}')"`}>${ic(ICONE_LADO[l.icone]||"home")}<span class="c"><b>${esc(l.destino)}</b><span class="meta">${l.proximo ? `${esc(l.proximo.linha)} em ${Math.max(0, Math.round(l.proximo.eta_min))} min` : l.aberto ? "&nbsp;" : "Toque para ver"}</span></span></button>`).join("")}</div>`;
+}
 function fecharPonto(){
+  ladosAntes = null;
   pontoSel = pontoD = null;
   painelPontos().scrollTop = 0;
   viagemVista = "";
@@ -2856,8 +2908,9 @@ function htmlPonto(){
   const sub = pontosErro ? "Não deu para carregar. Tento de novo em instantes." : !d ? "Vendo o que vem…" : !d.ok ? "Não deu para carregar agora"
     : pe ? (pe.no_ponto ? "Você está neste ponto" : `${Math.max(1,Math.round(pe.min))} min a pé, ${fmtDist(pe.dist_m)}`)
     : d.pos ? "Longe de você" : "Sem a sua posição";
+  const ls = d && d.ok ? d.lados : !d ? ladosAntes : null, dois = (ls||[]).length > 1;
   const topo = `<div class="lh" style="align-items:flex-start"><button class="btn-x v" type="button" title="Voltar" onclick="fecharPonto()">${ic("vo")}</button>
-    <div class="c"><div class="st">${esc(ruaComNumero(pontoSel.nome))}</div><div class="meta">${sub}</div></div></div>`;
+    <div class="c"><div class="st">${esc(ruaComNumero(dois ? ls[0].nome : pontoSel.nome))}</div><div class="meta">${sub}</div></div></div>${htmlLados(ls)}`;
   if (!d) return topo + (pontosErro ? "" : ESQUELETO);
   if (!d.ok) return topo;
   const linhas = d.acompanhadas.join(", "), vindo = [...(d.destaque ? [d.destaque] : []), ...d.vindo];
