@@ -9,15 +9,9 @@ from datetime import datetime, timezone
 
 import pytest
 
-import cidade
-import clima
-import geo
-import ha
-import inicio
-import lugares
-import siumobile as api
-import store
-import webapp
+from app.base import clima, geo, ha, siumobile as api, store
+from app.memoria import cidade
+from app.painel import inicio, lugares, webapp
 from test_viagem import Mundo, p
 
 FEIRA = (-12.26, -38.96)

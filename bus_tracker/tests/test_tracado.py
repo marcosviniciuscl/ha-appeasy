@@ -5,12 +5,8 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import desvios
-import geo
-import guardado
-import percurso
-import rotas
-import tracado
+from app.base import geo, guardado, rotas
+from app.memoria import desvios, percurso, tracado
 
 M = 1 / 111320.0
 

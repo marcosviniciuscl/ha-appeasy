@@ -2,9 +2,9 @@
 
 import pytest
 
-import cidade
-import pontos
-import siumobile as api
+from app.base import siumobile as api
+from app.memoria import cidade
+from app.painel import pontos
 from test_viagem import Mundo, hora, p
 
 

@@ -4,10 +4,9 @@ import json
 
 import pytest
 
-import acesso
-import engine
-import geo
-import rotas
+from app.base import geo, rotas
+from app.memoria import acesso
+from app.motor import engine
 from test_viagem import hora, livre, mundo, p, trajeto_no_mapa  # noqa: F401
 
 ROTA = geo.Rota([p(m) for m in range(0, 12001, 200)])       # sul-norte

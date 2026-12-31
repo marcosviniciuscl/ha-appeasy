@@ -11,9 +11,9 @@ import urllib.request
 
 import pytest
 
-import ha
-import semgps
-import webapp
+from app.base import ha
+from app.memoria import semgps
+from app.painel import webapp
 from test_viagem import Mundo, hora, p, so_ate_passar, viagem_completa
 
 

@@ -4,9 +4,9 @@ import json
 
 import pytest
 
-import embarque
+from app.viagem import embarque
 from test_viagem import Mundo, circulando, hora, p, viagem_completa
-from viagem import Fix
+from app.viagem.viagem import Fix
 
 V = 25 / 3.6
 

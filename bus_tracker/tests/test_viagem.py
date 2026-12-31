@@ -11,20 +11,11 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import desvios
-import diario
-import embarque
-import engine
-import geo
-import ha
-import percurso
-import previsoes
-import saidas
-import siumobile as api
-import store
-import tempos
-import viagem
-import voltas
+from app.base import geo, ha, siumobile as api, store
+from app.memoria import desvios, percurso, saidas, tempos, voltas
+from app.motor import engine
+from app.rede import previsoes
+from app.viagem import diario, embarque, viagem
 
 TZ = ZoneInfo("America/Bahia")
 GRAU_M = 111195.0
@@ -1162,7 +1153,7 @@ def test_resposta_pelo_mapa_vale_como_a_da_notificacao(mundo):
     import json
     import threading
     import urllib.request
-    import webapp
+    from app.painel import webapp
     m = mundo()
     m.rodar(hora(6, 20), hora(6, 28), so_ate_passar(m))
     httpd = webapp.criar(m.motor, 0)
@@ -1179,8 +1170,7 @@ def test_resposta_pelo_mapa_vale_como_a_da_notificacao(mundo):
 
 def test_ciclo_mede_a_previsao_e_o_modelo_aprovado_muda_a_chegada(monkeypatch):
     """O modelo só mexe na chegada depois de aprovado; antes, a conta fica igual."""
-    import modelos
-    import previsoes
+    from app.rede import modelos, previsoes
     previsoes.limpar()
     modelos.limpar()
     monkeypatch.setattr(previsoes, "_gravar", lambda a: None)

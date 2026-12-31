@@ -4,7 +4,7 @@ from datetime import timedelta
 
 import pytest
 
-import embarque
+from app.viagem import embarque
 from test_viagem import Mundo, hora, p
 
 MS = 25 / 3.6

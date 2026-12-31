@@ -2,11 +2,9 @@
 
 import pytest
 
-import cidade
-import consultas
-import planejador
-import pontos
-import siumobile as api
+from app.base import consultas, siumobile as api
+from app.memoria import cidade
+from app.painel import planejador, pontos
 from test_cidade import cid                 # noqa: F401
 from test_pontos import m, no_ponto         # noqa: F401
 from test_viagem import p

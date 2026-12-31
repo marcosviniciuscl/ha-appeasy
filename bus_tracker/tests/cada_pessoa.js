@@ -1,6 +1,6 @@
 /* Roda a escolha da viagem de web/index.html: a de outra pessoa nunca abre sozinha. */
 const fs = require("fs"), assert = require("assert");
-const html = fs.readFileSync(__dirname+"/../web/index.html", "utf8");
+const html = fs.readFileSync(__dirname+"/../app/painel/web/index.html", "utf8");
 const pega = (de, ate) => { const i = html.indexOf(de), f = html.indexOf(ate, i); assert(i > 0 && f > i, de); return html.slice(i, f); };
 const fonte = pega("const euId = ", "function abrirViagem") + pega("const quemE = ", "/* a viagem de outra pessoa");
 

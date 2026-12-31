@@ -4,8 +4,7 @@ from datetime import timedelta
 
 import pytest
 
-import entidades
-import rotina
+from app.viagem import entidades, rotina
 from test_viagem import Mundo, hora, p
 
 MS = 30 / 3.6

@@ -1,6 +1,6 @@
 /* Roda o menuHA de web/index.html contra uma imitação do painel do HA (ha-panel-app.ts). */
 const fs = require("fs"), assert = require("assert");
-const html = fs.readFileSync(__dirname+"/../web/index.html", "utf8");
+const html = fs.readFileSync(__dirname+"/../app/painel/web/index.html", "utf8");
 const fonte = html.slice(html.indexOf("const menuHA = {"), html.indexOf('window.addEventListener("message", e=>menuHA'));
 
 function abre({estreito=false, guardado={}, dentro=true, responde=true, semMemoria=false}={}){

@@ -6,12 +6,8 @@ from datetime import timedelta
 
 import pytest
 
-import cidade
-import consultas
-import guardado
-import rotas
-import saidas
-import siumobile as api
+from app.base import consultas, guardado, rotas, siumobile as api
+from app.memoria import cidade, saidas
 from test_viagem import dias_uteis_antes, hora, mundo, p         # noqa: F401
 
 

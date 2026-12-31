@@ -2,12 +2,8 @@
 
 import pytest
 
-import consultas
-import engine
-import geo
-import rotas
-import siumobile as api
-import vias
+from app.base import consultas, geo, rotas, siumobile as api, vias
+from app.motor import engine
 from test_viagem import Mundo, cartoes, hora, p
 
 

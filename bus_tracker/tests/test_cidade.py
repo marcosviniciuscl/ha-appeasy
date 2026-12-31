@@ -5,11 +5,9 @@ import time
 
 import pytest
 
-import cidade
-import geo
-import lugares
-import planejador
-import siumobile as api
+from app.base import geo, siumobile as api
+from app.memoria import cidade
+from app.painel import lugares, planejador
 from test_pontos import m           # noqa: F401
 from test_viagem import p
 

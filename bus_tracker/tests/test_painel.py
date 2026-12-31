@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import pytest
 
-import webapp
+from app.painel import webapp
 
 
 class Motor:
@@ -38,7 +38,7 @@ def test_pagina_e_dados_informam_a_mesma_versao():
 
 
 def test_desenho_do_onibus_so_aceita_os_que_existem():
-    import store
+    from app.base import store
 
     class Salva(Motor):
         cfg = store._padroes()
@@ -70,8 +70,8 @@ def test_desenho_do_onibus_so_aceita_os_que_existem():
 
 
 def test_foto_da_pessoa_vem_do_home_assistant(monkeypatch):
-    import engine
-    import ha
+    from app.base import ha
+    from app.motor import engine
     foto, pedidos = "/api/image/serve/abc123/512x512", []
 
     class Resposta:

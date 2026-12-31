@@ -2,9 +2,8 @@
 
 import pytest
 
-import geo
-import planejador
-import siumobile as api
+from app.base import geo, siumobile as api
+from app.painel import planejador
 from test_pontos import dias_uteis, m, olhar, viagem_as      # noqa: F401
 from test_viagem import p
 

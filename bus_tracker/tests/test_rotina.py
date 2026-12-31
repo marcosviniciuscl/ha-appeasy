@@ -10,14 +10,10 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import compartilhar
-import geo
-import ha
-import rotina
-import store
-import tempos
-import voltas
-import webapp
+from app.base import geo, ha, store
+from app.memoria import compartilhar, tempos, voltas
+from app.painel import webapp
+from app.viagem import rotina
 
 TZ = timezone(timedelta(hours=-3))
 SEG = datetime(2026, 3, 2, tzinfo=TZ)          # segunda, sem feriado na semana

@@ -2,11 +2,9 @@
 
 import pytest
 
-import calcadas
-import inicio
-import planejador
-import pontos
-import siumobile as api
+from app.base import siumobile as api
+from app.memoria import calcadas
+from app.painel import inicio, planejador, pontos
 from test_viagem import Mundo, hora, p
 
 PC = {"cod": 5504, "nome": "PC VIADUTO", "lat": p(4400)[0], "lon": p(0, 20)[1]}     # a 20 m do traçado

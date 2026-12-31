@@ -2,11 +2,9 @@
 
 import pytest
 
-import calcadas
-import geo
-import planejador
-import pontos
-import siumobile as api
+from app.base import geo, siumobile as api
+from app.memoria import calcadas
+from app.painel import planejador, pontos
 from test_pontos import m, no_ponto  # noqa: F401
 from test_viagem import p
 

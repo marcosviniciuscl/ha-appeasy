@@ -10,17 +10,9 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import aprendizado
-import desvios
-import engine
-import geo
-import percurso
-import rotas
-import saidas
-import siumobile as api
-import store
-import tempos
-import voltas
+from app.base import geo, rotas, siumobile as api, store
+from app.memoria import aprendizado, desvios, percurso, saidas, tempos, voltas
+from app.motor import engine
 
 TZ = ZoneInfo("America/Bahia")
 GRAU_M = 111195.0

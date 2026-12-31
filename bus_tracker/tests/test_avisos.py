@@ -5,12 +5,10 @@ from datetime import datetime, timedelta
 
 import pytest
 
-import avisos
-import diario
-import ha
-import siumobile as api
-import voltas
-import webapp
+from app.base import ha, siumobile as api
+from app.memoria import voltas
+from app.painel import webapp
+from app.viagem import avisos, diario
 from test_pontos import dias_uteis, olhar, viagem_as
 from test_viagem import (TZ, Mundo, circulando, hora, ida_do_trabalho, livre, p, tocar,
                          tocaram, viagem_completa)
@@ -149,7 +147,7 @@ def test_duas_linhas_na_viagem_inteira(mundo, monkeypatch):
         {"numVeicGestor": pos[c][0], "lat": p(m.bus[c])[0], "long": 0.0, "flagAnimacao": "true"}]
         if c in m.bus else [])
     tempo = {"1": 300.0, "2": 90.0}          # segundos por km
-    monkeypatch.setattr("tempos.segundos", lambda li, it, a, b, h: (b - a) / 1000 * tempo[str(li).lstrip("0")])
+    monkeypatch.setattr("app.memoria.tempos.segundos", lambda li, it, a, b, h: (b - a) / 1000 * tempo[str(li).lstrip("0")])
     m.bus = {7: 100, 8: 100}                 # 001: passa 19,5 min; 002: 5,9 min... 002 atrasada
     monkeypatch.setattr(m.motor, "_eta", lambda b, s, c=None: ((14.0 if b["linha"] == "001" else 20.0), "aprendido"))
     m.rodar(hora(16), hora(17, 31), lambda s: None)
