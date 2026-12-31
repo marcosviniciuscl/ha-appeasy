@@ -947,13 +947,16 @@ class Handler(BaseHTTPRequestHandler):
         }
 
 
+def _web(nome):
+    with open(os.path.join(DIR_WEB, nome), "rb") as f:
+        return f.read()
+
+
 def painel():
-    """(conteúdo, versão) do index.html; a versão muda junto com ele e com o rede.js, que ele carrega."""
-    dados = []
-    for nome in ("index.html", "rede.js"):
-        with open(os.path.join(DIR_WEB, nome), "rb") as f:
-            dados.append(f.read())
-    return dados[0], hashlib.sha256(b"".join(dados)).hexdigest()[:12]
+    """(página, versão). A página é o index.html com cada `/*junta:arquivo*/` trocado pelo arquivo; a versão
+    muda junto com ela e com o rede.js, que ela carrega."""
+    pagina = re.sub(rb"/\*junta:([\w./]+)\*/\n", lambda m: _web(m.group(1).decode()), _web("index.html"))
+    return pagina, hashlib.sha256(pagina + _web("rede.js")).hexdigest()[:12]
 
 
 def criar(motor, porta, escutador=None, host="0.0.0.0", classe=Handler):

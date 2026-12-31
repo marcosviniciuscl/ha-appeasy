@@ -1,7 +1,7 @@
-/* Roda a escolha da viagem de web/index.html: a de outra pessoa nunca abre sozinha. */
+/* Roda a escolha da viagem de web/js/viagem.js: a de outra pessoa nunca abre sozinha. */
 const fs = require("fs"), assert = require("assert");
-const html = fs.readFileSync(__dirname+"/../app/painel/web/index.html", "utf8");
-const pega = (de, ate) => { const i = html.indexOf(de), f = html.indexOf(ate, i); assert(i > 0 && f > i, de); return html.slice(i, f); };
+const js = fs.readFileSync(__dirname+"/../app/painel/web/js/viagem.js", "utf8");
+const pega = (de, ate) => { const i = js.indexOf(de), f = js.indexOf(ate, i); assert(i > 0 && f > i, de); return js.slice(i, f); };
 const fonte = pega("const euId = ", "function abrirViagem") + pega("const quemE = ", "/* a viagem de outra pessoa");
 
 function tela(eu, donos, toque=null){

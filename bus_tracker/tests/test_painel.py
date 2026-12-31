@@ -34,6 +34,11 @@ def test_pagina_e_dados_informam_a_mesma_versao():
         httpd.shutdown()
         httpd.server_close()
     assert "__PAINEL__" not in html
+    assert "/*junta:" not in html
+    for pasta, _, nomes in os.walk(os.path.join(webapp.DIR_WEB, "js")):      # nenhuma parte ficou de fora
+        for nome in nomes:
+            with open(os.path.join(pasta, nome), encoding="utf-8") as f:
+                assert f.read().replace("__PAINEL__", dados["painel"]) in html, nome
     assert f'const PAINEL = "{dados["painel"]}"' in html
 
 
