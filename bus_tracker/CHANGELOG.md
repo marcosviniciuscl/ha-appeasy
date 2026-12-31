@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.585.0
+
+- **Nada muda no uso.** Só a organização do código: os arquivos ficam em `app/`, numa pasta por assunto (motor, viagem,
+  memória, rede neural, painel, base e simulador).
+- O painel foi dividido em estilo e 11 arquivos de tela, e o motor em 8 arquivos. O servidor junta o painel ao entregar: a
+  página é a mesma de antes, byte a byte.
+- O que o App aprendeu continua em `/data`, nos mesmos arquivos.
+
 ## 0.584.0
 
 - **Todas as listas de escolha com o mesmo visual e busca.** No celular, a lista sobe de baixo, com título e opções grandes;
