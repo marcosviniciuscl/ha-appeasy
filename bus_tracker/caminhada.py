@@ -139,13 +139,14 @@ def saiu(pid, lugar, ts):
 
 
 def chegou(pid, cod, ts, reta_m, guardar=True):
-    """A pessoa chegou ao ponto: fecha a caminhada e a guarda, se foi mesmo a pé."""
+    """A pessoa chegou a um ponto: guarda a caminhada até ele, uma vez por saída, se foi mesmo a pé."""
     with _lock:
         p = _de(pid)
         s, am = p["saida"], p["amostras"]
-        if not s or not am or ts <= s["ts"]:
+        # a saída continua valendo: a pessoa pode só estar passando por este ponto a caminho de outro
+        if not s or not am or ts <= s["ts"] or str(cod) in s.get("passou", []):
             return None
-        p["saida"] = None
+        s.setdefault("passou", []).append(str(cod))
         m = _total_em(am, ts) - s["m"]
         # o fim é quando chegou, não quando o GPS contou que ela já estava lá parada
         fim = next((x[0] for x in am if x[0] > s["ts"] and x[1] >= s["m"] + m - CHEGOU_M), ts)

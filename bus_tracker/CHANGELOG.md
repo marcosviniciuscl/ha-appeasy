@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.585.0
+
+- **Caminhada que não era gravada**: passar perto de um ponto no meio do caminho encerrava a conta dos passos ali, e a
+  caminhada até o seu ponto não era aprendida. Agora o App grava a distância até cada ponto por onde você passa.
+
 ## 0.584.0
 
 - **Todas as listas de escolha com o mesmo visual e busca.** No celular, a lista sobe de baixo, com título e opções grandes;

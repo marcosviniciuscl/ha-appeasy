@@ -256,6 +256,18 @@ def test_parado_vale_o_ritmo_de_costume():
     assert caminhada.ritmo("x", 300, 1.0) == (1.0, False)
 
 
+def test_passar_por_outro_ponto_nao_encerra_a_caminhada():
+    """Volta de 30/12: um ponto a uns 100 m do dele fechou a caminhada, e a até o dele não foi gravada."""
+    contar([(t, 1.1 * t) for t in range(0, 1201, 30)])
+    caminhada.saiu("x", "zone.trabalho", 0)
+    assert caminhada.chegou("x", "meio", 1000, 900)["m"] == 1100
+    assert caminhada.chegou("x", "meio", 1030, 900) is None         # ainda perto do mesmo ponto
+    assert caminhada.chegou("x", "dele", 1200, 1000)["m"] == 1320
+    assert [c["cod"] for c in caminhada._pessoas["x"]["feitas"]] == ["meio", "dele"]
+    caminhada.saiu("x", "zone.trabalho", 1201)                      # nova saída, nova conta
+    assert "passou" not in caminhada._pessoas["x"]["saida"]
+
+
 def test_de_carro_nao_vira_caminhada():
     contar([(0, 0), (600, 120)])
     caminhada.saiu("x", "casa", 0)
