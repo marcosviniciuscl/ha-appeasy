@@ -44,7 +44,7 @@ def teresina(monkeypatch):
 @pytest.mark.parametrize("chave", list(api.CIDADES))
 def test_cidade_completa(chave):
     info = api.CIDADES[chave]
-    assert set(info) == {"nome", "base", "praca", "pacote", "fuso", "centro"}
+    assert set(info) - {"controle"} == {"nome", "base", "praca", "pacote", "fuso", "centro"}
     assert info["base"].endswith("/rest/ws")
     ZoneInfo(info["fuso"])
 

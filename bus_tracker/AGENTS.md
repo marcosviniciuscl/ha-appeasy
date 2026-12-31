@@ -238,6 +238,9 @@ segundo detecta embarque, passagem no ponto e chegada.
     ou "(SAIDA)" e "(CHEGADA)"; mesmo nome no mesmo sentido não é par. Nenhuma tela junta paradas (pedido do dono):
     `_por_codigo` só tira a repetida, e chegada e saída do mesmo lugar viram botões no card. A escolha do lado é de cada aparelho
     (`bt_lados` no `localStorage`, 6 h) e o ícone vem de `pontos.ICONES`, a mesma tabela do `CHANGELOG`.
+60. Onde o App manda subir sai de `calcadas.para_embarcar`: ponto de controle ("PC ...", `api.ponto_de_controle`, padrão por
+    cidade em `CIDADES`) só entra sem parada comum a até `CONTROLE_M` na mesma rota. Distância ao traçado não acha esse erro:
+    a do viaduto fica a 20 m dele. Não esconda a parada nem a junte com outra; a escolhida à mão vale sempre.
 
 ## Testar
 

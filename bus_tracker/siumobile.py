@@ -44,6 +44,8 @@ CIDADES = {
         "pacote": "com.tacom.siumobilefsa",
         "fuso": "America/Bahia",
         "centro": [-12.2664, -38.9663],
+        # "PC ..." parece ser ponto de controle da operação, não placa (`calcadas.para_embarcar`)
+        "controle": r"PC\d*\b",
     },
     "belo_horizonte": {
         "nome": "Belo Horizonte (MG)",
@@ -143,6 +145,12 @@ def cidade_atual():
         "pacote": _estado["pacote"],
         "centro": info.get("centro") or _estado.get("centro"),
     }
+
+
+def ponto_de_controle(nome):
+    """O nome é de um ponto de controle da operação? Cada cidade diz como os chama; sem isso, nenhum é."""
+    padrao = CIDADES.get(_estado["cidade"], {}).get("controle")
+    return bool(padrao and re.match(padrao, str(nome or "").strip(), re.I))
 
 
 def fuso_da_cidade(cidade=None):

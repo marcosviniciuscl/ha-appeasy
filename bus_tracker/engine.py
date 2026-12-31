@@ -969,7 +969,7 @@ class Motor:
                     })
                 s += passo_m
         achadas.sort(key=lambda x: x["dist_pessoa"])
-        return achadas
+        return [x for x in achadas if not api.ponto_de_controle(x["nome"])] or achadas
 
     # ------------------------------------------------------------- previsão
     def fuso(self):
@@ -1302,7 +1302,8 @@ class Motor:
 
         Só usa paradas de verdade (onde o ônibus para). Devolve
         (validas, ordenadas) — `ordenadas` por distância em linha reta; cada item
-        tem 'parada', 'dist', 'its' (s por itinerário) e 'oficial'.
+        tem 'parada', 'dist', 'its' (s por itinerário), 'oficial' e 'sobe', falso no
+        ponto de controle que só vale se a pessoa o escolher (`calcadas.para_embarcar`).
 
         As paradas e o traçado (que **não mudam com frequência**) ficam em cache
         por destino; só a distância até a pessoa é recalculada a cada chamada.
@@ -1326,12 +1327,11 @@ class Motor:
                 if off_dest > DESTINO_TOL_M:
                     continue  # esta direção não passa no destino
                 real = percurso.percurso_real(rota, sigla, cod_it)
-                for p in calcadas.lista(sigla, cod_it) or ():
-                    if p["s"] > s_dest + 50:
-                        continue  # parada depois do destino: sentido errado
-                    if not percurso.atende(real, p["s"], (p["lat"], p["lon"])):
-                        continue  # na prática os ônibus desviam e não passam nela
-                    paradas.append((p, cod_it, p["s"], s_dest, rota))
+                # fora a que vem depois do destino (sentido errado) e a de onde os ônibus desviam
+                servem = [p for p in calcadas.lista(sigla, cod_it) or () if p["s"] <= s_dest + 50
+                          and percurso.atende(real, p["s"], (p["lat"], p["lon"]))]
+                sobe = {id(p) for p in calcadas.para_embarcar(servem)}
+                paradas += [(p, cod_it, p["s"], s_dest, rota, id(p) in sobe) for p in servem]
             base = {"ts": agora, "cod_its": its_atuais, "paradas": paradas}
             self._cand_cache[chave] = base
             if len(self._cand_cache) > 80:   # limpeza simples
@@ -1340,13 +1340,14 @@ class Motor:
 
         # monta os candidatos com a distância para a posição ATUAL da pessoa
         validas = {}
-        for p, cod_it, s_p, s_dest, rota in base["paradas"]:
+        for p, cod_it, s_p, s_dest, rota, sobe in base["paradas"]:
             k = p.get("cod") or (round(p["lat"], 5), round(p["lon"], 5))
             e = validas.get(k)
             if not e:
                 e = {"parada": p, "dist": geo.haversine(ref, (p["lat"], p["lon"])),
-                     "its": {}, "extras": {}, "oficial": True}
+                     "its": {}, "extras": {}, "oficial": True, "sobe": False}
                 validas[k] = e
+            e["sobe"] = e["sobe"] or sobe
             e["its"][cod_it] = (s_p, s_dest, rota)
             if "cod_cidade" in p:       # a cidade responde pela parada do cadastro, se for ao lado
                 e["extras"][cod_it] = p["cod_cidade"] if abs(p["cidade_m"]) <= calcadas.LADO_MAX_M else None
@@ -1397,6 +1398,8 @@ class Motor:
 
         fixa = perto_de(ponto_fixo, 80) if ponto_fixo and ponto_fixo.get("lat") is not None \
             else None
+        # escolhido à mão vale qualquer um; sozinho, o App não manda a um ponto de controle
+        ordenadas = [c for c in ordenadas if c["sobe"]] or ordenadas
         do_cartao = perto_de(atual[1], 5) if atual else None
         # o roteador só é consultado para as até 6 mais próximas em linha reta
         perto = [fixa] if fixa else \

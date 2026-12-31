@@ -8,6 +8,7 @@ prevista também aparece, sem hora inventada. Só lê: não avisa nem cria viage
 import time
 from datetime import datetime, timedelta
 
+import calcadas
 import chance
 import cidade
 import geo
@@ -157,7 +158,8 @@ class _Plano:
             fim = li["rota"].comprimento - pontos.FIM_M
             k = li["cod_it"]
             for lugar, onde in ((self.origem, sobe), (self.destino, desce)):
-                onde[k] = [(p, self._pe_min(lugar, (p["lat"], p["lon"]))) for p in li["paradas"]
+                onde[k] = [(p, self._pe_min(lugar, (p["lat"], p["lon"])))
+                           for p in (li["paradas"] if onde is desce else calcadas.para_embarcar(li["paradas"]))
                            if geo.haversine(lugar, (p["lat"], p["lon"])) <= A_PE_M
                            and (onde is desce or p["s"] <= fim)]
         return sobe, desce
@@ -181,7 +183,7 @@ class _Plano:
             fins = desce[li["cod_it"]]
             if not fins:
                 continue
-            for y in li["paradas"]:
+            for y in calcadas.para_embarcar(li["paradas"]):
                 resto = min(((pb + self._seg(b["s"] - y["s"]), b) for b, pb in fins
                              if b["s"] - y["s"] > 300), key=lambda x: x[0], default=None)
                 if resto:
