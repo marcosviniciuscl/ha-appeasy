@@ -149,7 +149,7 @@ const RedeTela = (()=>{
     if (!S.nota){ cx.innerHTML = `<div class="card"><h2>Nenhuma previsão gravada ainda</h2><p class="m">O app anota sozinho o que prevê para cada ônibus na rua e quanto ele levou de verdade. A primeira aparece aqui em alguns minutos.</p></div>`; return; }
     const lista = N.recentes.includes(S.nota) ? N.recentes : [S.nota, ...N.recentes], t = R.treinada;
     cx.innerHTML = `<div class="nn-gr d"><div class="nn-col">
-      <div class="card"><select id="nn-qual" aria-label="Previsão mostrada">${lista.map((n, i)=>`<option value="${i}"${n===S.nota ? " selected" : ""}>${esc(nomeNota(n))}</option>`).join("")}</select><div id="nn-hero"></div></div>
+      <div class="card"><select id="nn-qual" aria-label="Previsão mostrada">${lista.map((n, i)=>`<option value="${i}" data-t="${esc(nomeK(n.k))}" data-sub="${esc(`${dia(n.ts)} ${fmtHora(n.ts)} · ${n1(n.m/1000)} km`)}"${n===S.nota ? " selected" : ""}>${esc(nomeNota(n))}</option>`).join("")}</select><div id="nn-hero"></div></div>
       <div class="card" id="nn-junta"></div></div>
       <div class="card"><h2>${t ? "O que ela levou em conta" : "O que ela vai levar em conta"}</h2><p class="m">${t ? "Abra uma informação e arraste para ver a resposta mudar." : `As ${G.length} informações de cada previsão. Abra uma para ver o que o app já gravou dela.`}</p>
       ${t ? leg([MAIS, "Demora mais"], [MENOS, "Demora menos"]) : ""}<div>${G.map(g=>`<div class="nn-ft" data-g="${g.id}"><button type="button" data-a="abre" data-v="${g.id}" aria-expanded="${S.abre===g.id}"><span class="n"><b>${g.t}</b><span class="val"></span></span><span class="nn-dv"></span><span class="v"></span><span class="s"></span></button>${S.abre===g.id ? `<div class="nn-dn"></div>` : ""}</div>`).join("")}</div>

@@ -461,16 +461,49 @@
   .aberta #busca-lista{opacity:1;transform:none;transition-delay:.08s}
   .escolheu :is(#bs-atalhos,input){opacity:0}
   @media (prefers-reduced-motion: reduce){ *{animation:none!important;transition:none!important} }
-  /* dropdown próprio (o <select> nativo fica invisível por cima; as opções
-     abrem numa lista dentro da tela, legível no tema escuro e no WebView) */
+  /* select próprio: o <select> nativo fica escondido por baixo e continua sendo quem a tela lê. O botão
+     tem o jeito dos campos; aberto, é uma folha que sobe no celular e uma lista sob o botão no computador,
+     com busca quando a lista é longa */
   .csel{position:relative}
   .csel>select{position:absolute!important;left:0;top:0;width:100%!important;height:100%!important;
         opacity:0;pointer-events:none;margin:0;padding:0;border:0}
-  .csel .csel-btn{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;
+  .csel-btn{width:100%;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px;
         background:var(--card2);color:var(--txt);border:1px solid var(--linha);border-radius:14px;
-        padding:11px 14px;font-size:16px;font-family:inherit;text-align:left;cursor:pointer}
-  .csel .csel-btn .cv{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .csel .csel-btn .ar{flex:0 0 auto;opacity:.65;font-size:12px}
+        padding:10px 14px;font-size:16px;font-family:inherit;text-align:left;cursor:pointer}
+  .csel-btn:focus-visible,.csel-btn[aria-expanded="true"]{border-color:var(--acento);outline:none}
+  .csel-btn:disabled{opacity:.55;cursor:default}
+  .csel-btn .cv{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .csel-btn .ic{width:20px;height:20px;flex:none;color:var(--txt2);transform:rotate(90deg);transition:transform .15s}
+  .csel-btn[aria-expanded="true"] .ic{transform:rotate(-90deg)}
+  #nn .csel-btn{font-size:14px;font-weight:600} #nn .csel-btn .ic{width:20px;height:20px}
+  .csel-fundo{position:fixed;inset:0;z-index:999;background:rgba(0,0,0,.42);opacity:0;transition:opacity .18s}
+  .csel-fundo.on{opacity:1}
+  .csel-pn{position:fixed;z-index:1000;display:flex;flex-direction:column;background:var(--card);color:var(--txt);
+        border:1px solid var(--linha);border-radius:14px;box-shadow:0 18px 46px rgba(0,0,0,.35);overflow:hidden}
+  .csel-pn[hidden],.csel-pn [hidden],.csel-fundo[hidden]{display:none!important}
+  .csel-pn.folha{left:0;right:0;bottom:0;max-height:min(78vh,640px);border-radius:20px 20px 0 0;border-bottom:0;
+        padding-bottom:var(--sab);transform:translateY(100%);transition:transform .22s cubic-bezier(.2,.8,.2,1)}
+  .csel-pn.folha.on{transform:none}
+  .csel-pn .cab{display:flex;align-items:center;gap:8px;padding:6px 8px 4px 18px}
+  .csel-pn .cab b{flex:1;font-size:17px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .csel-pn .cab .btn-x{width:44px;height:44px;border:0;background:none;display:grid;place-items:center;cursor:pointer;color:var(--txt2)}
+  .csel-pn.folha .cab::before{content:"";position:absolute;left:50%;top:6px;width:38px;height:5px;margin-left:-19px;border-radius:3px;background:var(--card3)}
+  .csel-pn.folha .cab{padding-top:18px}
+  .csel-pn .bsc{position:relative;padding:6px 12px 8px}
+  .csel-pn .bsc .ic{position:absolute;left:24px;top:50%;margin-top:-10px;width:20px;height:20px;color:var(--txt2);pointer-events:none}
+  .csel-pn .bsc input{padding-left:40px;min-height:44px}
+  .csel-ops{overflow:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:4px 6px 8px}
+  .csel-ops .op{display:flex;align-items:center;gap:10px;min-height:44px;padding:9px 12px;border-radius:10px;cursor:pointer}
+  .csel-ops .op .t{flex:1;min-width:0}
+  .csel-ops .op b{display:block;font-weight:500;font-size:15px;overflow-wrap:anywhere}
+  .csel-ops .op .sub{display:block;font-size:12.5px;color:var(--txt2);margin-top:1px}
+  .csel-ops .op .ic{width:20px;height:20px;flex:none;color:var(--acento-t);visibility:hidden}
+  .csel-ops .op[aria-selected="true"]{background:var(--acento-f)}
+  .csel-ops .op[aria-selected="true"] b{color:var(--acento-t);font-weight:650}
+  .csel-ops .op[aria-selected="true"] .ic{visibility:visible}
+  .csel-ops .op.foco{box-shadow:inset 0 0 0 2px var(--azul)}
+  @media (hover:hover){ .csel-ops .op:hover:not([aria-selected="true"]){background:var(--card2)} }
+  .csel-ops .vazio-op{padding:16px 12px;color:var(--txt2);font-size:14px}
   .csel-list{position:fixed;z-index:1000;display:none;padding:4px;background:var(--card);
         border:1px solid var(--linha);border-radius:12px;box-shadow:0 18px 46px rgba(0,0,0,.5);
         max-height:52vh;overflow:auto;-webkit-overflow-scrolling:touch}
@@ -708,6 +741,7 @@
   <symbol id="ic-account" viewBox="0 0 24 24"><path d="M12,4A4,4 0 0,1 16,8A4,4 0 0,1 12,12A4,4 0 0,1 8,8A4,4 0 0,1 12,4M12,14C16.42,14 20,15.79 20,18V20H4V18C4,15.79 7.58,14 12,14Z"/></symbol>
   <symbol id="ic-cog" viewBox="0 0 24 24"><path d="M12,15.5A3.5,3.5 0 0,1 8.5,12A3.5,3.5 0 0,1 12,8.5A3.5,3.5 0 0,1 15.5,12A3.5,3.5 0 0,1 12,15.5M19.43,12.97C19.47,12.65 19.5,12.33 19.5,12C19.5,11.67 19.47,11.34 19.43,11L21.54,9.37C21.73,9.22 21.78,8.95 21.66,8.73L19.66,5.27C19.54,5.05 19.27,4.96 19.05,5.05L16.56,6.05C16.04,5.66 15.5,5.32 14.87,5.07L14.5,2.42C14.46,2.18 14.25,2 14,2H10C9.75,2 9.54,2.18 9.5,2.42L9.13,5.07C8.5,5.32 7.96,5.66 7.44,6.05L4.95,5.05C4.73,4.96 4.46,5.05 4.34,5.27L2.34,8.73C2.21,8.95 2.27,9.22 2.46,9.37L4.57,11C4.53,11.34 4.5,11.67 4.5,12C4.5,12.33 4.53,12.65 4.57,12.97L2.46,14.63C2.27,14.78 2.21,15.05 2.34,15.27L4.34,18.73C4.46,18.95 4.73,19.03 4.95,18.95L7.44,17.94C7.96,18.34 8.5,18.68 9.13,18.93L9.5,21.58C9.54,21.82 9.75,22 10,22H14C14.25,22 14.46,21.82 14.5,21.58L14.87,18.93C15.5,18.67 16.04,18.34 16.56,17.94L19.05,18.95C19.27,19.03 19.54,18.95 19.66,18.73L21.66,15.27C21.78,15.05 21.73,14.78 21.54,14.63L19.43,12.97Z"/></symbol>
   <symbol id="ic-marker" viewBox="0 0 24 24"><path d="M12,2C8.13,2 5,5.13 5,9C5,14.25 12,22 12,22C12,22 19,14.25 19,9C19,5.13 15.87,2 12,2M12,11.5A2.5,2.5 0 1,1 12,6.5A2.5,2.5 0 0,1 12,11.5Z"/></symbol>
+  <symbol id="ic-check" viewBox="0 0 24 24"><path d="M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z"/></symbol>
   <symbol id="ic-close" viewBox="0 0 24 24"><path d="M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z"/></symbol>
   <symbol id="ic-car" viewBox="0 0 24 24"><path d="M5 11l1.5-4.5h11L19 11m-1.5 5a1.5 1.5 0 0 1-1.5-1.5 1.5 1.5 0 0 1 1.5-1.5 1.5 1.5 0 0 1 1.5 1.5 1.5 1.5 0 0 1-1.5 1.5m-11 0A1.5 1.5 0 0 1 5 14.500 1.5 1.5 0 0 1 6.500 13 1.5 1.5 0 0 1 8 14.500 1.5 1.5 0 0 1 6.500 16M18.920 6c-.200-.580-.760-1-1.420-1h-11c-.660 0-1.220.420-1.420 1L3 12v8a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-1h12v1a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-8l-2.080-6z"/></symbol>
   <symbol id="ic-walk" viewBox="0 0 24 24"><path d="M14.12,10H19V8.2H15.38L13.38,4.87C13.08,4.37 12.54,4.03 11.92,4.03C11.74,4.03 11.58,4.06 11.42,4.11L6,5.8V11H7.8V7.33L9.91,6.67L6,22H7.8L10.67,13.89L13,17V22H14.8V15.59L12.31,11.05L13.04,8.18M12,4.5A2,2 0 0,0 14,2.5A2,2 0 0,0 12,0.5A2,2 0 0,0 10,2.5A2,2 0 0,0 12,4.5Z"/></symbol>
@@ -1201,7 +1235,7 @@ function renderSimular(){
   let escolha = "";
   if (smV && !smV.paradas) escolha = ESQUELETO;
   else if (smV){
-    const real = smSel.modo==="real", op = (ps, k) => ps.map(p=>`<option value="${p.i}"${p.i===smSel[k]?" selected":""}>${esc(nomeBonito(p.nome))}, ${fmtHora(p.ts)}</option>`).join("");
+    const real = smSel.modo==="real", op = (ps, k) => ps.map(p=>`<option value="${p.i}" data-t="${esc(nomeBonito(p.nome))}" data-sub="${fmtHora(p.ts)}"${p.i===smSel[k]?" selected":""}>${esc(nomeBonito(p.nome))}, ${fmtHora(p.ts)}</option>`).join("");
     const sobe = smV.paradas.find(p=>p.i===smSel.sobe), sel = (k, rotulo, ops) => `<label class="f" for="sm-${k}">${rotulo}</label><select id="sm-${k}" onchange="smMuda('${k}',this.value)">${ops}</select>`;
     escolha = `<div class="card">${sel("pessoa", "Quem viaja", (est.pessoas||[]).map(p=>`<option value="${esc(p.id)}"${p.id===smSel.pessoa?" selected":""}>${esc(p.nome)}</option>`).join(""))}
       <div class="sg" role="group" aria-label="O que acontece" style="margin-top:14px">${SM_MODOS.map(([k,t])=>`<button type="button" class="${k===smSel.modo?"on":""}" aria-pressed="${k===smSel.modo}" onclick="smMuda('modo','${k}')">${t}</button>`).join("")}</div>
@@ -4290,59 +4324,166 @@ function fallbackCopia(txt){
 }
 
 /* ------------------------------------------------ laços */
-/* -------- select próprio (o dropdown nativo falha no WebView/tema escuro) -------- */
+/* -------- select próprio: o nativo falha no WebView e no tema escuro, e não tem busca --------
+   Todo <select> da tela, mesmo os que aparecem depois (rede, simulação, memória), ganha um botão no
+   jeito dos campos. O nativo continua por baixo: escolher muda o valor dele e dispara "change", então
+   quem lê a tela não muda. `data-t` e `data-sub` numa <option> dão o texto em duas linhas. */
+const CSEL_BUSCA = 8;           // a partir disso, a lista tem busca
+const cselFolha = () => matchMedia("(max-width: 699px)").matches;
+let cselAberto = null;          // {sel, btn, foco, itens}
+function cselTitulo(sel){
+  const l = sel.id && document.querySelector(`label[for="${CSS.escape(sel.id)}"]`);
+  return (l && l.textContent.trim()) || sel.getAttribute("aria-label") || "Escolha";
+}
+function cselTexto(o){ return {t:o.dataset.t || o.textContent, sub:o.dataset.sub || ""}; }
+function cselPainel(){
+  let pn = document.getElementById("csel-pn");
+  if (pn) return pn;
+  pn = document.createElement("div");
+  pn.id = "csel-pn"; pn.className = "csel-pn"; pn.hidden = true;
+  pn.setAttribute("role", "dialog"); pn.setAttribute("aria-modal", "true");
+  pn.innerHTML = `<div class="cab"><b id="csel-tit"></b><button type="button" class="btn-x" aria-label="Fechar">${ic("close")}</button></div>
+    <div class="bsc" hidden>${ic("search")}<input type="search" id="csel-q" placeholder="Buscar" aria-label="Buscar na lista" autocomplete="off" enterkeyhint="search"></div>
+    <div class="csel-ops" role="listbox" aria-labelledby="csel-tit"></div>`;
+  const fundo = document.createElement("div");
+  fundo.id = "csel-fundo"; fundo.className = "csel-fundo"; fundo.hidden = true;
+  document.body.append(fundo, pn);
+  fundo.addEventListener("click", ()=>cselFechar());
+  pn.querySelector(".btn-x").addEventListener("click", ()=>cselFechar(true));
+  pn.querySelector("#csel-q").addEventListener("input", ()=>cselLista());
+  pn.addEventListener("keydown", cselTeclas);
+  pn.querySelector(".csel-ops").addEventListener("click", e=>{
+    const op = e.target.closest(".op"); if (op) cselEscolher(+op.dataset.i);
+  });
+  return pn;
+}
+function cselLista(){
+  const pn = cselPainel(), {sel} = cselAberto, q = _semAcento(pn.querySelector("#csel-q").value.trim());
+  const itens = Array.from(sel.options).map((o,i)=>({i, o, ...cselTexto(o)}))
+    .filter(x=>!x.o.disabled && !x.o.hidden && (!q || q.split(/\s+/).every(p=>_semAcento(x.t+" "+x.sub).includes(p))));
+  cselAberto.itens = itens;
+  cselAberto.foco = Math.max(0, itens.findIndex(x=>x.i===sel.selectedIndex));
+  const ops = pn.querySelector(".csel-ops");
+  ops.innerHTML = itens.length ? itens.map((x,k)=>`<div class="op" role="option" id="csel-op-${k}" data-i="${x.i}" aria-selected="${x.i===sel.selectedIndex}">
+      <span class="t"><b>${esc(x.t)}</b>${x.sub ? `<span class="sub">${esc(x.sub)}</span>` : ""}</span>${ic("check")}</div>`).join("")
+    : `<div class="vazio-op">Nada com “${esc(pn.querySelector("#csel-q").value.trim())}”.</div>`;
+}
+function cselMarcarFoco(rolar){
+  const ops = cselPainel().querySelectorAll(".csel-ops .op");
+  ops.forEach((o,k)=>o.classList.toggle("foco", k===cselAberto.foco && cselAberto.teclou));
+  const o = ops[cselAberto.foco];
+  if (o && rolar) o.scrollIntoView({block:"nearest"});
+}
+function cselAbrir(sel, btn){
+  if (cselAberto) cselFechar();
+  const pn = cselPainel(), fundo = document.getElementById("csel-fundo"), folha = cselFolha(), longa = sel.options.length >= CSEL_BUSCA;
+  cselAberto = {sel, btn, foco:0, itens:[], teclou:false};
+  pn.querySelector("#csel-tit").textContent = cselTitulo(sel);
+  pn.querySelector(".cab").hidden = !folha;
+  pn.querySelector(".bsc").hidden = !longa;
+  pn.querySelector("#csel-q").value = "";
+  pn.className = "csel-pn" + (folha ? " folha" : "");
+  pn.style.cssText = "";
+  fundo.hidden = !folha;
+  pn.hidden = false;
+  cselLista();
+  btn.setAttribute("aria-expanded", "true");
+  if (folha){
+    pn.style.height = pn.getBoundingClientRect().height + "px";    // a folha não encolhe enquanto se busca
+    pn.classList.add("on"); fundo.classList.add("on");
+  } else {
+    const r = btn.getBoundingClientRect(), largura = Math.max(r.width, Math.min(360, innerWidth - 16));
+    const embaixo = innerHeight - r.bottom - 12, emcima = r.top - 12, abaixo = embaixo >= 240 || embaixo >= emcima;
+    pn.style.width = largura + "px";
+    pn.style.left = Math.max(8, Math.min(r.left, innerWidth - largura - 8)) + "px";
+    pn.style.maxHeight = Math.min(440, Math.max(160, abaixo ? embaixo : emcima)) + "px";
+    if (abaixo) pn.style.top = (r.bottom + 4) + "px"; else pn.style.bottom = (innerHeight - r.top + 4) + "px";
+  }
+  const at = pn.querySelector('.op[aria-selected="true"]');
+  if (at) at.scrollIntoView({block:"center"});
+  // no celular o teclado só abre se a pessoa tocar na busca; no computador o foco já vai para ela
+  if (!folha) (longa ? pn.querySelector("#csel-q") : pn.querySelector(".csel-ops")).focus({preventScroll:true});
+}
+function cselFechar(voltarFoco){
+  if (!cselAberto) return;
+  const pn = cselPainel(), fundo = document.getElementById("csel-fundo"), {btn} = cselAberto;
+  btn.setAttribute("aria-expanded", "false");
+  cselAberto = null;
+  if (pn.classList.contains("folha")){
+    pn.classList.remove("on"); fundo.classList.remove("on");
+    setTimeout(()=>{ if (!cselAberto){ pn.hidden = true; fundo.hidden = true; } }, 220);
+  } else pn.hidden = fundo.hidden = true;
+  if (voltarFoco) btn.focus({preventScroll:true});
+}
+function cselEscolher(i){
+  const {sel} = cselAberto;
+  const mudou = sel.selectedIndex !== i;
+  sel.selectedIndex = i;
+  cselFechar(true);
+  if (mudou) sel.dispatchEvent(new Event("change", {bubbles:true}));
+  cselRotulo(sel);
+}
+function cselTeclas(e){
+  if (!cselAberto) return;
+  const n = cselAberto.itens.length;
+  if (e.key === "Escape"){ e.preventDefault(); return cselFechar(true); }
+  if (e.key === "Tab"){ return cselFechar(); }
+  if (e.key === "ArrowDown" || e.key === "ArrowUp"){
+    e.preventDefault();
+    if (!n) return;
+    cselAberto.teclou = true;
+    cselAberto.foco = (cselAberto.foco + (e.key === "ArrowDown" ? 1 : n - 1)) % n;
+    return cselMarcarFoco(true);
+  }
+  if (e.key === "Enter" && n){
+    e.preventDefault();
+    return cselEscolher(cselAberto.itens[Math.min(cselAberto.foco, n - 1)].i);
+  }
+}
+function cselRotulo(sel){
+  const btn = sel._cselBtn; if (!btn) return;
+  const o = sel.options[sel.selectedIndex];
+  btn.querySelector(".cv").textContent = o ? o.textContent : "";
+  btn.disabled = sel.disabled;
+}
 function aprimorarSelect(sel){
-  if (!sel || sel.dataset.csel) return;
+  if (!sel || sel.dataset.csel || sel.multiple) return;
   sel.dataset.csel = "1";
   const wrap = document.createElement("div");
   wrap.className = "csel";
   sel.parentNode.insertBefore(wrap, sel);
   wrap.appendChild(sel);
+  sel.tabIndex = -1;
   const btn = document.createElement("button");
   btn.type = "button"; btn.className = "csel-btn";
-  btn.innerHTML = '<span class="cv"></span><span class="ar">▾</span>';
+  btn.setAttribute("aria-haspopup", "listbox"); btn.setAttribute("aria-expanded", "false");
+  btn.setAttribute("aria-label", cselTitulo(sel));
+  btn.innerHTML = `<span class="cv"></span>${ic("ir")}`;
   wrap.appendChild(btn);
-  const list = document.createElement("div");
-  list.className = "csel-list";
-  document.body.appendChild(list);
-  const label = ()=>{ const o = sel.options[sel.selectedIndex];
-    btn.querySelector(".cv").textContent = o ? o.textContent : ""; };
-  const fechar = ()=>{ list.classList.remove("on"); };
-  const abrir = ()=>{
-    list.innerHTML = Array.from(sel.options).map((o,i)=>
-      `<div class="op${i===sel.selectedIndex?" on":""}" data-i="${i}">${esc(o.textContent)}</div>`).join("");
-    list.classList.add("on");
-    const r = btn.getBoundingClientRect();
-    const largura = Math.min(r.width || 240, window.innerWidth - 16);
-    list.style.width = largura + "px";
-    list.style.left = Math.max(8, Math.min(r.left, window.innerWidth - largura - 8)) + "px";
-    list.style.top = (r.bottom + 4) + "px";
-    list.style.maxHeight = Math.max(140, Math.min(window.innerHeight - r.bottom - 16,
-                                                   window.innerHeight * 0.6)) + "px";
-  };
-  btn.addEventListener("click", e=>{ e.stopPropagation();
-    list.classList.contains("on") ? fechar() : abrir(); });
-  list.addEventListener("click", e=>{
-    e.stopPropagation();
-    const op = e.target.closest(".op"); if (!op) return;
-    sel.selectedIndex = +op.dataset.i;
-    sel.dispatchEvent(new Event("change", {bubbles:true}));
-    label(); fechar();
-  });
-  document.addEventListener("click", fechar);
-  window.addEventListener("resize", fechar);
-  window.addEventListener("scroll", e=>{ if (e.target !== list) fechar(); }, true);
-  sel.addEventListener("change", label);
-  new MutationObserver(label).observe(sel, {childList:true, subtree:true,
-                                            attributes:true, attributeFilter:["selected"]});
+  sel._cselBtn = btn;
+  if (sel.id) document.querySelectorAll(`label[for="${CSS.escape(sel.id)}"]`).forEach(l=>l.addEventListener("click", e=>{ e.preventDefault(); btn.focus(); }));
+  btn.addEventListener("click", e=>{ e.stopPropagation(); cselAberto && cselAberto.sel === sel ? cselFechar() : cselAbrir(sel, btn); });
+  btn.addEventListener("keydown", e=>{ if (["ArrowDown","ArrowUp"].includes(e.key)){ e.preventDefault(); cselAbrir(sel, btn); } });
+  sel.addEventListener("change", ()=>cselRotulo(sel));
+  new MutationObserver(()=>cselRotulo(sel)).observe(sel, {childList:true, subtree:true, attributes:true, attributeFilter:["selected","disabled"]});
   const proto = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value");
-  Object.defineProperty(sel, "value", {
-    configurable: true,
-    get(){ return proto.get.call(sel); },
-    set(v){ proto.set.call(sel, v); label(); },
-  });
-  label();
+  Object.defineProperty(sel, "value", {configurable:true, get(){ return proto.get.call(sel); }, set(v){ proto.set.call(sel, v); cselRotulo(sel); }});
+  const pi = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "selectedIndex");
+  Object.defineProperty(sel, "selectedIndex", {configurable:true, get(){ return pi.get.call(sel); }, set(v){ pi.set.call(sel, v); cselRotulo(sel); }});
+  cselRotulo(sel);
 }
+// os selects que as telas desenham depois também ganham o botão
+new MutationObserver(ms=>{
+  for (const m of ms) for (const n of m.addedNodes){
+    if (n.nodeType !== 1) continue;
+    if (n.tagName === "SELECT") aprimorarSelect(n);
+    else if (n.querySelector) n.querySelectorAll("select").forEach(aprimorarSelect);
+  }
+  if (cselAberto && !document.body.contains(cselAberto.sel)) cselFechar();
+}).observe(document.body, {childList:true, subtree:true});
+addEventListener("resize", ()=>{ if (cselAberto && !cselFolha()) cselFechar(); });
+addEventListener("scroll", e=>{ if (cselAberto && !cselFolha() && !cselPainel().contains(e.target)) cselFechar(); }, true);
+document.addEventListener("click", e=>{ if (cselAberto && !cselFolha() && !cselPainel().contains(e.target)) cselFechar(); });
 
 /* -------- lista própria para os campos de busca (o datalist nativo quase
    não abre no celular): mostra as opções e filtra conforme você digita -------- */

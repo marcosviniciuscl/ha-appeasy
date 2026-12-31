@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.584.0
+
+- **Todas as listas de escolha com o mesmo visual e busca.** No celular, a lista sobe de baixo, com título e opções grandes;
+  no computador, abre logo abaixo do campo. A escolhida fica em laranja, com um visto. Com 8 opções ou mais, aparece uma
+  busca no topo, que ignora acentos ("clinica" acha "Clínica"). No celular, o teclado só abre se você tocar na busca.
+- Vale nas 8 telas que tinham lista: no trajeto, "Saindo de" e "Quem avisar ao embarcar"; em Cidade; na simulação, "Quem
+  viaja", "Sobe em" e "Desce em"; o sentido em Linhas > Memória; e as listas da Rede neural.
+- **Duas linhas por opção** onde ajuda: na previsão da Rede neural, a linha em cima e a hora e a distância embaixo; nas
+  paradas da simulação, o nome e a hora.
+- No computador, setas, Enter e Esc funcionam na lista.
+
 ## 0.583.0
 
 - **Os dois lados da rua num ícone do mapa.** Paradas como as do Cond. Verde Água, uma de cada lado da rua, aparecem num

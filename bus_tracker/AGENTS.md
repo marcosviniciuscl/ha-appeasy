@@ -240,6 +240,10 @@ segundo detecta embarque, passagem no ponto e chegada.
 60. Onde o App manda subir sai de `calcadas.para_embarcar`: ponto de controle ("PC ...", `api.ponto_de_controle`, padrão por
     cidade em `CIDADES`) só entra sem parada comum a até `CONTROLE_M` na mesma rota. Distância ao traçado não acha esse erro:
     a do viaduto fica a 20 m dele. Não esconda a parada nem a junte com outra; a escolhida à mão vale sempre.
+61. Todo `<select>` vira o select próprio (`aprimorarSelect`), também os que as telas desenham depois (um `MutationObserver`).
+    O nativo fica escondido por baixo: a escolha muda o valor dele e dispara `change`, então tela nova continua usando
+    `<select>` e `onchange` comuns. `data-t`/`data-sub` numa `<option>` dão as duas linhas. A folha (celular) e a lista
+    (computador) são um painel só, `#csel-pn`; a busca aparece a partir de `CSEL_BUSCA` opções e usa `_semAcento`.
 
 ## Testar
 
