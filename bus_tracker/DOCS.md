@@ -201,6 +201,9 @@ passar. Se várias dão tempo de sobra, fica a que pede menos caminhada. O **map
 aviso usam sempre o mesmo ponto**, que só muda se outro ficar claramente melhor. Um
 ponto escolhido por você no trajeto é sempre respeitado.
 
+Em Feira de Santana, parada com nome começado em **"PC"** (parece ser ponto de controle da operação, como *PC VIADUTO DA
+GETÚLIO*) não é sugerida para subir se a mesma linha tem uma parada comum a até 600 m dela. Você ainda pode escolhê-la.
+
 Às vezes falta no mapa de ruas a travessia de uma avenida, e um ponto do outro lado
 parece longe. Quando você está na rua do ônibus e a volta é absurda, o App usa a linha
 reta com folga, mais 1,5 min para atravessar. Em **via expressa** vale sempre a rota do mapa.

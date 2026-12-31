@@ -10,6 +10,7 @@ import re
 import time
 import uuid
 
+import calcadas
 import cidade
 import engine
 import geo
@@ -163,7 +164,7 @@ def diretas(motor, linhas, origem, destino):
     melhores = {}
     for li in linhas:
         fim = li["rota"].comprimento - pontos.FIM_M
-        sobe = [(pe(origem, x), x) for x in li["paradas"] if x["s"] <= fim and perto(origem, x)]
+        sobe = [(pe(origem, x), x) for x in calcadas.para_embarcar(li["paradas"]) if x["s"] <= fim and perto(origem, x)]
         desce = [(pe(destino, x), x) for x in li["paradas"] if perto(destino, x)]
         for pa, a in sobe:
             for pb, b in desce:

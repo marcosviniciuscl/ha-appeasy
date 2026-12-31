@@ -34,6 +34,7 @@ CONTA_M = 3             # mais perto que isso não dá para dizer o lado
 CONTA_MIN, CONTA_FRACAO = 5, .7
 MESMA_RUA_M = 40        # o traçado de outra variação na mesma avenida
 MESMO_RUMO, RUMO_OPOSTO = 45, 135
+CONTROLE_M = 600        # ponto de controle sai do embarque se há parada comum a até isto, na mesma rota
 CADASTRO_M = 300        # a parada do cadastro que responde pela certa
 CELULA = .001           # ~110 m
 
@@ -206,6 +207,17 @@ def lista(sigla, cod_it):
         with _lock:
             _prontas[(sigla, cod_it)] = pronta
     return [dict(p) for p in pronta[2]]
+
+
+def para_embarcar(paradas):
+    """As paradas de um itinerário em que o App pode mandar alguém subir.
+
+    Sai o ponto de controle ("PC ...") que tem uma parada comum a até `CONTROLE_M` dele, em metros da
+    rota: não há prova de que o ônibus pare ali. Sem outra perto, ele fica. `paradas` levam "s".
+    """
+    comuns = [p["s"] for p in paradas if not api.ponto_de_controle(p.get("nome"))]
+    return [p for p in paradas if not api.ponto_de_controle(p.get("nome"))
+            or not any(abs(p["s"] - s) <= CONTROLE_M for s in comuns)]
 
 
 def conhecer(sigla, cods):

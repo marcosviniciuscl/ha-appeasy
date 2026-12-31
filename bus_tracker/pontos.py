@@ -409,10 +409,12 @@ def _por_linha(lugares):
     """O que dá para pegar, uma vez por linha e destino, no ponto mais perto a pé.
 
     [{linha, destino, ponto: índice em `lugares`, vindo: [até 3], depois}]; quem lê quer o
-    ônibus, e o mesmo ônibus passa em vários dos pontos perto.
+    ônibus, e o mesmo ônibus passa em vários dos pontos perto. Ponto de controle ("PC ...") só vale
+    se nenhuma parada comum da lista serve.
     """
     grupos = {}
-    for i, x in enumerate(lugares):
+    ordem = sorted(enumerate(lugares), key=lambda ix: api.ponto_de_controle(ix[1]["nome"]))
+    for i, x in ordem:
         pe = (x["pe"] or {}).get("min", 0)
         for o in x["vindo"]:
             if o["eta_min"] < pe - 1:
@@ -421,7 +423,7 @@ def _por_linha(lugares):
                 "linha": o["linha"], "destino": o["destino"], "ponto": i, "vindo": [], "depois": None})
             if g["ponto"] == i and len(g["vindo"]) < 3:
                 g["vindo"].append(o)
-    for i, x in enumerate(lugares):
+    for i, x in ordem:
         for h in x["depois"]:
             if h["em_min"] >= (x["pe"] or {}).get("min", 0):
                 grupos.setdefault((h["linha"], h["destino"]), {

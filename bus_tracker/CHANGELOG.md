@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.581.0
+
+- **O App não manda mais ninguém subir num "PC".** O cadastro de Feira de Santana tem 59 paradas com nome começado em "PC",
+  como **PC VIADUTO DA GETÚLIO** e **PC GARAGEM ROSA**. Pelos nomes e lugares, parecem ser pontos de controle da operação, não
+  placas: 43 delas ficam a menos de 12 m de uma parada comum. A do viaduto fica a uns 20 m do caminho da linha 059, por isso
+  nenhuma conta de distância mostrava que o ônibus passa por cima e não para ali.
+- **A regra**: em cada itinerário, um "PC" sai da escolha automática se há uma parada comum a até 600 m dele, medidos pelo
+  caminho do ônibus e antes do seu destino. Sem outra parada perto, ele continua valendo. Vale no trajeto sem ponto fixo, na
+  busca de rota, no primeiro uso e na linha destacada em **Agora**.
+- **Não muda**: o "PC" continua no mapa e nas listas, separado das outras paradas, e um ponto que você escolheu no trajeto é
+  sempre respeitado. Nenhuma consulta a mais à cidade. Por enquanto só em Feira: em outra cidade, "PC" pode ser praça.
+
 ## 0.580.0
 
 - **Nenhuma parada é juntada com outra.** Antes, a chegada e a saída com o mesmo nome a até 60 m viravam um ponto só, com os
