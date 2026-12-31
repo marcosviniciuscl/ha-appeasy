@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.583.0
+
+- **Os dois lados da rua num ícone do mapa.** Paradas como as do Cond. Verde Água, uma de cada lado da rua, aparecem num
+  ícone só com um **2**. Um toque mostra as duas, cada uma no seu lugar, e o toque numa delas abre o card dela, só com as
+  linhas daquela parada. As duas continuam separadas por dentro: é só o desenho.
+- **Quem fica junto no ícone**: mesmo nome (sem "(SAIDA)" e "(CHEGADA)", acentos e abreviações) a até 150 m, ou a mesma
+  rua a até 40 m quando o nome é só o endereço, e "(SAIDA)" de uma e "(CHEGADA)" da outra ou ônibus em sentido contrário.
+  Usa só o que o App já guardou: não consulta a cidade.
+- **Saem os botões de sentido do card** ("Terminal Central", "Aeroporto") e a busca na cidade que eles faziam. No lugar, o
+  card diz "Lado da chegada" ou "Lado da saída" quando a cidade cadastrou a parada assim.
+- A etiqueta do mapa deixou de juntar as linhas de dois pontos a menos de 60 m e abrir só um deles.
+
 ## 0.582.0
 
 - **Nome curto nos botões dos dois sentidos.** O botão mostra só o lugar em que as linhas daquele lado terminam, como

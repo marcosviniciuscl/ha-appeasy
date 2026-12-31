@@ -80,12 +80,13 @@ baixo para recolher.
 No mapa, só esses pontos têm etiqueta, com o número das linhas. Os demais são ícones
 cinza menores, que aparecem bem de perto. Tocar em qualquer um abre o ponto.
 
+Quando um ponto tem outro do outro lado da rua (mesmo nome a até 150 m, com "(SAIDA)" e "(CHEGADA)" ou ônibus em sentido
+contrário), os dois dividem um ícone com um **2**. Um toque nele mostra as duas paradas, cada uma no seu lado da rua, e
+o toque numa delas abre o card só daquela parada. O App nunca junta duas paradas numa só.
+
 No ponto escolhido:
 
-- **Os dois lados da rua**: quando o ponto tem outro do outro lado, com o mesmo nome e ônibus no sentido contrário, o card
-  mostra um botão para cada sentido, com o destino do letreiro e um ícone (avião, terminal, saúde, estudo, compras,
-  centro ou casa). Um toque troca de lado. O card abre no último sentido que você escolheu nas últimas 6 horas, neste
-  aparelho; sem isso, no lado em que seu trajeto embarca ou no contrário daquele em que ele desce.
+- **Lado da chegada / da saída**: aparece embaixo do nome quando a cidade cadastrou a parada assim.
 - **Todas as linhas deste ponto**: todas as linhas do ponto no cadastro da cidade, mesmo sem ônibus agora.
 - **No alto**, em laranja: o primeiro ônibus que dá para pegar, com até quando você pode sair a pé.
 - **Embaixo dele**: os outros. A cadeira de rodas marca o ônibus acessível, segundo a cidade. São três tipos:

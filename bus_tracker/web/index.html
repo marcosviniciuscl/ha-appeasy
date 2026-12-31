@@ -415,6 +415,9 @@
   .pto::before{content:"";position:absolute;left:-19px;top:-42px;width:38px;height:50px} .pto.abrigo::before{top:-19px;height:38px} .pto.mini::before{left:-17px;top:-17px;width:34px;height:34px}   /* área do toque */
   .pto>svg{position:absolute;overflow:visible;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45));cursor:pointer}
   .pto .et{font-weight:800;font-size:12.5px;padding:0 7px;line-height:20px;cursor:pointer}
+  .pto .qt{position:absolute;left:6px;top:-50px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--acento);color:var(--sobre);
+           border:2px solid #fff;font:800 11px/14px inherit;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.4);cursor:pointer}
+  .pto.mini .qt{left:3px;top:-18px} .pto.etiqueta .qt{top:-44px}
   .pto.gota .et{transform:translate(-50%,4px)} .pto.abrigo .et{transform:translate(-50%,20px)}
   .pto.placa .et{transform:none;left:9px;top:-39px;padding-left:11px;border-radius:0 7px 7px 0;z-index:-1}
   .pto .eq{position:absolute;bottom:7px;left:0;transform:translateX(-50%);display:flex;align-items:center;gap:5px;height:26px;padding:0 6px;border-radius:9px;background:var(--f);color:var(--g);border:2px solid #fff;font:800 13px/1 inherit;font-size:13px;font-weight:800;white-space:nowrap;box-shadow:0 1px 5px rgba(0,0,0,.45);cursor:pointer}
@@ -597,9 +600,6 @@
   .mudar{background:none;border:0;padding:8px 6px;margin:-8px 0;color:var(--acento-t);font-weight:600;cursor:pointer}
   .pt-ac{color:var(--txt)} [aria-expanded="true"] .ir{transform:rotate(90deg)}
   .chips .pt-l{min-height:32px}
-  /* os dois lados do ponto: um botão por sentido, com o destino e o ícone dele */
-  .lados{display:flex;gap:8px;margin:10px 0 2px;flex-wrap:wrap}
-  .lado{flex:1 1 140px;display:flex;align-items:center;gap:10px;min-height:52px;padding:7px 11px;text-align:left;
         border:1px solid var(--linha);border-radius:14px;background:var(--card2);cursor:pointer}
   .lado .ic{color:var(--txt2)} .lado b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:14px;font-weight:650}
   .lado[aria-pressed="true"]{background:var(--acento-f);border-color:var(--acento);cursor:default}
@@ -712,9 +712,6 @@
   <symbol id="ic-car" viewBox="0 0 24 24"><path d="M5 11l1.5-4.5h11L19 11m-1.5 5a1.5 1.5 0 0 1-1.5-1.5 1.5 1.5 0 0 1 1.5-1.5 1.5 1.5 0 0 1 1.5 1.5 1.5 1.5 0 0 1-1.5 1.5m-11 0A1.5 1.5 0 0 1 5 14.500 1.5 1.5 0 0 1 6.500 13 1.5 1.5 0 0 1 8 14.500 1.5 1.5 0 0 1 6.500 16M18.920 6c-.200-.580-.760-1-1.420-1h-11c-.660 0-1.220.420-1.420 1L3 12v8a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-1h12v1a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-8l-2.080-6z"/></symbol>
   <symbol id="ic-walk" viewBox="0 0 24 24"><path d="M14.12,10H19V8.2H15.38L13.38,4.87C13.08,4.37 12.54,4.03 11.92,4.03C11.74,4.03 11.58,4.06 11.42,4.11L6,5.8V11H7.8V7.33L9.91,6.67L6,22H7.8L10.67,13.89L13,17V22H14.8V15.59L12.31,11.05L13.04,8.18M12,4.5A2,2 0 0,0 14,2.5A2,2 0 0,0 12,0.5A2,2 0 0,0 10,2.5A2,2 0 0,0 12,4.5Z"/></symbol>
   <symbol id="ic-clock" viewBox="0 0 24 24"><path d="M12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12.5,7V12.25L17,14.92L16.25,16.15L11,13V7H12.5Z"/></symbol>
-  <symbol id="ic-aviao" viewBox="0 0 24 24"><path d="M20.56,3.91C21.15,4.5 21.15,5.45 20.56,6.03L16.67,9.92L18.79,19.11L17.38,20.53L13.5,13.1L9.6,17L9.96,19.47L8.89,20.53L7.13,17.35L3.94,15.58L5,14.5L7.5,14.87L11.37,11L3.94,7.09L5.36,5.68L14.55,7.8L18.44,3.91C19,3.33 20,3.33 20.56,3.91Z"/></symbol>
-  <symbol id="ic-saude" viewBox="0 0 24 24"><path d="M19,3H5C3.89,3 3,3.89 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V5C21,3.89 20.1,3 19,3M18,14H14V18H10V14H6V10H10V6H14V10H18V14Z"/></symbol>
-  <symbol id="ic-compras" viewBox="0 0 24 24"><path d="M19,6H17A5,5 0 0,0 12,1A5,5 0 0,0 7,6H5C3.89,6 3,6.89 3,8V20A2,2 0 0,0 5,22H19A2,2 0 0,0 21,20V8C21,6.89 20.1,6 19,6M12,3A3,3 0 0,1 15,6H9A3,3 0 0,1 12,3Z"/></symbol>
   <symbol id="ic-home" viewBox="0 0 24 24"><path d="M10,20V14H14V20H19V12H22L12,3L2,12H5V20H10Z"/></symbol>
   <symbol id="ic-wheel" viewBox="0 0 24 24"><path d="M14 16L15.32 17.76C14.32 19.68 12.31 21 10 21C6.69 21 4 18.31 4 15C4 12.57 5.46 10.5 7.55 9.55L7.76 11.72C6.71 12.44 6 13.63 6 15C6 17.21 7.79 19 10 19C11.86 19 13.41 17.72 13.86 16H14M19.55 16.11L18.3 16.73L15.5 13H10.91L10.71 11H14V9H10.5L10.2 6C11.21 5.88 12 5.04 12 4C12 2.9 11.11 2 10 2S8 2.9 8 4C8 4.03 8 4.07 8 4.1H8L9.1 15H14.5L17.7 19.27L20.45 17.9L19.55 16.11Z"/></symbol>
   <symbol id="ic-search" viewBox="0 0 24 24"><path d="M9.5,3A6.5,6.5 0 0,1 16,9.5C16,11.11 15.41,12.59 14.44,13.73L14.71,14H15.5L20.5,19L19,20.5L14,15.5V14.71L13.73,14.44C12.59,15.41 11.11,16 9.5,16A6.5,6.5 0 0,1 3,9.5A6.5,6.5 0 0,1 9.5,3M9.5,5C7,5 5,7 5,9.5C5,12 7,14 9.5,14C12,14 14,12 14,9.5C14,7 12,5 9.5,5Z"/></symbol>
@@ -973,7 +970,7 @@ let editandoPessoa = null;
 let paradasSelList = [], paradasSelLinha = "";
 let rotaSelMarkers = [], focoParadaMk = null;
 let pontosLayer, pontosD = null, pontoSel = null, pontoD = null;   // lista, ponto aberto e o que vem nele
-let ladosAntes = null;      // os sentidos do ponto, enquanto o outro lado carrega
+let parAberto = null;       // o par de paradas que a pessoa abriu no mapa: aparecem separadas
 let pontosCentro = null, pontosMin = false, pontosSeq = 0, pontosVez = 0;
 let pontosPessoa = "", pontosErro = false, pontosTodos = false, pontosOutros = [];
 let paradasLayer, areaD = [], areaChave = null, areaTimer = null, mapaMexido = false;
@@ -1776,7 +1773,9 @@ function porMarca(e){
 const PONTOS_MAPA = {placa:["Placa de ponto", "O pé do poste marca o lugar exato"], gota:["Gota", "A ponta marca o lugar exato"],
   abrigo:["Abrigo", "Centrado no lugar exato"], etiqueta:["Etiqueta", "Ônibus e linhas numa peça só"]};
 const pontoEscolhido = () => PONTOS_MAPA[(est.ajustes||{}).marcador_pontos] ? est.ajustes.marcador_pontos : "placa";
-function htmlMarcaPonto(tipo, txt="", k=pontoEscolhido()){
+function htmlMarcaPonto(tipo, txt="", k=pontoEscolhido(), qt=0){
+  // `qt`: paradas dos dois lados da rua que dividem este ícone; o número diz que um toque abre as duas
+  if (qt > 1) return htmlMarcaPonto(tipo, txt, k).replace(/<\/div>$/, `<span class="qt">${qt}</span></div>`);
   const bus = (x, y, s, c="var(--g)") => `<use href="#ic-bus" x="${x-s/2}" y="${y-s/2}" width="${s}" height="${s}" fill="${c}" style="color:${c}"/>`;
   const svg = (w, h, x, y, d) => `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="left:${x}px;top:${y}px" aria-hidden="true">${d}</svg>`;
   if (tipo === "mini") return `<div class="pto mini">${svg(18, 18, -9, -9, `<rect x="1" y="1" width="16" height="16" rx="${k==="gota" || k==="abrigo" ? 8 : 5}" fill="var(--card3)" stroke="var(--txt2)" stroke-width="1.3"/>${bus(9, 9, 10.5, "var(--txt2)")}`)}</div>`;
@@ -1988,6 +1987,7 @@ function aoClicarMapa(e){
     carregarPontosProximos(e.latlng);
     return;
   }
+  if (parAberto){ parAberto = null; desenharParadas(); }
   if (document.body.dataset.tab === "mapa") recolherOuFecharPaineis();
 }
 function iniciarMapa(){
@@ -2603,7 +2603,6 @@ async function carregarPontos(){
     if (seq !== pontosSeq) return;            // chegou depois de uma escolha mais nova
     if (sel) pontoD = d; else pontosD = d;
     pontosErro = false;
-    if (sel && ladoInicial(d)) return;      // abriu no outro lado: ele carrega e desenha
   } catch(e){
     if (seq !== pontosSeq) return;
     pontosErro = true;
@@ -2622,9 +2621,8 @@ function atualizarPontos(){
 function abrirPonto(p){
   if (rotaDest) sairDaRota(true);
   if (onibusSel) limparSelecao();
-  pontoSel = {cods:p.cods, nome:p.nome, lat:p.lat, lon:p.lon, tempo_min:p.pe ? p.pe.min : p.tempo_min, lado:!!p.lado};
+  pontoSel = {cods:p.cods, nome:p.nome, lat:p.lat, lon:p.lon, tempo_min:p.pe ? p.pe.min : p.tempo_min};
   pontoD = null;
-  if (!p.lado) ladosAntes = null;
   pontosMin = false;
   const el = painelPontos();
   if (painelMinimizado(el)) restaurarPainel(el); else abrirPainel(el);
@@ -2633,46 +2631,7 @@ function abrirPonto(p){
   if (mapaD) desenharMapa();
   carregarPontos().then(enquadrarPonto);
 }
-/* os dois lados do ponto: abre no último sentido escolhido neste aparelho (6 h) ou no que o trajeto pede */
-const LADO_H = 6, ICONE_LADO = {aviao:"aviao", terminal:"bus", saude:"saude", estudo:"learn", compras:"compras", centro:"cid", bairro:"home"};
-const chaveLados = ls => ls.flatMap(l=>l.cods).sort().join(",");
-function lerLados(){
-  try { return JSON.parse(localStorage.getItem("bt_lados")||"{}") || {}; } catch(e){ return {}; }
-}
-function ladoGuardado(ls){
-  const g = lerLados()[chaveLados(ls)];
-  return g && agoraSrv()*1000 - g.em < LADO_H*3600e3 ? ls.find(l=>l.cods.join(",") === g.cods) : null;
-}
-function guardarLado(ls, l){
-  const t = lerLados();
-  const agora = agoraSrv()*1000;
-  t[chaveLados(ls)] = {cods:l.cods.join(","), em:agora};
-  for (const k of Object.keys(t)) if (!(agora - (t[k]||{}).em < LADO_H*3600e3)) delete t[k];
-  try { localStorage.setItem("bt_lados", JSON.stringify(t)); } catch(e){}
-}
-function trocarLado(cods, guardar=true){
-  const ls = (pontoD && pontoD.ok && pontoD.lados) || ladosAntes, l = ls && ls.find(x=>x.cods.join(",") === cods);
-  if (!l) return;
-  if (guardar) guardarLado(ls, l);
-  ladosAntes = ls.map(x=>({...x, aberto: x === l}));
-  abrirPonto({cods:l.cods, nome:l.nome, lat:l.lat, lon:l.lon, lado:true});
-}
-function ladoInicial(d){
-  // só no toque no mapa ou na lista: depois de trocar, vale o que a pessoa escolheu
-  if (!d || !d.ok || (d.lados||[]).length < 2 || pontoSel.lado) return false;
-  const l = ladoGuardado(d.lados) || d.lados.find(x=>x.sugerido);
-  if (!l || l.aberto) return false;
-  trocarLado(l.cods.join(","), false);
-  return true;
-}
-function htmlLados(ls){
-  if (!ls || ls.length < 2) return "";
-  // a mesma ordem dos dois lados, qualquer que seja o aberto
-  const ordem = [...ls].sort((a,b)=>a.cods[0].localeCompare(b.cods[0], undefined, {numeric:true}));
-  return `<div class="lados" role="group" aria-label="Sentido">${ordem.map(l=>`<button type="button" class="lado" aria-pressed="${!!l.aberto}"${l.aberto ? "" : ` onclick="trocarLado('${esc(l.cods.join(","))}')"`}>${ic(ICONE_LADO[l.icone]||"home")}<span class="c"><b>${esc(nomeBonito(l.destino))}</b><span class="meta">${l.proximo ? `${esc(l.proximo.linha)} em ${Math.max(0, Math.round(l.proximo.eta_min))} min` : l.aberto ? "&nbsp;" : "Toque para ver"}</span></span></button>`).join("")}</div>`;
-}
 function fecharPonto(){
-  ladosAntes = null;
   pontoSel = pontoD = null;
   painelPontos().scrollTop = 0;
   viagemVista = "";
@@ -2726,9 +2685,9 @@ function desenharPontos(){
   marcaPonto(pontoSel, "", pontosLayer);
 }
 /* cls "mini": discreto; com `linhas`: um ponto perto, com o número das linhas que passam ali */
-function marcaPonto(p, cls, camada, linhas){
+function marcaPonto(p, cls, camada, linhas, qt=0){
   return L.marker([p.lat,p.lon], {bubblingMouseEvents:false, title:nomeBonito(p.nome), zIndexOffset: cls==="mini" || linhas ? -500 : 400,
-    icon:icone(htmlMarcaPonto(cls || (linhas ? "" : "eu"), linhas))}).addTo(camada);
+    icon:icone(htmlMarcaPonto(cls || (linhas ? "" : "eu"), linhas, pontoEscolhido(), qt))}).addTo(camada);
 }
 /* no mapa, só os pontos onde pegar o que está na lista, com o número das linhas. Os demais são
    pontinhos discretos e só aparecem bem de perto. Com ônibus, viagem, ponto ou rota abertos, somem. */
@@ -2750,17 +2709,50 @@ function desenharParadas(){
     if (postos.some(o=>Math.abs(o.x-q.x) < dx && Math.abs(o.y-q.y) < dy)) return false;
     return postos.push(q);
   };
-  // dois lados da rua viram uma etiqueta só, com as linhas dos dois
-  const juntos = [];
-  if (!viagemAberta()) pontosDaLista().forEach(p=>{
-    const j = juntos.find(x=>distM([x.lat,x.lon],[p.lat,p.lon]) < 60);
-    if (j) j.linhas = [...new Set([...j.linhas, ...p.linhas])]; else juntos.push(p);
+  // as paradas dos dois lados da rua (`par`) dividem um ícone; o toque abre o par e cada uma tem o seu card
+  const toque = p => p.membros ? abrirPar(p) : abrirPonto(p);
+  if (z >= 12 && !viagemAberta()) porPar(pontosDaLista()).forEach(p=>{
+    if (cabe(p, 84, 42)) marcaPonto(p, "", paradasLayer, p.linhas.slice(0,3).map(esc).join(" · ")+(p.linhas.length > 3 ? " +" : ""), (p.membros||[]).length)
+      .on("click", ()=>toque(p));
   });
-  if (z >= 12) juntos.forEach(p=>{
-    if (cabe(p, 84, 42)) marcaPonto(p, "", paradasLayer, p.linhas.slice(0,3).map(esc).join(" · ")+(p.linhas.length > 3 ? " +" : ""))
-      .on("click", ()=>abrirPonto(p));
+  if (z >= Z_PONTINHOS) porPar(areaD).forEach(p=>{
+    if (cabe(p, 22, 22)) marcaPonto(p, "mini", paradasLayer, "", (p.membros||[]).length).on("click", ()=>toque(p));
   });
-  if (z >= Z_PONTINHOS) areaD.forEach(p=>{ if (cabe(p, 22, 22)) marcaPonto(p, "mini", paradasLayer).on("click", ()=>abrirPonto(p)); });
+}
+/* Junta só no desenho as paradas do mesmo `par`: o ícone fica no meio delas, com as linhas das duas.
+   As do par aberto aparecem cada uma no seu lugar, afastadas na tela se uma cobrir a outra. */
+function porPar(lista){
+  const grupos = [], por = {};
+  lista.forEach(p=>{
+    if (p.par && p.par === parAberto) return grupos.push({...p, ...afastado(p, lista)});
+    if (p.par && por[p.par]) return por[p.par].membros.push(p);
+    const g = {...p, membros:[p]};
+    grupos.push(g);
+    if (p.par) por[p.par] = g;
+  });
+  return grupos.map(g=>{
+    if (!g.membros) return g;
+    if (g.membros.length < 2) return g.membros[0];
+    const ms = g.membros, media = k => ms.reduce((a,m)=>a+m[k], 0)/ms.length;
+    return {...g, lat:media("lat"), lon:media("lon"), linhas:[...new Set(ms.flatMap(m=>m.linhas||[]))]};
+  });
+}
+function afastado(p, lista){
+  const ms = lista.filter(m=>m.par === p.par), MIN = 40;
+  if (ms.length < 2) return {};
+  const pt = m => mapa.latLngToContainerPoint([m.lat, m.lon]);
+  const c = ms.map(pt).reduce((a,q)=>a.add(q), L.point(0,0)).divideBy(ms.length);
+  let q = pt(p).subtract(c);
+  if (q.distanceTo(L.point(0,0)) >= MIN/2) return {};
+  const i = ms.indexOf(p), ang = q.x || q.y ? Math.atan2(q.y, q.x) : Math.PI * 2 * i / ms.length;
+  q = c.add(L.point(Math.cos(ang), Math.sin(ang)).multiplyBy(MIN/2 + 4));
+  const ll = mapa.containerPointToLatLng(q);
+  return {lat:ll.lat, lon:ll.lng};
+}
+function abrirPar(g){
+  parAberto = g.par;
+  if (mapa.getZoom() < Z_PONTINHOS + 1) mapa.setView([g.lat, g.lon], Z_PONTINHOS + 1);
+  desenharParadas();
 }
 async function carregarArea(){
   if (!mapa || mapa.getZoom() < Z_PONTINHOS || document.hidden || rotaDest || document.body.dataset.tab !== "mapa") return;
@@ -2904,9 +2896,10 @@ function htmlPonto(){
   const sub = pontosErro ? "Não deu para carregar. Tento de novo em instantes." : !d ? "Vendo o que vem…" : !d.ok ? "Não deu para carregar agora"
     : pe ? (pe.no_ponto ? "Você está neste ponto" : `${Math.max(1,Math.round(pe.min))} min a pé, ${fmtDist(pe.dist_m)}`)
     : d.pos ? "Longe de você" : "Sem a sua posição";
-  const ls = d && d.ok ? d.lados : !d ? ladosAntes : null, dois = (ls||[]).length > 1;
+  // o nome bonito tira "(SAIDA)" e "(CHEGADA)"; com as duas paradas no mapa, diz qual é esta
+  const lado = /\(chegada\)\s*$/i.test(pontoSel.nome) ? "Lado da chegada · " : /\(sa[ií]da\)\s*$/i.test(pontoSel.nome) ? "Lado da saída · " : "";
   const topo = `<div class="lh" style="align-items:flex-start"><button class="btn-x v" type="button" title="Voltar" onclick="fecharPonto()">${ic("vo")}</button>
-    <div class="c"><div class="st">${esc(ruaComNumero(dois ? ls[0].nome : pontoSel.nome))}</div><div class="meta">${sub}</div></div></div>${htmlLados(ls)}`;
+    <div class="c"><div class="st">${esc(ruaComNumero(pontoSel.nome))}</div><div class="meta">${lado}${sub}</div></div></div>`;
   if (!d) return topo + (pontosErro ? "" : ESQUELETO);
   if (!d.ok) return topo;
   const linhas = d.acompanhadas.join(", "), vindo = [...(d.destaque ? [d.destaque] : []), ...d.vindo];

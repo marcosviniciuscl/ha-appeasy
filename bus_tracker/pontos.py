@@ -36,20 +36,9 @@ MAX_DEPOIS = 6
 POSICAO_S = 60          # ônibus não acompanhado aberto na tela: uma consulta por minuto
 PAR_M = 150             # o outro lado da rua, com o mesmo nome
 RUA_M = 40              # o outro lado quando o nome é só o endereço
-PERTO_PAR_M = 250       # a busca da cidade arredonda o lugar em ~100 m
-LADOS_MAX = 3           # num cruzamento, até três sentidos
-LADOS_S = 24 * 3600     # o par achado vale um dia
-DE_NOVO_S = 3600        # sem par, olha de novo depois de 1 h (o app pode ter aprendido a linha)
-A_FRENTE_M = 1000       # dois lados com o mesmo destino: o nome de uma parada mais à frente
+LADOS_MAX = 3           # num cruzamento, até três paradas juntas no mapa
 ABREV = {"COND": "CONDOMINIO", "AV": "AVENIDA", "R": "RUA", "ESTR": "ESTRADA", "TERM": "TERMINAL",
          "TV": "TRAVESSA", "PCA": "PRACA", "PC": "PRACA", "JD": "JARDIM", "CJ": "CONJUNTO", "CONJ": "CONJUNTO"}
-# ícone do botão de cada sentido: vale o primeiro grupo cujas palavras estão no destino
-ICONES = (("aviao", ("AEROPORTO",)),
-          ("terminal", ("TERMINAL", "ESTACAO", "RODOVIARIA", "INTEGRACAO")),
-          ("saude", ("HOSPITAL", "UPA", "POLICLINICA")),
-          ("estudo", ("UEFS", "UNIVERSIDADE", "FACULDADE", "CAMPUS", "IFBA")),
-          ("compras", ("SHOPPING", "MERCADO", "CENTRO DE ABASTECIMENTO")),
-          ("centro", ("CENTRO",)))
 _pool = ThreadPoolExecutor(max_workers=6, thread_name_prefix="pontos")
 
 
@@ -114,7 +103,8 @@ def _por_codigo(paradas):
     """Um lugar por parada da cidade, sem repetir a que aparece em vários itinerários.
 
     Nunca junta duas paradas: chegada e saída, ou os dois lados da rua, ficam separadas (pedido do
-    dono). Quem tem um par do outro lado mostra os dois sentidos no card (`lados`).
+    dono). No mapa, a parada com outra do outro lado da rua leva `par` (`marcar_pares`): as duas aparecem
+    num ícone que se abre num toque, e cada uma tem o próprio card.
     """
     lugares = {}
     for p in paradas:
@@ -443,7 +433,7 @@ def proximos(motor, pid=None, centro=None):
     # a busca da cidade traz pontos de outras linhas, mas falha em alguns lugares
     paradas += _seguro(cidade.perto, alvo[0], alvo[1], RAIO_M, padrao=[])
     perto = [p for p in paradas if geo.haversine(alvo, (p["lat"], p["lon"])) <= RAIO_M]
-    lugares = _por_codigo(perto)
+    lugares = marcar_pares(_por_codigo(perto), _todas_as_linhas(motor, linhas, alvo[0], alvo[1], RAIO_M))
     for x in lugares:
         x["alvo_m"] = round(geo.haversine(alvo, (x["lat"], x["lon"])))
     lugares.sort(key=lambda x: x["alvo_m"])
@@ -474,7 +464,8 @@ def proximos(motor, pid=None, centro=None):
 def na_area(motor, lat, lon, raio):
     """Pontos de uma área do mapa, sem previsão. `minha`: atendido por linha acompanhada."""
     centro = (lat, lon)
-    minhas = _por_codigo(p for li in _linhas(motor) for p in li["paradas"]
+    linhas = _linhas(motor)
+    minhas = _por_codigo(p for li in linhas for p in li["paradas"]
                      if geo.haversine(centro, (p["lat"], p["lon"])) <= raio)
     cods = {c for x in minhas for c in x["cods"]}
     outras = [] if raio > RAIO_M else _por_codigo(
@@ -482,12 +473,20 @@ def na_area(motor, lat, lon, raio):
         if str(p.get("cod")) not in cods)
     saida = [{**x, "minha": True} for x in minhas] + [{**x, "minha": False} for x in outras]
     saida.sort(key=lambda x: geo.haversine(centro, (x["lat"], x["lon"])))
+    saida = marcar_pares(saida[:200], _todas_as_linhas(motor, linhas, lat, lon, raio))
     return {"ok": True, "pontos": saida[:200]}
 
 
-# ---------------------------------------------------------------- os dois lados do ponto
-_lados = {}            # códigos do ponto tocado -> (ts, [paradas do outro lado])
-_lados_trava = threading.Lock()
+# ---------------------------------------------------------------- os dois lados da rua no mapa
+def _rumos_por_parada(linhas):
+    """cod -> [rumo do traçado em cada itinerário que para ali e não termina ali]."""
+    saida = {}
+    for li in linhas:
+        fim = li["rota"].comprimento - FIM_M
+        for q in li["paradas"]:
+            if q["s"] <= fim:
+                saida.setdefault(str(q["cod"]), []).append(calcadas.rumo_curto(li["rota"], q["s"]))
+    return saida
 
 
 def _base(nome):
@@ -507,19 +506,10 @@ def _endereco(nome):
     return "," in n or not n or n.lower().startswith("unnamed")
 
 
-def icone(destino):
-    """aviao, terminal, saude, estudo, compras, centro ou bairro."""
-    texto = f" {_base(destino)} "
-    return next((k for k, palavras in ICONES if any(f" {w} " in texto for w in palavras)), "bairro")
-
-
-def _rumos(linhas, cod):
-    """Rumo do traçado em cada itinerário que para em `cod` e não termina ali."""
-    return [calcadas.rumo_curto(li["rota"], s) for li, s, _, fim in _passam(linhas, {str(cod)}) if not fim]
-
-
 def outros_lados(alvo, candidatos, rumos):
     """As paradas do outro lado da rua de `alvo`, a mais perto de cada sentido. Não consulta nada.
+
+    Serve só para desenhar o mapa (`marcar_pares`): nenhuma parada é juntada com outra.
 
     `alvo` e cada candidato: {cod, nome, lat, lon}. `rumos`: cod -> [graus] dos itinerários dali.
     1. Mesmo nome (`_base`) a até `PAR_M`; nome de endereço, mesma rua a até `RUA_M`.
@@ -557,141 +547,48 @@ def outros_lados(alvo, candidatos, rumos):
     return [q for _, _, q in escolhidos][:LADOS_MAX - 1]
 
 
-def _todas_as_linhas(motor, linhas, lat, lon):
+def _todas_as_linhas(motor, linhas, lat, lon, raio):
     """As linhas acompanhadas e os itinerários que `cidade` já guardou perto dali. Não consulta."""
     minhas = {li["cod_it"] for li in linhas}
-    guardadas = _seguro(cidade.linhas, lambda s, ps: _destino(motor, s, ps), None, [(lat, lon)], PAR_M + 50,
-                        padrao=[])
+    guardadas = _seguro(cidade.linhas, lambda s, ps: _destino(motor, s, ps), None, [(lat, lon)], raio, padrao=[])
     return linhas + [li for li in guardadas if li["cod_it"] not in minhas]
 
 
-def _do_outro_lado(cods, lat, lon, nome, linhas):
-    """Paradas do outro lado, guardadas por um dia. A busca da cidade em volta do ponto é a única
-    consulta, e `api.paradas_proximas` a guarda por 7 dias."""
-    chave = ",".join(sorted(cods))
-    with _lados_trava:
-        ts, outros = _lados.get(chave, (0, None))
-    if outros is not None and time.time() - ts < (LADOS_S if outros else DE_NOVO_S):
-        return outros
-    try:
-        perto = cidade.perto(lat, lon, PERTO_PAR_M)
-    except Exception as e:
-        log.debug(f"outro lado de {chave}: {e}")
-        return outros or []             # a cidade falhou: não guarda a falta de par
-    perto += [p for li in linhas for p in li["paradas"]]
-    perto = [p for p in perto if p.get("lat") is not None
-             and geo.haversine((lat, lon), (p["lat"], p["lon"])) <= PAR_M]
-    eu = next((p for p in perto if str(p.get("cod")) in cods), None)
-    alvo = {"cod": cods[0], "nome": nome if _sufixo(nome) or not eu else eu["nome"], "lat": lat, "lon": lon}
-    fora = [p for p in perto if str(p.get("cod")) not in cods]
-    rumos = {str(c): _rumos(linhas, c) for c in {*cods, *(p["cod"] for p in fora)}}
-    rumos[str(alvo["cod"])] = [r for c in cods for r in rumos.get(str(c), [])]
-    outros = [{"cod": str(q["cod"]), "nome": q["nome"], "lat": q["lat"], "lon": q["lon"]}
-              for q in outros_lados(alvo, fora, rumos)]
-    with _lados_trava:
-        if len(_lados) > 300:
-            _lados.clear()
-        _lados[chave] = (time.time(), outros)
-    return outros
+def marcar_pares(lugares, linhas):
+    """Põe `par` (os códigos do grupo, juntos por vírgula) nas paradas que têm outra do outro lado da rua.
 
-
-def _curto(nome):
-    """O lugar de um nome de parada, para caber no botão: "Estr. do Aeroporto - Aeroporto" vira "Aeroporto",
-    "TERMINAL CENTRAL - VIA SANTO ANTONIO" vira "TERMINAL CENTRAL", "R. X, 120" vira "R. X"."""
-    n = re.sub(r"\s*-?\s*\bvia\b.*$", "", _nome(nome), flags=re.I).strip(" -")
-    if " - " in n:
-        n = n.rsplit(" - ", 1)[1]
-    return n.split(",")[0].strip()
-
-
-def _rotulo(passam):
-    """O lugar em que terminam os itinerários do lado; dois, se vão a lugares diferentes.
-
-    Vem do nome da última parada (`_curto`), nunca do nome da linha: "TAPERA II / TERMINAL CENTRAL" não diz
-    para que lado o ônibus vai. Itinerário que termina numa parada sem nome não conta.
+    Só para o mapa desenhar as duas num ícone, que se abre num toque: cada parada continua separada,
+    com o próprio card. O grupo segue `outros_lados` entre as paradas da própria lista, sem consulta.
     """
-    conta = {}
-    for li, _, _, fim in passam:
-        nome = _nome(li["paradas"][-1]["nome"]) if li["paradas"] else ""
-        if fim or not nome or nome.lower().startswith("unnamed"):
-            continue
-        k = _curto(nome)
-        if k:
-            conta[k] = conta.get(k, 0) + 1
-    return " / ".join(sorted(conta, key=lambda x: -conta[x])[:2])
+    rumos = _rumos_por_parada(linhas)
+    pai = {x["cods"][0]: x["cods"][0] for x in lugares}
 
-
-def _a_frente(passam):
-    """Nome da primeira parada com nome a `A_FRENTE_M` ou mais à frente, no primeiro itinerário."""
-    for li, s, _, fim in passam:
-        if fim:
-            continue
-        p = next((p for p in li["paradas"] if p["s"] >= s + A_FRENTE_M and not _endereco(p["nome"])), None)
-        if p:
-            return _curto(p["nome"])
-    return ""
-
-
-def _proximo(lista, na_ordem=False):
-    """O primeiro ônibus que dá para pegar. `na_ordem`: a lista já vem na ordem da tela (destaque primeiro)."""
-    pegaveis = [o for o in lista if o["eta_min"] is not None and not o["termina"] and not o["no_terminal"]]
-    o = (pegaveis[0] if pegaveis else None) if na_ordem else min(pegaveis, key=lambda o: o["eta_min"], default=None)
-    return {"linha": o["linha"], "eta_min": o["eta_min"]} if o else None
-
-
-def _sugerido(motor, pid, lados):
-    """O lado em que um trajeto da pessoa embarca, ou o contrário daquele em que ele desce."""
-    for t in motor.cfg.get("trajetos", []):
-        if not t.get("ativo", True) or (pid and t.get("pessoa") and str(t["pessoa"]) != str(pid)):
-            continue
-        sobe, desce = str((t.get("ponto") or {}).get("cod") or ""), str((t.get("destino") or {}).get("cod") or "")
-        for i, lado in enumerate(lados):
-            if sobe and sobe in lado["cods"]:
-                return i
-        for i, lado in enumerate(lados):
-            if desce and desce in lado["cods"] and len(lados) == 2:
-                return 1 - i
-    return None
-
-
-def lados(motor, cods, lat, lon, nome, linhas, vindo, pid=None):
-    """Os sentidos do ponto: o tocado primeiro, depois o outro lado da rua. [] se não tem par.
-
-    Cada um: {cods, nome, lat, lon, destino, icone, proximo, aberto, sugerido}. O próximo ônibus do
-    lado fechado vem só do que o app acompanha ao vivo: abrir o card não pergunta nada à cidade.
-    """
-    todas = _todas_as_linhas(motor, linhas, lat, lon)
-    outros = _do_outro_lado([str(c) for c in cods], lat, lon, nome, todas)
-    if not outros:
-        return []
-    lista = [{"cods": [str(c) for c in cods], "nome": _nome(nome) or nome, "lat": lat, "lon": lon,
-              "sufixo": _sufixo(nome), "aberto": True}]
-    lista += [{"cods": [q["cod"]], "nome": _nome(q["nome"]), "lat": q["lat"], "lon": q["lon"],
-               "sufixo": _sufixo(q["nome"]), "aberto": False} for q in outros]
-    for x in lista:
-        passam = _passam(todas, set(x["cods"]))
-        x["_passam"] = passam
-        x["destino"] = _rotulo(passam)
-        # o aberto mostra o mesmo ônibus que encabeça a lista; o fechado, o primeiro ao vivo
-        x["proximo"] = _proximo(vindo, True) if x["aberto"] else _proximo(_ao_vivo(motor, passam))
-    if len({x["destino"] for x in lista}) < len(lista):        # linha circular: mesmo letreiro dos dois lados
-        for x in lista:
-            x["destino"] = _a_frente(x["_passam"]) or x["destino"]
-    for x in lista:
-        x["destino"] = x["destino"] or {"SAIDA": "Saída", "CHEGADA": "Chegada"}.get(x["sufixo"]) or x["nome"]
-        x["icone"] = icone(x["destino"])
-        del x["_passam"], x["sufixo"]
-    i = _sugerido(motor, pid, lista)
-    for j, x in enumerate(lista):
-        x["sugerido"] = j == i
-    return lista
+    def raiz(c):
+        while pai[c] != c:
+            pai[c] = pai[pai[c]]
+            c = pai[c]
+        return c
+    for x in lugares:
+        alvo = {"cod": x["cods"][0], "nome": x["nome"], "lat": x["lat"], "lon": x["lon"]}
+        perto = [{"cod": y["cods"][0], "nome": y["nome"], "lat": y["lat"], "lon": y["lon"]} for y in lugares
+                 if y is not x and abs(y["lat"] - x["lat"]) < .002 and geo.haversine((x["lat"], x["lon"]), (y["lat"], y["lon"])) <= PAR_M]
+        for q in outros_lados(alvo, perto, rumos):
+            pai[raiz(str(q["cod"]))] = raiz(alvo["cod"])
+    grupos = {}
+    for x in lugares:
+        grupos.setdefault(raiz(x["cods"][0]), []).append(x)
+    for g in grupos.values():
+        if 1 < len(g) <= LADOS_MAX:
+            par = ",".join(sorted((x["cods"][0] for x in g), key=lambda c: (len(c), c)))
+            for x in g:
+                x["par"] = par
+    return lugares
 
 
 def ponto(motor, cods, lat, lon, nome, pid=None):
     """Tudo o que se sabe de um ponto: quem vem, se dá tempo e o que costuma passar."""
     pos, idade, _ = _pessoa(motor, pid)
-    minhas = _linhas(motor)
-    passam = _passam(minhas, cods)
+    passam = _passam(_linhas(motor), cods)
     linhas = _atendem(motor, cods, passam)
     vindo, falhou = _vindo(motor, cods, passam, calcadas.pelo_cadastro(linhas, cods))
     pe = _a_pe(motor, pos, {"lat": lat, "lon": lon})
@@ -713,11 +610,7 @@ def ponto(motor, cods, lat, lon, nome, pid=None):
             trecho = motor._ate_o_ponto(b, alvo[0]["rota"], alvo[1])
     todos = vindo + ([destaque] if destaque else [])
     depois = _depois(motor, passam, todos, _agora(motor))
-    # o tocado já tem o nome sem "(SAIDA)" e "(CHEGADA)" quando vem da lista; os outros lados, não
-    sentidos = _seguro(lados, motor, cods, lat, lon, nome, minhas, ([destaque] if destaque else []) + vindo, pid,
-                       padrao=[])
     return {"ok": True, "cods": cods, "nome": nome, "lat": lat, "lon": lon, "pe": pe,
-            "lados": sentidos,
             "idade_s": None if idade is None else round(idade), "pos": pos,
             "destaque": destaque, "vindo": vindo, "trecho": trecho,
             "depois": depois, "talvez": _talvez(motor, lat, lon, todos, depois),
