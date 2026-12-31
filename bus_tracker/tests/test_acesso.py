@@ -4,9 +4,8 @@ import json
 
 import pytest
 
-from app.base import geo, rotas
+from app.base import geo, rotas, siumobile as api
 from app.memoria import acesso
-from app.motor import engine
 from test_viagem import hora, livre, mundo, p, trajeto_no_mapa  # noqa: F401
 
 ROTA = geo.Rota([p(m) for m in range(0, 12001, 200)])       # sul-norte
@@ -20,7 +19,7 @@ def por_fora(s):
 
 
 def pelas_ruas(a, b):
-    lado = a[1] * engine.geo.R_TERRA * 3.14159265 / 180
+    lado = a[1] * geo.R_TERRA * 3.14159265 / 180
     return [list(a), list(p(2000, 0)), list(b)] if lado > 1 else [list(a), list(b)]
 
 
@@ -84,7 +83,7 @@ def vindo(mundo, monkeypatch):  # noqa: F811
     m = livre(mundo)
     monkeypatch.setattr(rotas, "de_carro", pelas_ruas)
     m.pos = None
-    monkeypatch.setattr(engine.api, "veiculos_do_itinerario", lambda c: [
+    monkeypatch.setattr(api, "veiculos_do_itinerario", lambda c: [
         {"numVeicGestor": "b1", "lat": m.pos[0], "long": m.pos[1], "flagAnimacao": "true"}] if m.pos else [])
     return m
 
@@ -128,13 +127,13 @@ def test_quem_vai_para_o_terminal_segue_como_antes(vindo, monkeypatch):
 
 def test_ponto_emprestado_atende_e_nao_consulta_a_cidade(mundo, monkeypatch):  # noqa: F811
     m = livre(mundo)
-    todas = engine.api.paradas_do_itinerario(0)
-    monkeypatch.setattr(engine.api, "itinerarios_da_linha", lambda *a: [1, 2])
-    monkeypatch.setattr(engine.api, "paradas_do_itinerario",
+    todas = api.paradas_do_itinerario(0)
+    monkeypatch.setattr(api, "itinerarios_da_linha", lambda *a: [1, 2])
+    monkeypatch.setattr(api, "paradas_do_itinerario",
                         lambda c: [x for x in todas if c == 1 or x["cod"] > 7000])
-    monkeypatch.setattr(engine.api, "veiculos_do_itinerario", lambda c: m._veiculos(c) if c == 2 else [])
+    monkeypatch.setattr(api, "veiculos_do_itinerario", lambda c: m._veiculos(c) if c == 2 else [])
     pedidas = []
-    monkeypatch.setattr(engine.api, "previsoes_da_parada", lambda c, a=False: pedidas.append(c) or [])
+    monkeypatch.setattr(api, "previsoes_da_parada", lambda c, a=False: pedidas.append(c) or [])
     m.pessoa(p(4000, 100))
     m.rodar(hora(17, 30), hora(17, 33), lambda s: m.bus.update(b1=s * 5))
     t = trajeto_no_mapa(m)

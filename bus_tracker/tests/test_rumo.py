@@ -7,7 +7,7 @@ import pytest
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app.base import geo
-from app.motor.engine import _rumo_mapa
+from app.motor.comum import _rumo_mapa
 
 # rua de 3 km para o norte; a linha vai e volta por ela
 IDA_E_VOLTA = geo.Rota([(0, 0), (0.027, 0), (0, 0)])

@@ -12,7 +12,7 @@ import time
 import unicodedata
 
 from app.base import geo, ha
-from app.motor import engine
+from app.motor.comum import NO_PONTO_M, _idade_estado
 from app.viagem import avisos, caminhada, diario, viagem
 
 log = logging.getLogger("bus_tracker.entidades")
@@ -62,7 +62,7 @@ def acompanhar(motor, pessoa, t):
     pid, fixes = pessoa["id"], motor.fixes.get(pessoa["id"]) or []
     st = ha.estado(motor.sensor_do_celular(pessoa, "distance")) or {}
     un = UNIDADE.get((st.get("attributes") or {}).get("unit_of_measurement") or "m")
-    valor, idade = viagem.numero(st.get("state")), engine._idade_estado(st)
+    valor, idade = viagem.numero(st.get("state")), _idade_estado(st)
     if valor is not None and valor >= 0 and un and idade is not None:
         caminhada.contar(pid, time.time() - idade, valor * un)
     if not fixes:
@@ -70,7 +70,7 @@ def acompanhar(motor, pessoa, t):
     f = fixes[-1]
     pontos = _pontos(motor, t)
     perto = min(pontos, key=lambda p: geo.haversine((f.lat, f.lon), (p["lat"], p["lon"])), default=None)
-    desde = perto and avisos.chegou_ao_ponto(fixes, perto, engine.NO_PONTO_M)
+    desde = perto and avisos.chegou_ao_ponto(fixes, perto, NO_PONTO_M)
     if desde:
         ini = motor._saidas_pe.get(pid)
         reta = geo.haversine(ini, (perto["lat"], perto["lon"])) if ini else 0
@@ -176,7 +176,7 @@ def montar(motor, pessoa, t, agora):
     lista = _onibus(motor, pid, info, f.ts, agora, x["ts"])
     ponto = lista[0]["ponto"] if lista else info.get("ponto")
     no_ponto = bool(ponto) and geo.haversine((f.lat, f.lon), (ponto["lat"], ponto["lon"])) \
-        <= engine.NO_PONTO_M + min(f.acc or 0, 50)
+        <= NO_PONTO_M + min(f.acc or 0, 50)
     v = float(motor.cfg["ajustes"].get("velocidade_caminhada_kmh", 4.5)) / 3.6
     pe = lista[0]["pe"] if lista else ponto and caminhada.a_pe(pid, ponto, f.ts, agora, v)
     frases, attrs = [], {"destino": destino}

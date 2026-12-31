@@ -12,7 +12,7 @@ import uuid
 
 from app.base import geo, ha, siumobile as api
 from app.memoria import calcadas, cidade
-from app.motor import engine
+from app.motor.comum import _idade_estado
 from app.painel import planejador, pontos
 
 log = logging.getLogger("bus_tracker.inicio")
@@ -56,7 +56,7 @@ def _aparelhos(estados, servicos):
         s = rastreadores.get(srv[len("mobile_app_"):])
         a = (s or {}).get("attributes") or {}
         com_gps = a.get("latitude") is not None
-        idade = engine._idade_estado(s) if com_gps else None
+        idade = _idade_estado(s) if com_gps else None
         saida.append({"notify": srv, "nome": a.get("friendly_name") or srv[len("mobile_app_"):].replace("_", " ").title(),
                       "entidade": (s or {}).get("entity_id") or "", "gps_s": None if idade is None else round(idade)})
     return saida
