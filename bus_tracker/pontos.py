@@ -29,7 +29,6 @@ POR_SENTIDO = 1         # e os mais perto de cada sentido das linhas marcadas
 MAX_LISTA = 10
 RAIO_M = 3000
 FIM_M = 150             # a menos que isso do fim, a linha termina ali
-MESMO_LUGAR_M = 60      # chegada e saída do mesmo terminal
 NO_PONTO_M = 60
 LONGE_M = 5000          # acima disso ninguém vai a pé
 DEPOIS_MIN = 240        # até quando olhar para "costuma passar"
@@ -111,23 +110,19 @@ def _linhas(motor, extras=()):
     return saida
 
 
-def _juntar(paradas):
-    """Um lugar por ponto: a chegada e a saída do mesmo terminal viram um só."""
+def _por_codigo(paradas):
+    """Um lugar por parada da cidade, sem repetir a que aparece em vários itinerários.
+
+    Nunca junta duas paradas: chegada e saída, ou os dois lados da rua, ficam separadas (pedido do
+    dono). Quem tem um par do outro lado mostra os dois sentidos no card (`lados`).
+    """
     lugares = {}
     for p in paradas:
-        if p.get("cod") is None or p.get("lat") is None:
+        if p.get("cod") is None or p.get("lat") is None or str(p["cod"]) in lugares:
             continue
-        cod, nome = str(p["cod"]), _nome(p["nome"])
-        igual = next((x for x in lugares.values() if cod in x["cods"] or (
-            x["nome"] == nome and nome != str(p["nome"]).strip()
-            and geo.haversine((x["lat"], x["lon"]), (p["lat"], p["lon"])) <= MESMO_LUGAR_M)), None)
-        if igual:
-            if cod not in igual["cods"]:
-                igual["cods"].append(cod)
-        else:
-            lugares[cod] = {"cods": [cod], "nome": f"Ponto {cod}" if not nome or nome.lower().startswith("unnamed")
-                            else nome,
-                            "lat": p["lat"], "lon": p["lon"]}
+        cod, nome = str(p["cod"]), str(p.get("nome") or "").strip()
+        lugares[cod] = {"cods": [cod], "nome": f"Ponto {cod}" if not _nome(nome) or nome.lower().startswith("unnamed")
+                        else nome, "lat": p["lat"], "lon": p["lon"]}
     return list(lugares.values())
 
 
@@ -446,7 +441,7 @@ def proximos(motor, pid=None, centro=None):
     # a busca da cidade traz pontos de outras linhas, mas falha em alguns lugares
     paradas += _seguro(cidade.perto, alvo[0], alvo[1], RAIO_M, padrao=[])
     perto = [p for p in paradas if geo.haversine(alvo, (p["lat"], p["lon"])) <= RAIO_M]
-    lugares = _juntar(perto)
+    lugares = _por_codigo(perto)
     for x in lugares:
         x["alvo_m"] = round(geo.haversine(alvo, (x["lat"], x["lon"])))
     lugares.sort(key=lambda x: x["alvo_m"])
@@ -477,10 +472,10 @@ def proximos(motor, pid=None, centro=None):
 def na_area(motor, lat, lon, raio):
     """Pontos de uma área do mapa, sem previsão. `minha`: atendido por linha acompanhada."""
     centro = (lat, lon)
-    minhas = _juntar(p for li in _linhas(motor) for p in li["paradas"]
+    minhas = _por_codigo(p for li in _linhas(motor) for p in li["paradas"]
                      if geo.haversine(centro, (p["lat"], p["lon"])) <= raio)
     cods = {c for x in minhas for c in x["cods"]}
-    outras = [] if raio > RAIO_M else _juntar(
+    outras = [] if raio > RAIO_M else _por_codigo(
         p for p in _seguro(cidade.perto, lat, lon, 1000, padrao=[])
         if str(p.get("cod")) not in cods)
     saida = [{**x, "minha": True} for x in minhas] + [{**x, "minha": False} for x in outras]
@@ -526,8 +521,9 @@ def outros_lados(alvo, candidatos, rumos):
 
     `alvo` e cada candidato: {cod, nome, lat, lon}. `rumos`: cod -> [graus] dos itinerários dali.
     1. Mesmo nome (`_base`) a até `PAR_M`; nome de endereço, mesma rua a até `RUA_M`.
-    2. Com rumo dos dois lados, algum par de itinerários anda em sentidos opostos (`RUMO_OPOSTO`).
-       Sem rumo de um dos lados, só vale "(SAIDA)" de um e "(CHEGADA)" do outro.
+    2. "(SAIDA)" de um e "(CHEGADA)" do outro: a cidade já diz que são os dois sentidos, mesmo num fim de
+       linha em que o ônibus faz a volta. Senão, com rumo dos dois lados, algum par de itinerários anda em
+       sentidos opostos (`RUMO_OPOSTO`); sem rumo de um dos lados, não é par.
     3. Duas paradas no mesmo sentido: fica a mais perto.
     """
     base, end = _base(alvo["nome"]), _endereco(alvo["nome"])
@@ -542,13 +538,11 @@ def outros_lados(alvo, candidatos, rumos):
         if (d > RUA_M or _base(str(q["nome"]).split(",")[0]) != rua) if end else (d > PAR_M or _base(q["nome"]) != base):
             continue
         deles = rumos.get(str(q["cod"])) or []
-        if meus and deles:
-            opostos = [b for b in deles if any(geo.diferenca_rumo(a, b) >= calcadas.RUMO_OPOSTO for a in meus)]
-            if not opostos:
-                continue
+        opostos = [b for b in deles if any(geo.diferenca_rumo(a, b) >= calcadas.RUMO_OPOSTO for a in meus)]
+        if {_sufixo(alvo["nome"]), _sufixo(q["nome"])} == {"SAIDA", "CHEGADA"}:
+            sentido = opostos[0] if opostos else None
+        elif opostos:
             sentido = opostos[0]
-        elif {_sufixo(alvo["nome"]), _sufixo(q["nome"])} == {"SAIDA", "CHEGADA"}:
-            sentido = None
         else:
             continue
         achados.append((d, sentido, q))

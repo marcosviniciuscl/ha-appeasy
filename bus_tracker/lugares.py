@@ -77,7 +77,7 @@ def conhecidos(motor, q):
     serve = lambda nome: all(t in _simples(nome) for t in termos)          # noqa: E731
     # as paradas da cidade já estão guardadas; sem elas, as das linhas acompanhadas
     paradas = cidade.paradas() or [p for li in pontos._linhas(motor) for p in li["paradas"]]
-    paradas = pontos._juntar([p for p in paradas if serve(p["nome"])][:200])
+    paradas = pontos._por_codigo([p for p in paradas if serve(p["nome"])][:200])
     achados = [x for x in salvos(motor) if serve(x["nome"])]
     for x in (_lugar(p["nome"], p["lat"], p["lon"], "ponto", "Ponto de ônibus") for p in paradas):
         # os dois lados da mesma rua são o mesmo destino

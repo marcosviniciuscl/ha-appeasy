@@ -112,3 +112,22 @@ def test_cidade_fora_do_ar_nao_quebra_o_ponto_nem_guarda_a_falta(m, monkeypatch)
     m.motor.ciclo()
     assert pontos.ponto(m.motor, ["4000"], *p(4000), "P4000")["lados"] == []
     assert pontos._lados == {}
+
+
+def test_saida_e_chegada_sao_par_mesmo_sem_rumo_oposto():
+    """Fim de linha: o ônibus faz a volta e os rumos não são opostos, mas a cidade diz que são os dois sentidos."""
+    saida = parada(2, "COND. VERDE AGUA (SAIDA)", 4000, 30)
+    assert pontos.outros_lados(ALVO, [saida], {"1": [0.0], "2": [90.0]}) == [saida]
+
+
+def test_verde_agua_chega_separado_e_o_card_traz_os_dois_sentidos(m, monkeypatch):
+    chegada, saida = parada(4000, "COND. VERDE AGUA (CHEGADA)", 4000), parada(9001, "COND. VERDE AGUA (SAIDA)", 4000, 30)
+    monkeypatch.setattr(api, "paradas_proximas", lambda *a, **k: [chegada, saida])
+    monkeypatch.setattr(cidade, "andamento", lambda: {"total": 0, "vistas": 0})
+    m.motor.ciclo()
+    lista = pontos.proximos(m.motor)["pontos"]
+    assert {"4000", "9001"} <= {c for x in lista for c in x["cods"]}
+    assert all(len(x["cods"]) == 1 for x in lista)
+    r = pontos.ponto(m.motor, ["4000"], *p(4000), "COND. VERDE AGUA (CHEGADA)")
+    assert [x["cods"] for x in r["lados"]] == [["4000"], ["9001"]]
+    assert r["lados"][0]["nome"] == "COND. VERDE AGUA"

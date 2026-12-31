@@ -2838,12 +2838,8 @@ function htmlPontos(fora, junto){
   if (junto && !linhas.length && !pontosTodos) return "";
   const lin = linhas.slice(0, pontosTodos ? 99 : junto ? 3 : 4).map(ptLinha).join("")
     || `<div class="vazio">${d.pontos.length ? "Nada vindo nos pontos perto daqui." : "Nenhum ponto a menos de 3 km daqui."}</div>`;
-  // os dois lados da rua são uma linha só
-  const outros = [];
-  d.pontos.forEach(p=>{
-    const nome = ruaDoPonto(p.nome), j = outros.find(x=>x.rua === nome && distM([x.lat,x.lon],[p.lat,p.lon]) < 60);
-    if (j) j.cods = [...j.cods, ...p.cods]; else outros.push({...p, rua:nome});
-  });
+  // cada parada é uma linha da lista, mesmo os dois lados da rua (pedido do dono)
+  const outros = d.pontos.map(p=>({...p, rua:ruaDoPonto(p.nome)}));
   // a mesma rua duas vezes: aí o número ajuda
   const vezes = {};
   outros.forEach(p=>{ vezes[p.rua] = (vezes[p.rua]||0)+1; });

@@ -92,7 +92,7 @@ class _Plano:
     def _perto(self, lugar, linhas):
         paradas = [p for li in linhas for p in li["paradas"]]
         paradas += pontos._seguro(cidade.perto, *lugar, 1000, padrao=[])
-        lugares = pontos._juntar(p for p in paradas
+        lugares = pontos._por_codigo(p for p in paradas
                                  if geo.haversine(lugar, (p["lat"], p["lon"])) <= A_PE_M)
         return sorted(lugares, key=lambda x: geo.haversine(lugar, (x["lat"], x["lon"])))[:PONTOS_LADO]
 

@@ -235,7 +235,8 @@ segundo detecta embarque, passagem no ponto e chegada.
     `Date.now()`, e o roxo (`--sim`) só existe na simulação.
 59. Os dois lados do ponto saem de `pontos.lados`, só na hora do toque: a busca em volta do ponto (`cidade.perto`, guardada)
     é a única consulta, e o lado fechado nunca pergunta previsão à cidade. O par exige rumo oposto (`calcadas.RUMO_OPOSTO`)
-    ou, sem traçado, "(SAIDA)" e "(CHEGADA)"; mesmo nome no mesmo sentido não é par. A escolha do lado é de cada aparelho
+    ou "(SAIDA)" e "(CHEGADA)"; mesmo nome no mesmo sentido não é par. Nenhuma tela junta paradas (pedido do dono):
+    `_por_codigo` só tira a repetida, e chegada e saída do mesmo lugar viram botões no card. A escolha do lado é de cada aparelho
     (`bt_lados` no `localStorage`, 6 h) e o ícone vem de `pontos.ICONES`, a mesma tabela do `CHANGELOG`.
 
 ## Testar

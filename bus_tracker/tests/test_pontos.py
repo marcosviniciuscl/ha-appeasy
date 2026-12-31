@@ -102,12 +102,14 @@ def test_cidade_fora_do_ar_e_dita(m, monkeypatch):
     assert "não respondeu" in no_ponto(m)["aviso"]
 
 
-def test_saida_e_chegada_do_terminal_viram_um_ponto():
+def test_nenhuma_parada_e_juntada_com_outra():
     a = {"cod": 1, "nome": "TERMINAL (SAIDA)", "lat": 0, "lon": 0}
     b = {"cod": 2, "nome": "TERMINAL (CHEGADA)", "lat": p(20)[0], "lon": 0}
     c = {"cod": 3, "nome": "Rua X", "lat": 0, "lon": 0}
     d = {"cod": 4, "nome": "Rua X", "lat": p(20)[0], "lon": 0}      # os dois lados da rua
-    assert [x["cods"] for x in pontos._juntar([a, b, c, d])] == [["1", "2"], ["3"], ["4"]]
+    r = pontos._por_codigo([a, b, c, d, dict(a)])                   # a mesma parada em dois itinerários
+    assert [x["cods"] for x in r] == [["1"], ["2"], ["3"], ["4"]]
+    assert [x["nome"] for x in r][:2] == ["TERMINAL (SAIDA)", "TERMINAL (CHEGADA)"]
 
 
 # ---------------------------------------------------------------- chance
