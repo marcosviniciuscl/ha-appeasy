@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.580.0
+
+- **Os botões dos dois lados aparecem também no fim da linha.** No Cond. Verde Água, a chegada e a saída ficam a menos de
+  60 m e o App já juntava as duas num ponto só, com os ônibus dos dois sentidos misturados numa lista. A 0.579.0 procurava o
+  outro lado fora desse ponto e não achava nada. Agora, quando o ponto juntado tem uma parada "(SAIDA)" e outra
+  "(CHEGADA)", cada uma vira um botão.
+- **Abre na saída**, onde dá para embarcar, a não ser que você tenha escolhido a chegada nas últimas 6 horas ou um trajeto
+  seu embarque nela. A previsão da cidade é pedida só para a parte aberta.
+
 ## 0.579.0
 
 - **Os dois lados do ponto no mesmo card.** Em pontos como o Cond. Verde Água, que têm uma parada de cada lado da rua, o

@@ -489,7 +489,7 @@ def na_area(motor, lat, lon, raio):
 
 
 # ---------------------------------------------------------------- os dois lados do ponto
-_lados = {}            # códigos do ponto tocado -> (ts, [paradas do outro lado])
+_lados = {}            # códigos do ponto tocado -> (ts, [paradas do outro lado], [partes do ponto])
 _lados_trava = threading.Lock()
 
 
@@ -569,19 +569,41 @@ def _todas_as_linhas(motor, linhas, lat, lon):
     return linhas + [li for li in guardadas if li["cod_it"] not in minhas]
 
 
+def _partes(cods, perto):
+    """Chegada e saída que `_juntar` fez virar um ponto só (fim de linha, terminal): uma parte por
+    sufixo, a saída primeiro. [] se algum código não tem "(SAIDA)" ou "(CHEGADA)" ou só há um lado."""
+    if len(cods) < 2:
+        return []
+    por_cod = {}
+    for p in perto:             # o nome com "(SAIDA)" ou "(CHEGADA)" vale mais que um sem
+        if str(p.get("cod")) not in por_cod or _sufixo(p.get("nome")):
+            por_cod[str(p.get("cod"))] = p
+    grupos = {}
+    for c in cods:
+        q = por_cod.get(str(c))
+        suf = _sufixo(q["nome"]) if q else ""
+        if not suf:
+            return []
+        grupos.setdefault(suf, []).append(q)
+    if len(grupos) < 2:
+        return []
+    return [{"cods": [str(q["cod"]) for q in grupos[k]], "nome": _nome(grupos[k][0]["nome"]),
+             "lat": grupos[k][0]["lat"], "lon": grupos[k][0]["lon"], "sufixo": k} for k in ("SAIDA", "CHEGADA")]
+
+
 def _do_outro_lado(cods, lat, lon, nome, linhas):
-    """Paradas do outro lado, guardadas por um dia. A busca da cidade em volta do ponto é a única
-    consulta, e `api.paradas_proximas` a guarda por 7 dias."""
+    """(paradas do outro lado, partes do ponto), guardadas por um dia. A busca da cidade em volta do
+    ponto é a única consulta, e `api.paradas_proximas` a guarda por 7 dias."""
     chave = ",".join(sorted(cods))
     with _lados_trava:
-        ts, outros = _lados.get(chave, (0, None))
-    if outros is not None and time.time() - ts < (LADOS_S if outros else DE_NOVO_S):
-        return outros
+        ts, outros, partes = _lados.get(chave, (0, None, []))
+    if outros is not None and time.time() - ts < (LADOS_S if outros or partes else DE_NOVO_S):
+        return outros, partes
     try:
         perto = cidade.perto(lat, lon, PERTO_PAR_M)
     except Exception as e:
         log.debug(f"outro lado de {chave}: {e}")
-        return outros or []             # a cidade falhou: não guarda a falta de par
+        return outros or [], partes     # a cidade falhou: não guarda a falta de par
     perto += [p for li in linhas for p in li["paradas"]]
     perto = [p for p in perto if p.get("lat") is not None
              and geo.haversine((lat, lon), (p["lat"], p["lon"])) <= PAR_M]
@@ -592,11 +614,12 @@ def _do_outro_lado(cods, lat, lon, nome, linhas):
     rumos[str(alvo["cod"])] = [r for c in cods for r in rumos.get(str(c), [])]
     outros = [{"cod": str(q["cod"]), "nome": q["nome"], "lat": q["lat"], "lon": q["lon"]}
               for q in outros_lados(alvo, fora, rumos)]
+    partes = _partes(cods, perto)
     with _lados_trava:
         if len(_lados) > 300:
             _lados.clear()
-        _lados[chave] = (time.time(), outros)
-    return outros
+        _lados[chave] = (time.time(), outros, partes)
+    return outros, partes
 
 
 def _rotulo(passam):
@@ -640,18 +663,21 @@ def _sugerido(motor, pid, lados):
     return None
 
 
-def lados(motor, cods, lat, lon, nome, linhas, vindo, pid=None):
-    """Os sentidos do ponto: o tocado primeiro, depois o outro lado da rua. [] se não tem par.
+def lados(motor, abertos, partes, outros, lat, lon, nome, todas, vindo, pid=None):
+    """Os sentidos do ponto: o aberto primeiro, depois as outras partes e o outro lado da rua. [] se não tem par.
 
-    Cada um: {cods, nome, lat, lon, destino, icone, proximo, aberto, sugerido}. O próximo ônibus do
-    lado fechado vem só do que o app acompanha ao vivo: abrir o card não pergunta nada à cidade.
+    `partes`: chegada e saída juntadas num ponto só (`_partes`). Cada sentido: {cods, nome, lat, lon,
+    destino, icone, proximo, aberto, sugerido}. O próximo ônibus do lado fechado vem só do que o app
+    acompanha ao vivo: abrir o card não pergunta nada à cidade.
     """
-    todas = _todas_as_linhas(motor, linhas, lat, lon)
-    outros = _do_outro_lado([str(c) for c in cods], lat, lon, nome, todas)
-    if not outros:
+    if partes:
+        lista = sorted(({**x, "aberto": x["cods"] == abertos, "parte": True} for x in partes),
+                       key=lambda x: not x["aberto"])
+    else:
+        lista = [{"cods": abertos, "nome": _nome(nome) or nome, "lat": lat, "lon": lon,
+                  "sufixo": _sufixo(nome), "aberto": True}]
+    if not outros and len(lista) < 2:
         return []
-    lista = [{"cods": [str(c) for c in cods], "nome": _nome(nome) or nome, "lat": lat, "lon": lon,
-              "sufixo": _sufixo(nome), "aberto": True}]
     lista += [{"cods": [q["cod"]], "nome": _nome(q["nome"]), "lat": q["lat"], "lon": q["lon"],
                "sufixo": _sufixo(q["nome"]), "aberto": False} for q in outros]
     for x in lista:
@@ -672,10 +698,21 @@ def lados(motor, cods, lat, lon, nome, linhas, vindo, pid=None):
     return lista
 
 
-def ponto(motor, cods, lat, lon, nome, pid=None):
-    """Tudo o que se sabe de um ponto: quem vem, se dá tempo e o que costuma passar."""
+def ponto(motor, cods, lat, lon, nome, pid=None, abrir=()):
+    """Tudo o que se sabe de um ponto: quem vem, se dá tempo e o que costuma passar.
+
+    `abrir`: com chegada e saída juntadas em `cods`, os códigos da parte que a pessoa escolheu.
+    """
     pos, idade, _ = _pessoa(motor, pid)
     minhas = _linhas(motor)
+    todas = _seguro(_todas_as_linhas, motor, minhas, lat, lon, padrao=minhas)
+    outros, partes = _seguro(_do_outro_lado, [str(c) for c in cods], lat, lon, nome, todas, padrao=([], []))
+    grupo = cods = [str(c) for c in cods]
+    if partes:
+        # chegada e saída do mesmo lugar: abre uma só, a escolhida, a que o trajeto pede ou a saída
+        i = next((j for j, x in enumerate(partes) if set(x["cods"]) == {str(c) for c in abrir or ()}), None)
+        i = _sugerido(motor, pid, partes) if i is None else i
+        cods = partes[i or 0]["cods"]
     passam = _passam(minhas, cods)
     linhas = _atendem(motor, cods, passam)
     vindo, falhou = _vindo(motor, cods, passam, calcadas.pelo_cadastro(linhas, cods))
@@ -699,9 +736,9 @@ def ponto(motor, cods, lat, lon, nome, pid=None):
     todos = vindo + ([destaque] if destaque else [])
     depois = _depois(motor, passam, todos, _agora(motor))
     # o tocado já tem o nome sem "(SAIDA)" e "(CHEGADA)" quando vem da lista; os outros lados, não
-    sentidos = _seguro(lados, motor, cods, lat, lon, nome, minhas, todos, pid, padrao=[])
+    sentidos = _seguro(lados, motor, cods, partes, outros, lat, lon, nome, todas, todos, pid, padrao=[])
     return {"ok": True, "cods": cods, "nome": nome, "lat": lat, "lon": lon, "pe": pe,
-            "lados": sentidos,
+            "lados": sentidos, "grupo": grupo if partes else None,
             "idade_s": None if idade is None else round(idade), "pos": pos,
             "destaque": destaque, "vindo": vindo, "trecho": trecho,
             "depois": depois, "talvez": _talvez(motor, lat, lon, todos, depois),

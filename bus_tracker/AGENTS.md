@@ -237,6 +237,8 @@ segundo detecta embarque, passagem no ponto e chegada.
     é a única consulta, e o lado fechado nunca pergunta previsão à cidade. O par exige rumo oposto (`calcadas.RUMO_OPOSTO`)
     ou, sem traçado, "(SAIDA)" e "(CHEGADA)"; mesmo nome no mesmo sentido não é par. A escolha do lado é de cada aparelho
     (`bt_lados` no `localStorage`, 6 h) e o ícone vem de `pontos.ICONES`, a mesma tabela do `CHANGELOG`.
+    Chegada e saída que `_juntar` já fez virar um ponto (fim de linha) não são outro lado: `_partes` as separa, `ponto`
+    abre uma só (`abrir`, senão o trajeto, senão a saída) e a tela pede a outra com o mesmo `cods` (`grupo`) e outro `abrir`.
 
 ## Testar
 

@@ -2133,7 +2133,7 @@ const nomeCurto = s => { s = String(s||""); return s.length>42 ? s.slice(0,41).t
 let onibusSelD = null, verPassadas = false, verResto = false;
 /* `o` vem da lista de um ponto e não é acompanhado: um veículo que só a cidade vê, ou uma saída ainda sem veículo */
 let previstoSel = null;
-const abrirPrevisto = o => selecionarOnibus(o.id || `saida-${o.cod_it}-${o.hora_saida}`, {...o, em:Date.now(), cod:((pontoSel||{}).cods||[])[0]});
+const abrirPrevisto = o => selecionarOnibus(o.id || `saida-${o.cod_it}-${o.hora_saida}`, {...o, em:Date.now(), cod:((pontoD && pontoD.ok && pontoD.cods) || (pontoSel||{}).cods || [])[0]});
 async function selecionarOnibus(id, o){
   previstoSel = o || null;
   onibusSel = id;
@@ -2598,7 +2598,7 @@ async function carregarPontos(){
   const q = "pessoa="+encodeURIComponent(pontosPessoa);
   try {
     const d = await api(sel
-      ? `/api/ponto?${q}&cods=${sel.cods.join(",")}&lat=${sel.lat}&lon=${sel.lon}&nome=${encodeURIComponent(sel.nome)}`
+      ? `/api/ponto?${q}&cods=${sel.cods.join(",")}&lat=${sel.lat}&lon=${sel.lon}&nome=${encodeURIComponent(sel.nome)}` + (sel.abrir ? `&abrir=${sel.abrir.join(",")}` : "")
       : `/api/pontos?${q}` + (pontosCentro ? `&lat=${pontosCentro[0]}&lon=${pontosCentro[1]}` : ""));
     if (seq !== pontosSeq) return;            // chegou depois de uma escolha mais nova
     if (sel) pontoD = d; else pontosD = d;
@@ -2622,7 +2622,7 @@ function atualizarPontos(){
 function abrirPonto(p){
   if (rotaDest) sairDaRota(true);
   if (onibusSel) limparSelecao();
-  pontoSel = {cods:p.cods, nome:p.nome, lat:p.lat, lon:p.lon, tempo_min:p.pe ? p.pe.min : p.tempo_min, lado:!!p.lado};
+  pontoSel = {cods:p.cods, nome:p.nome, lat:p.lat, lon:p.lon, tempo_min:p.pe ? p.pe.min : p.tempo_min, lado:!!p.lado, abrir:p.abrir||null};
   pontoD = null;
   if (!p.lado) ladosAntes = null;
   pontosMin = false;
@@ -2655,7 +2655,10 @@ function trocarLado(cods, guardar=true){
   if (!l) return;
   if (guardar) guardarLado(ls, l);
   ladosAntes = ls.map(x=>({...x, aberto: x === l}));
-  abrirPonto({cods:l.cods, nome:l.nome, lat:l.lat, lon:l.lon, lado:true});
+  // chegada e saída juntadas num ponto só: o mesmo ponto, pedindo a outra parte
+  const grupo = l.parte && ((pontoD && pontoD.grupo) || pontoSel.cods);
+  abrirPonto(grupo ? {cods:grupo, abrir:l.cods, nome:pontoSel.nome, lat:pontoSel.lat, lon:pontoSel.lon, lado:true}
+                   : {cods:l.cods, nome:l.nome, lat:l.lat, lon:l.lon, lado:true});
 }
 function ladoInicial(d){
   // só no toque no mapa ou na lista: depois de trocar, vale o que a pessoa escolheu

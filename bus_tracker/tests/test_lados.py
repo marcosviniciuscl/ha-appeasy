@@ -112,3 +112,38 @@ def test_cidade_fora_do_ar_nao_quebra_o_ponto_nem_guarda_a_falta(m, monkeypatch)
     m.motor.ciclo()
     assert pontos.ponto(m.motor, ["4000"], *p(4000), "P4000")["lados"] == []
     assert pontos._lados == {}
+
+
+def fim_de_linha(monkeypatch):
+    """Chegada e saída a 30 m: `_juntar` faz delas um ponto só, como no Cond. Verde Água."""
+    monkeypatch.setattr(api, "paradas_proximas", lambda *a, **k: [
+        parada(4000, "COND. VERDE AGUA (CHEGADA)", 4000), parada(9001, "COND. VERDE AGUA (SAIDA)", 4000, 30)])
+    monkeypatch.setattr(cidade, "andamento", lambda: {"total": 0, "vistas": 0})
+
+
+def test_chegada_e_saida_juntadas_viram_dois_botoes_e_abre_a_saida(m, monkeypatch):
+    fim_de_linha(monkeypatch)
+    m.motor.ciclo()
+    juntos = [x["cods"] for x in pontos._juntar(api.paradas_proximas(0, 0))]
+    assert juntos == [["4000", "9001"]]
+    r = pontos.ponto(m.motor, ["4000", "9001"], *p(4000), "COND. VERDE AGUA")
+    assert r["cods"] == ["9001"] and r["grupo"] == ["4000", "9001"]
+    assert [(x["cods"], x["aberto"], x["parte"]) for x in r["lados"]] == [(["9001"], True, True), (["4000"], False, True)]
+    assert r["lados"][1]["destino"] != r["lados"][0]["destino"]
+
+
+def test_a_parte_escolhida_e_a_do_trajeto_abrem_primeiro(m, monkeypatch):
+    fim_de_linha(monkeypatch)
+    m.motor.ciclo()
+    r = pontos.ponto(m.motor, ["4000", "9001"], *p(4000), "COND. VERDE AGUA", abrir=["4000"])
+    assert r["cods"] == ["4000"] and r["lados"][0]["cods"] == ["4000"]
+    m.motor.cfg["trajetos"] = [{"id": "t", "ativo": True, "pessoa": "", "ponto": {"cod": "4000"}, "destino": {}}]
+    r = pontos.ponto(m.motor, ["4000", "9001"], *p(4000), "COND. VERDE AGUA")
+    assert r["cods"] == ["4000"] and r["lados"][0]["sugerido"]
+
+
+def test_ponto_juntado_sem_sufixo_continua_como_era(m, monkeypatch):
+    monkeypatch.setattr(api, "paradas_proximas", lambda *a, **k: [])
+    m.motor.ciclo()
+    r = pontos.ponto(m.motor, ["4000", "5000"], *p(4000), "P4000")
+    assert r["cods"] == ["4000", "5000"] and r["lados"] == [] and r["grupo"] is None

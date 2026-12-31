@@ -537,7 +537,8 @@ class Handler(BaseHTTPRequestHandler):
         cods = [c for c in um("cods").split(",") if c.isdigit()][:4]
         if not cods:
             return self._erro("informe o ponto")
-        return self._json(pontos.ponto(self.motor, cods, *lugar, um("nome"), pid))
+        abrir = [c for c in um("abrir").split(",") if c.isdigit()][:4]
+        return self._json(pontos.ponto(self.motor, cods, *lugar, um("nome"), pid, abrir))
 
     def _aprendizado(self, q):
         motor = self.motor
