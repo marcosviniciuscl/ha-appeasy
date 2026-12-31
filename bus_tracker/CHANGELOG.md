@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.580.0
+
+- **Nenhuma parada é juntada com outra.** Antes, a chegada e a saída com o mesmo nome a até 60 m viravam um ponto só, com os
+  ônibus dos dois sentidos misturados numa lista. Era o caso do Cond. Verde Água, fim da linha 085, e por isso a 0.579.0
+  não mostrava os botões ali. Agora cada parada da cidade aparece separada no mapa, na lista de pontos perto, na busca e
+  no planejador de rota. A lista de pontos perto também deixou de juntar os dois lados da mesma rua.
+- **Os botões dos dois sentidos** usam o par achado na hora do toque. "(SAIDA)" de um lado e "(CHEGADA)" do outro, com o
+  mesmo nome a até 150 m, já bastam, mesmo num fim de linha em que o ônibus faz a volta. Sem esses nomes, continua valendo
+  o rumo oposto dos ônibus.
+- Trajetos salvos não mudam: o destino e o ponto de embarque sempre guardaram uma parada só.
+
 ## 0.579.0
 
 - **Os dois lados do ponto no mesmo card.** Em pontos como o Cond. Verde Água, que têm uma parada de cada lado da rua, o
