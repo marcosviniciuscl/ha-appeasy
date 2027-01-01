@@ -8,11 +8,11 @@ import time
 from datetime import datetime
 
 from app.base import geo, siumobile as api
-from app.memoria import calcadas, desvios, voltas
+from app.memoria import calcadas, desvios, tempos, voltas
 from app.motor.comum import (
     BORDO_MAX_MIN, CHEGADA_M, ESPERA_EMBARQUE_S, NO_PONTO_M, PASSOU_M, PERGUNTAR_S, PERGUNTAS_COM_SOM,
     RASTREIO_MAX_MIN, SEM_SINAL_FOLGA_MIN, SUMIDO_S, VEL_MEDIA_KMH, VOLTAR_S, _fmt_dist, log)
-from app.viagem import avisos, diario, embarque, viagem
+from app.viagem import avisos, diario, embarque, provisorio, viagem
 
 
 class ABordo:
@@ -142,8 +142,10 @@ class ABordo:
                     self.fixes.get(pessoa["id"]) or [], r["ponto"], NO_PONTO_M, saiu))
         if not r["bus_id"]:
             p = r.get("passou")
+            if p and r.get("espera_ate", 0) > time.time() and self._nao_embarcou(pessoa, r):
+                return
             if p and r.get("espera_ate", 0) > time.time() and \
-                    time.time() - p["ts"] - 60 >= PERGUNTAR_S and \
+                    time.time() - p.get("desde", p["ts"] + 60) >= PERGUNTAR_S and \
                     (r.get("fase") == "pergunta" or r.get("perguntas", 0) < PERGUNTAS_COM_SOM):
                 if r.get("fase") != "pergunta":
                     r["perguntas"] = r.get("perguntas", 0) + 1
@@ -173,20 +175,24 @@ class ABordo:
             self.registrar(f"Veículo {bus['id']} entra na rota depois do ponto")
             self._largar_onibus(r)
             return
+        if self._saiu_no_onibus(pessoa, r):
+            return
         falta = self._falta_m(bus, s_p)
         pos = self.posicao(pessoa.get("entidade"))
         perto = not pos or geo.haversine(pos, (ponto["lat"], ponto["lon"])) <= 300
+        fixes = self.fixes.get(pessoa["id"]) or []
         if falta <= -PASSOU_M:
             # passou do ponto. Se a pessoa estava lá, deve ter embarcado: segura
             # o próximo aviso até o GPS do celular confirmar
-            self._anotar_passagem(r, bus["id"], bus["cod_it"], bus["linha"])
-            self._largar_onibus(r)
             if perto:
-                r["espera_ate"] = time.time() + ESPERA_EMBARQUE_S
-                r["passou"] = {"bus_id": bus["id"], "ts": time.time() - 60,
-                               "lat": ponto["lat"], "lon": ponto["lon"],
-                               "linha": bus["linha"], "cod_it": bus["cod_it"]}
-                self._perguntar_embarque(pessoa, r)
+                self._embarque_provisorio(pessoa, r, bus, time.time() - 60)
+            else:
+                self._anotar_passagem(r, bus["id"], bus["cod_it"], bus["linha"])
+                self._largar_onibus(r)
+        elif abs(falta) <= PASSOU_M and bus["s"] >= tempos.TERMINAL_M and fixes \
+                and provisorio.no_ponto(fixes[-1], (ponto["lat"], ponto["lon"])):
+            # chegou ao ponto com a pessoa lá: não espera a cidade mostrar que ele já saiu
+            self._embarque_provisorio(pessoa, r, bus, time.time())
         elif falta <= CHEGADA_M and perto and not r.get("avisou_chegou"):
             ok = self._cartao(pessoa, r, "chegando", f"A {bus['linha']} está chegando ao "
                               f"ponto, a {_fmt_dist(max(falta, 0))}.", som=True)
@@ -198,11 +204,77 @@ class ABordo:
             r["perdido"] = {"linha": bus["linha"], "desde": bus["pos_ts"]}
             self._largar_onibus(r)
 
-    def _perguntar_embarque(self, pessoa, r, som=False):
+    def _embarque_provisorio(self, pessoa, r, bus, ts):
+        """O ônibus chegou ao ponto com a pessoa nele: assume que ela subiu, até confirmar ou desfazer.
+
+        `ts`: desde quando uma posição do celular já pode ser de dentro do ônibus.
+        """
+        ponto, agora = r["ponto"], time.time()
+        som = not r.get("avisou_chegou") and agora - ts < 5       # o "está chegando" não chegou a tocar
+        self._anotar_passagem(r, bus["id"], bus["cod_it"], bus["linha"])
+        self._largar_onibus(r)
+        with self.lock:
+            r["espera_ate"] = agora + ESPERA_EMBARQUE_S
+            r["passou"] = {"bus_id": bus["id"], "ts": ts, "desde": agora,
+                           "lat": ponto["lat"], "lon": ponto["lon"],
+                           "linha": bus["linha"], "cod_it": bus["cod_it"]}
+        self.registrar(f"A {bus['linha']} (veículo {bus['id']}) chegou ao ponto de {pessoa['nome']}: "
+                       "embarque provisório")
+        self._perguntar_embarque(pessoa, r, som=som, assumido=True)
+
+    def _saiu_no_onibus(self, pessoa, r):
+        """A pessoa deixou o ponto em ritmo de veículo com o ônibus quase nele? Começa o provisório.
+
+        A posição da cidade atrasa: o celular pode mostrar a saída antes do ônibus.
+        """
+        ponto = r.get("ponto")
+        if not r.get("bus_id") or not ponto or r.get("a_bordo") or r.get("outro"):
+            return False
+        fixes, pos = self.atualizar_gps(pessoa), (ponto["lat"], ponto["lon"])
+        with self.lock:
+            bus = dict(self.onibus.get(r["bus_id"]) or {})
+        if not fixes or provisorio.no_ponto(fixes[-1], pos) or bus.get("s") is None:
+            return False
+        try:
+            rota = api.rota_do_itinerario(bus["cod_it"])
+        except Exception:
+            rota = None
+        if not rota or not provisorio.saiu_em_veiculo(
+                fixes, pos, rota, time.time(), self._repetida.get(pessoa["id"])):
+            return False
+        s_p = desvios.onde_para(voltas.chave(bus["linha"], bus["cod_it"]), rota, pos)
+        if self._falta_m(bus, s_p) > PASSOU_M and \
+                self._eta(bus, s_p, ponto.get("cod"))[0] > provisorio.SAIU_MIN_ONIBUS:
+            return False
+        # a posição que mostrou a saída já é de dentro do ônibus
+        self._embarque_provisorio(pessoa, r, bus, fixes[-1].ts - 1)
+        return True
+
+    def _nao_embarcou(self, pessoa, r):
+        """Desfaz o provisório se o GPS provar que ela não está no ônibus."""
+        p, f = r["passou"], r.get("filtro") or {}
+        with self.lock:
+            trilha = list(self.trilhas.get(p["bus_id"]) or [])
+        # a mesma posição só vale como nova se for a resposta a um pedido
+        _, idade = self.posicao_com_idade(pessoa.get("entidade"))
+        lida = None if idade is None else time.time() - idade
+        pedido = (f.get("pedidos") or [[None]])[-1][0]
+        motivo = provisorio.nao_embarcou(self.fixes.get(pessoa["id"]) or [], trilha, p,
+                                         lida if lida and pedido and lida >= pedido - 2 else None)
+        if not motivo:
+            return False
+        self.registrar(f"{pessoa['nome']} {motivo}: não pegou a {p['linha']}; procurando o próximo")
+        with self.lock:
+            r["pulados"].append(p["bus_id"])
+            r.update(espera_ate=0, passou=None)
+        return True
+
+    def _perguntar_embarque(self, pessoa, r, som=False, assumido=False):
         """"Você pegou?" no cartão. Responder é opcional: o GPS continua valendo."""
-        k = r["chave"]
-        self._cartao(pessoa, r, "pergunta" if som else "passou",
-                     f"A {r['passou']['linha']} passou no ponto. Você pegou? Toque para responder.", som=som,
+        k, linha = r["chave"], r["passou"]["linha"]
+        self._cartao(pessoa, r, "passou" if assumido else "pergunta",
+                     f"A {linha} chegou ao ponto. Você deve estar nela, confirmando pelo GPS." if assumido else
+                     f"A {linha} passou no ponto. Você pegou? Toque para responder.", som=som,
                      acoes=[(f"PEGUEI|{k}", "Peguei"), (f"NAOPEGUEI|{k}", "Não peguei")])
 
     def responder_embarque(self, chave, pegou):

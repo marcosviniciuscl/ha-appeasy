@@ -18,6 +18,7 @@ CARTOES_POR_HORARIO = 4     # vezes que o cartão pode recomeçar no mesmo horá
 PERGUNTAS_COM_SOM = 4       # "você pegou?" que toca, na mesma viagem; depois a pergunta só fica no cartão
 ALERTAS_POR_HORARIO = 4     # "saia agora" no mesmo horário
 ESPERA_EMBARQUE_S = 360     # ônibus passou com a pessoa no ponto: espera confirmar
+JA_PASSOU_S = 1800          # por este tempo, o ônibus que já chegou ao ponto não é "o próximo"
 PERGUNTAR_S = 120           # sem confirmação depois disso, a pergunta toca
 SAIR_JA_MIN = 0.5          # "saia agora" só quando faltar isso; a tela segue r["sair"]
 SAIR_VOLTA_MIN = 6         # depois do "agora", só volta a contar se a saída adiar isso

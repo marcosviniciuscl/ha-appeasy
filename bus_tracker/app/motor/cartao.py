@@ -158,7 +158,7 @@ class Cartao:
                 return False
         if som is None:
             som = not r.get("fase")
-        if longa and fase not in ("chegando", "pergunta"):
+        if longa and fase not in ("chegando", "pergunta", "passou"):
             som = False
         antes = {k: r.get(k) for k in ("fase", "cartao_bus", "cartao_ponto", "ref",
                                           "ultimo_push", "cartao_sinal", "falta")}

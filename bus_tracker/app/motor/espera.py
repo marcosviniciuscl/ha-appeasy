@@ -9,9 +9,9 @@ from datetime import datetime, timedelta
 from app.base import geo, ha, siumobile as api
 from app.base.siumobile import norm_sigla
 from app.motor.comum import (
-    ALERTAS_POR_HORARIO, CARTOES_POR_HORARIO, DESTINO_TOL_M, NO_PONTO_M, OUTRO_PONTO_S, SAIR_ANTES_MIN,
+    ALERTAS_POR_HORARIO, CARTOES_POR_HORARIO, DESTINO_TOL_M, JA_PASSOU_S, NO_PONTO_M, OUTRO_PONTO_S, SAIR_ANTES_MIN,
     SAIR_JA_MIN, SAIR_VOLTA_MIN, SAIU_PONTO_M, SAIU_PONTO_S, _cor_risco, _fmt_dist, _idade_estado, _tz, log)
-from app.viagem import avisos, diario, embarque, viagem
+from app.viagem import avisos, diario, embarque, provisorio, viagem
 
 
 class Espera:
@@ -191,6 +191,8 @@ class Espera:
             fixes = self.fixes.setdefault(pessoa["id"], [])
             if lat is not None and lon is not None and idade is not None:
                 vel = viagem.numero(a.get("speed"))      # m/s, só no device_tracker
+                if fixes and (lat, lon) == (fixes[-1].lat, fixes[-1].lon):
+                    self._repetida[pessoa["id"]] = (time.time() - idade, lat, lon)
                 viagem.guardar_fix(fixes, viagem.Fix(
                     round(time.time() - idade, 1), lat, lon,
                     viagem.numero(a.get("gps_accuracy")),
@@ -260,8 +262,11 @@ class Espera:
         Se a cidade parou de atualizar o ônibus, vale ela ter seguido pela rota dele."""
         r = self.rastreios.get(str(t.get("id"))) or {}
         p = r.get("passou")
-        return bool(p and p["bus_id"] == bus_id and 0 < fix.ts - p["ts"] < 900
-                    and geo.haversine((fix.lat, fix.lon), (p["lat"], p["lon"])) >= 300
+        if not p or p["bus_id"] != bus_id or not 0 < fix.ts - p["ts"] < 900:
+            return False
+        if provisorio.uma_posicao(fix, trilha, (p["lat"], p["lon"])):
+            return True
+        return bool(geo.haversine((fix.lat, fix.lon), (p["lat"], p["lon"])) >= 300
                     and (viagem.junto(trilha, fix) or viagem.onibus_sem_sinal(trilha, fix, rota)))
 
     def _filtro_em_paralelo(self, t, pessoa, r):
@@ -290,7 +295,9 @@ class Espera:
             self.outro.conferir(pessoa, r, fixes, trilhas, hist)
         if not r.get("a_bordo") and not r.get("outro"):      # mesmo com o filtro certo: quem começa a viagem são as regras
             feitos = self._pedidos_gps.get(pessoa["id"]) or []
-            if embarque.hora_de_pedir(fixes[-1], trilhas, feitos, agora):
+            duvida = r.get("espera_ate", 0) > agora and r.get("passou")
+            if embarque.hora_de_conferir(duvida["desde"], feitos, agora) if duvida and "desde" in duvida \
+                    else embarque.hora_de_pedir(fixes[-1], trilhas, feitos, agora):
                 self._pedir_gps(pessoa, f)
 
     def _pedir_gps(self, pessoa, f):
@@ -380,7 +387,7 @@ class Espera:
             if emb:
                 self.marcar_embarque(t, pessoa, emb)
                 return
-        elif r.get("espera_ate", 0) > time.time():
+        elif r.get("espera_ate", 0) > time.time() or self._saiu_no_onibus(pessoa, r):
             return
         info = self.calcular_trajeto(t)
         if not info:
@@ -410,6 +417,9 @@ class Espera:
         bus = next((b for b in info["onibus"] if b["id"] == info.get("avisar_id")), None)
         if not bus or not sit["ativa"] or bus["id"] in (r or {}).get("pulados", []):
             return None
+        p = (r or {}).get("passou")
+        if p and p["bus_id"] == bus["id"] and time.time() - p["ts"] < JA_PASSOU_S:
+            return None       # já esteve no ponto; a cidade pode estar repetindo a posição dele
         if info["tipo_horario"] == "chegar" and info["alvo_min"] - bus["chega_min"] > \
                 float(self.cfg["ajustes"].get("janela_saida_min", 30)):
             return None       # chegaria cedo demais; um próximo deve servir melhor

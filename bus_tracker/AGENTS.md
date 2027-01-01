@@ -36,6 +36,7 @@ vai para `comum.py`. Parte que usa `datetime` precisa importá-lo com `from date
 | `embarque.py` | Filtro de estados que calcula a chance de embarque; em teste, só grava (`/data/embarque.jsonl`) |
 | `no_onibus.py` | Com a tela aberta, pergunta se a pessoa está num ônibus e começa a viagem pelo "Sim" |
 | `outro.py` | Pessoa em outro transporte (van, carona): quando entra, quando sai e a chegada pelo ritmo do GPS |
+| `provisorio.py` | Embarque provisório: quando assumir que a pessoa subiu, confirmar com uma posição e desfazer |
 | `rotina.py` | Reconhece as viagens de ônibus no histórico do GPS, aprende as linhas e sugere o trajeto (`/data/rotina.json`) |
 | `caminhada.py` | Metros que faltam a pé e ritmo, pelo contador de passos (`/data/caminhadas.json`) |
 | `diario.py` | Previsto e real de cada viagem (`/data/diario.json`) |

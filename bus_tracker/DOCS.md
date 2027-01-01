@@ -446,8 +446,9 @@ lugar onde cada ônibus do trajeto estava **no mesmo instante**. O iPhone manda 
 localização a cada 1 a 5 min em movimento, então a confirmação leva uns minutos.
 Vale qualquer ônibus que vá ao destino, não só o que estava sendo acompanhado.
 
-Quando o ônibus passa com você no ponto, o cartão pergunta se você **pegou**. Responder é
-opcional: **Peguei** confirma na hora e **Não peguei** faz o App procurar o próximo.
+Quando o ônibus chega com você no ponto, o App assume que você subiu: **Você deve estar na 059**. Enquanto confirma pelo
+GPS, ele não manda correr nem troca de ônibus. Sem confirmação em 2 min, pergunta se você **pegou**. Responder é opcional:
+**Peguei** confirma na hora e **Não peguei** faz o App procurar o próximo. Sem prova em 6 min, ele volta a procurar.
 
 Se o seu GPS mostrar você em um veículo, **longe de todos os ônibus** do mapa, o App mostra **Em outro transporte** (van,
 carona ou carro; ele não sabe qual) e a chegada aproximada. Os avisos de ônibus ficam em pausa e voltam se você ficar

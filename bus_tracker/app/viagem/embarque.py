@@ -188,11 +188,25 @@ def hora_de_pedir(fix, trilhas, pedidos, agora):
     for ts in passagens(fix, trilhas).values():
         if fix.ts > ts + 30:
             continue              # já chegou posição depois da passagem
-        for n, espera in enumerate(PEDIR_APOS_S):
-            fim = PEDIR_APOS_S[n + 1] if n + 1 < len(PEDIR_APOS_S) else espera + 120
-            if ts + espera <= agora < ts + fim and not any(t >= ts + espera for t in pedidos):
-                return True
+        if _na_hora(ts, pedidos, agora):
+            return True
     return False
+
+
+def _na_hora(ts, pedidos, agora):
+    for n, espera in enumerate(PEDIR_APOS_S):
+        fim = PEDIR_APOS_S[n + 1] if n + 1 < len(PEDIR_APOS_S) else espera + 120
+        if ts + espera <= agora < ts + fim and not any(t >= ts + espera for t in pedidos):
+            return True
+    return False
+
+
+def hora_de_conferir(ts, pedidos, agora):
+    """Pedir a posição na dúvida se ela subiu no ônibus que chegou em `ts`?
+
+    Pede mesmo que já tenha chegado uma: se ela bastasse, a viagem já estaria confirmada.
+    """
+    return len([t for t in pedidos if agora - t < 3600]) < PEDIDOS_HORA and _na_hora(ts, pedidos, agora)
 
 
 # ------------------------------------------------------------------ registro

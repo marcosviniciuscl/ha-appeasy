@@ -327,10 +327,11 @@ function htmlViagem(v){
   const deQuem = quem ? esc(quem)+", " : "", paraTxt = para ? (quem ? "para " : "Para ")+esc(para) : t.tipo_horario ? "Sem destino" : "";
 
   if (v.estado === "pergunta"){
-    const prox = proximoDepois(v, null);
-    return cab(`${quem ? `Passou no ponto de ${esc(quem)}` : "Passou no seu ponto"} às ${fmtHora(r.passou.ts)}`) + `<div class="hero${quem ? " md" : ""}">${quem ? `Vendo se ${esc(quem)} pegou ${artigo(linha)}` : `Você pegou ${artigo(linha)}?`}</div>
-      ${quem ? `<p class="meta sub">A pergunta está no celular de ${esc(quem)}.</p>` : `<div class="bts">${botaoResposta(v,"PEGUEI","Peguei")}${botaoResposta(v,"NAOPEGUEI","Não peguei",true)}</div>`}
-      ${prox ? caixa("clock", `Se não pegou, ${prox}`) : ""}${erro}${parar}`;
+    const prox = proximoDepois(v, null), deve = r.fase === "passou";      // provisório: assume que subiu e confirma pelo GPS
+    return cab(`${deve ? "Chegou" : "Passou"} ${quem ? `${deve ? "ao" : "no"} ponto de ${esc(quem)}` : `${deve ? "ao" : "no"} seu ponto`} às ${fmtHora(r.passou.ts)}`) + `<div class="hero${quem ? " md" : ""}">${deve ? `${quem ? esc(quem)+" deve" : "Você deve"} estar n${artigo(linha)}` : quem ? `Vendo se ${esc(quem)} pegou ${artigo(linha)}` : `Você pegou ${artigo(linha)}?`}</div>
+      ${deve ? '<p class="meta sub">Confirmando pelo GPS.</p>' : ""}
+      ${quem ? (deve ? "" : `<p class="meta sub">A pergunta está no celular de ${esc(quem)}.</p>`) : `<div class="bts">${botaoResposta(v,"PEGUEI","Peguei")}${botaoResposta(v,"NAOPEGUEI","Não peguei",true)}</div>`}
+      ${prox && !deve ? caixa("clock", `Se não pegou, ${prox}`) : ""}${erro}${parar}`;
   }
   if (v.estado === "bordo"){
     const fim = r.chega_ts, ini = r.bordo_ts, m = fim ? emMin(fim) : null;

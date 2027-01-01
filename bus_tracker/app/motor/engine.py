@@ -53,6 +53,7 @@ class Motor(Leitura, Previsao, Escolha, Espera, Cartao, ABordo):
         self.infos = {}           # trajeto_id -> {"ts", "info"} a última conta, para `entidades`
         self._saidas_pe = {}      # pessoa_id -> posição de onde a caminhada começou
         self.fixes = {}           # pessoa_id -> [viagem.Fix] posições recebidas
+        self._repetida = {}       # pessoa -> (ts, lat, lon) da última vez que o celular repetiu a posição
         self.trilhas = {}         # veículo -> [(ts, lat, lon)] últimos 30 min
         self.encerradas = {}      # trajeto_id -> {horário: ts} viagens já resolvidas
         self._inicios = {}        # (trajeto_id, horário) -> cartões iniciados
