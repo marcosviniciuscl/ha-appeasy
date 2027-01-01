@@ -11,17 +11,10 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-import chance
-import compartilhar
-import modelos
-import percurso
-import previsoes
-import saidas
-import siumobile as api
-import tempos
-import treino
-import voltas
-import webapp
+from app.base import siumobile as api
+from app.memoria import chance, compartilhar, percurso, saidas, tempos, voltas
+from app.painel import webapp
+from app.rede import modelos, previsoes, treino
 
 TZ = ZoneInfo("America/Bahia")
 HOJE = datetime.now(TZ).replace(hour=12, minute=0, second=0, microsecond=0)

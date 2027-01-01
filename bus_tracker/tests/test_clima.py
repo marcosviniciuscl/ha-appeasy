@@ -5,8 +5,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-import clima
-import ha
+from app.base import clima, ha
 
 H = datetime(2026, 12, 30, 14, tzinfo=timezone.utc)
 AS = lambda h, m=0: (H + timedelta(hours=h - 14, minutes=m)).timestamp()      # noqa: E731

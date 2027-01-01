@@ -2,9 +2,8 @@
 
 import pytest
 
-import chance
-import rotina
-import semgps
+from app.memoria import chance, semgps
+from app.viagem import rotina
 from test_outro import SAI, ir, mundo, onde  # noqa: F401
 from test_pontos import dias_uteis, m as m_pontos, no_ponto, olhar, viagem_as  # noqa: F401
 from test_viagem import TZ, hora, p

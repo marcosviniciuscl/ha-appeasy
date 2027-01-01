@@ -4,12 +4,9 @@ from datetime import date, timedelta
 
 import pytest
 
-import chance
-import feriados
-import pontos
-import saidas
-import siumobile as api
-import voltas
+from app.base import feriados, siumobile as api
+from app.memoria import chance, saidas, voltas
+from app.painel import pontos
 from test_viagem import Mundo, TZ, dias_uteis_antes, hora, p
 
 

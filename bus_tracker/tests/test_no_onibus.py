@@ -7,9 +7,8 @@ from datetime import timedelta
 
 import pytest
 
-import ha
-import store
-import webapp
+from app.base import ha, store
+from app.painel import webapp
 from test_viagem import Mundo, hora, p
 
 MS = 25 / 3.6

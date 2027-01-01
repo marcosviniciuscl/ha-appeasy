@@ -1,7 +1,7 @@
-/* Roda o menuHA de web/index.html contra uma imitação do painel do HA (ha-panel-app.ts). */
+/* Roda o menuHA de web/js/base.js contra uma imitação do painel do HA (ha-panel-app.ts). */
 const fs = require("fs"), assert = require("assert");
-const html = fs.readFileSync(__dirname+"/../web/index.html", "utf8");
-const fonte = html.slice(html.indexOf("const menuHA = {"), html.indexOf('window.addEventListener("message", e=>menuHA'));
+const js = fs.readFileSync(__dirname+"/../app/painel/web/js/base.js", "utf8");
+const fonte = js.slice(js.indexOf("const menuHA = {"), js.indexOf('window.addEventListener("message", e=>menuHA'));
 
 function abre({estreito=false, guardado={}, dentro=true, responde=true, semMemoria=false}={}){
   const ha = {kiosk:false, gaveta:0, assinado:false}, uso = {}, botao = {hidden:true, setAttribute(k,v){ this[k]=v; }, querySelector:()=>({setAttribute(k,v){ uso[k]=v; }})};

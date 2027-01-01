@@ -1,5 +1,5 @@
 /* Recebe {rede: resposta de /api/rede, k, x} e refaz a conta com web/rede.js. */
-const C = require("../web/rede.js");
+const C = require("../app/painel/web/rede.js");
 const {rede, k, x} = JSON.parse(require("fs").readFileSync(0, "utf8"));
 if (rede.entradas.length !== C.ENT) throw new Error("web/rede.js não conhece as entradas de modelos.ENTRADAS");
 const m = {...rede, chaves:rede.chaves.slice(0, rede.conhece)}, p = C.deX(x, k), volta = C.paraX(p, {chaves:[], clima:true}, {[k]:12000});

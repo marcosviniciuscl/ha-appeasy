@@ -1,3 +1,3 @@
 #!/usr/bin/with-contenv bashio
 
-exec python3 -u main.py
+exec python3 -u -m app.main

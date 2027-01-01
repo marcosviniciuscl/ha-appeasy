@@ -4,10 +4,8 @@ from datetime import timedelta
 
 import pytest
 
-import caminhada
-import diario
-import entidades
-import ha
+from app.base import ha
+from app.viagem import caminhada, diario, entidades
 from test_viagem import TRABALHO, hora, livre, mundo, p, viagem_completa  # noqa: F401
 
 VEL = 1.1            # m/s de quem anda nos testes
@@ -181,7 +179,7 @@ def test_nenhuma_posicao_nos_sensores_e_no_arquivo(cena):
 
 def test_nao_consulta_a_cidade(cena, monkeypatch):
     andar(cena, 28, ate_s=900)
-    import siumobile as api
+    from app.base import siumobile as api
 
     def nao(*_, **__):
         raise AssertionError("consultou a cidade")

@@ -9,11 +9,9 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-import acertos
-import aprendizado
-import modelos
-import previsoes
-import webapp
+from app.memoria import aprendizado
+from app.painel import webapp
+from app.rede import acertos, modelos, previsoes
 
 TZ = ZoneInfo("America/Bahia")
 T0 = datetime(2026, 12, 1, 12, tzinfo=TZ)

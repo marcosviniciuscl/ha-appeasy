@@ -1,9 +1,17 @@
 # Changelog
 
-## 0.585.0
+## 0.586.0
 
 - **Caminhada que não era gravada**: passar perto de um ponto no meio do caminho encerrava a conta dos passos ali, e a
   caminhada até o seu ponto não era aprendida. Agora o App grava a distância até cada ponto por onde você passa.
+
+## 0.585.0
+
+- **Nada muda no uso.** Só a organização do código: os arquivos ficam em `app/`, numa pasta por assunto (motor, viagem,
+  memória, rede neural, painel, base e simulador).
+- O painel foi dividido em estilo e 11 arquivos de tela, e o motor em 8 arquivos. O servidor junta o painel ao entregar: a
+  página é a mesma de antes, byte a byte.
+- O que o App aprendeu continua em `/data`, nos mesmos arquivos.
 
 ## 0.584.0
 

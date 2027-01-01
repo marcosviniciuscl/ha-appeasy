@@ -4,6 +4,7 @@ import json
 import os
 import re
 import sys
+import time
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -11,20 +12,11 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import desvios
-import diario
-import embarque
-import engine
-import geo
-import ha
-import percurso
-import previsoes
-import saidas
-import siumobile as api
-import store
-import tempos
-import viagem
-import voltas
+from app.base import geo, ha, rotas, siumobile as api, store
+from app.memoria import desvios, percurso, saidas, tempos, voltas
+from app.motor import engine
+from app.rede import previsoes
+from app.viagem import diario, embarque, viagem
 
 TZ = ZoneInfo("America/Bahia")
 GRAU_M = 111195.0
@@ -67,9 +59,11 @@ class Mundo:
             def now(cls, tz=None):
                 return mundo.agora.astimezone(tz) if tz else mundo.agora.replace(tzinfo=None)
 
-        mp.setattr(engine, "datetime", Relogio)
-        mp.setattr(engine.time, "time", lambda: self.agora.timestamp())
-        mp.setattr(engine.time, "sleep", lambda s: None)
+        for nome, parte in list(sys.modules.items()):       # cada parte do Motor importou o seu
+            if nome.startswith("app.motor.") and hasattr(parte, "datetime"):
+                mp.setattr(parte, "datetime", Relogio)
+        mp.setattr(time, "time", lambda: self.agora.timestamp())
+        mp.setattr(time, "sleep", lambda s: None)
         mp.setattr(ha, "estado", lambda e, ttl=0: None if self.ha_fora else self.estados.get(e))
         mp.setattr(ha, "painel_url", lambda: "/app/x")
         mp.setattr(ha, "remover_estado", lambda e: None)
@@ -90,7 +84,7 @@ class Mundo:
         mp.setattr(diario, "_salvar", lambda: None)
         mp.setattr(tempos, "salvar", lambda force=False: None)
         mp.setattr(percurso, "salvar", lambda force=False: None)
-        mp.setattr(engine.rotas_ruas, "caminhada", lambda a, b: {
+        mp.setattr(rotas, "caminhada", lambda a, b: {
             "dist_m": geo.haversine(a, b), "pontos": [a, b], "fonte": "ruas"})
         cfg = store._padroes()
         cfg["ajustes"].update(fuso="America/Bahia", aprender_percurso=False)
@@ -1162,7 +1156,7 @@ def test_resposta_pelo_mapa_vale_como_a_da_notificacao(mundo):
     import json
     import threading
     import urllib.request
-    import webapp
+    from app.painel import webapp
     m = mundo()
     m.rodar(hora(6, 20), hora(6, 28), so_ate_passar(m))
     httpd = webapp.criar(m.motor, 0)
@@ -1179,8 +1173,7 @@ def test_resposta_pelo_mapa_vale_como_a_da_notificacao(mundo):
 
 def test_ciclo_mede_a_previsao_e_o_modelo_aprovado_muda_a_chegada(monkeypatch):
     """O modelo só mexe na chegada depois de aprovado; antes, a conta fica igual."""
-    import modelos
-    import previsoes
+    from app.rede import modelos, previsoes
     previsoes.limpar()
     modelos.limpar()
     monkeypatch.setattr(previsoes, "_gravar", lambda a: None)
@@ -1275,8 +1268,8 @@ def test_em_casa_com_outro_ponto_mais_perto_que_o_destino(mundo, onde):
 def test_onibus_numa_variacao_alem_da_oitava_conta(mundo, monkeypatch):
     """O ônibus vinha numa variação que passa no destino e segue adiante, a 12ª da lista."""
     m = livre(mundo)
-    monkeypatch.setattr(engine.api, "itinerarios_da_linha", lambda *a: list(range(1, 21)))
-    monkeypatch.setattr(engine.api, "veiculos_do_itinerario", lambda c: m._veiculos(c) if c == 12 else [])
+    monkeypatch.setattr(api, "itinerarios_da_linha", lambda *a: list(range(1, 21)))
+    monkeypatch.setattr(api, "veiculos_do_itinerario", lambda c: m._veiculos(c) if c == 12 else [])
     m.rodar(hora(17, 30), hora(17, 35), lambda s: m.bus.update(b1=s * 5))
     t = trajeto_no_mapa(m)
     assert [b["id"] for b in t["onibus"]] == ["b1"] and t["bus_id"] == "b1"

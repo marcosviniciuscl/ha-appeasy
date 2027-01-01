@@ -10,17 +10,9 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import aprendizado
-import desvios
-import engine
-import geo
-import percurso
-import rotas
-import saidas
-import siumobile as api
-import store
-import tempos
-import voltas
+from app.base import geo, rotas, siumobile as api, store
+from app.memoria import aprendizado, desvios, percurso, saidas, tempos, voltas
+from app.motor import comum, engine
 
 TZ = ZoneInfo("America/Bahia")
 GRAU_M = 111195.0
@@ -72,7 +64,7 @@ def viagem(t0, volta=True, fase=0.0, vid="1", mede=False):
         if mede:
             s, off = ROTA.projetar(pos)
             d = desvios.agora_em(voltas.fora_agora(vid))
-            if d and d["resto"] is not None:            # como em engine._ler_cidade
+            if d and d["resto"] is not None:            # como em Motor._ler_cidade
                 tempos.esquecer(vid)
             elif off <= 400:
                 tempos.registrar(vid, "85", 7, s, t0 + dt, 8)
@@ -212,7 +204,7 @@ def test_previsao_e_seta_durante_a_volta(monkeypatch):
         d = dt * V
         if 4100 < d < 4700:
             assert b["desvio"]["resto"] is not None
-            setas[d] = engine._rumo_mapa(b, ROTA)
+            setas[d] = comum._rumo_mapa(b, ROTA)
         if 2000 < d < 5300:
             erros.append(abs(60 * m._eta(b, alvo)[0] - (chega - dt)))
     assert max(erros) < 30, erros
@@ -226,7 +218,7 @@ def test_seta_fora_do_tracado_sem_desvio_conhecido():
     pos = p(4200)
     s, off = ROTA.projetar(pos)
     b = {"lat": pos[0], "lon": pos[1], "s": s, "offset": off, "rumo": 1.0, "direcao": None}
-    assert engine._rumo_mapa(b, ROTA) == 1
+    assert comum._rumo_mapa(b, ROTA) == 1
 
 
 def test_tela_da_memoria_por_horario(monkeypatch):
