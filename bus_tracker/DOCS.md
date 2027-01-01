@@ -423,7 +423,7 @@ enquanto você anda, sem abrir a tela. `<nome>` é o nome da pessoa no App, sem 
 | Sensor | Estado | Atributos |
 | --- | --- | --- |
 | `sensor.bus_tracker_<nome>` | dá tempo, apertado, não dá tempo, no ponto, no ônibus, sem ônibus, sem GPS ou fora do horário | `resumo` (a resposta pronta), `folga_min` |
-| `sensor.bus_tracker_<nome>_proximo_onibus` | minutos até passar | linha, hora, ponto, sem sinal desde, os que vêm depois |
+| `sensor.bus_tracker_<nome>_proximo_onibus` | minutos até passar | linha, hora, ponto, sem sinal desde, os que você não alcança e os que vêm depois |
 | `sensor.bus_tracker_<nome>_caminhada` | minutos até o ponto, no pior caso | metros que faltam, ritmo, idade do GPS |
 | `sensor.bus_tracker_<nome>_viagem` | esperando, a bordo ou sem viagem | destino, onde e a que horas descer |
 
@@ -432,6 +432,9 @@ trajeto, o App parou. Os números são os do trajeto, então fora do horário de
 
 **Dá tempo** é chegar com a folga de **Mais > Avisos** ou mais, mesmo no pior caso. **Não dá tempo** é chegar depois do
 ônibus mesmo no melhor. O resto é **apertado**.
+
+A resposta fala do primeiro ônibus que ainda dá para pegar, mesmo apertado, e cita antes os que você não alcança mais. Se
+nenhum der, fala do primeiro que passa.
 
 A caminhada usa o sensor de distância do app do Home Assistant no iPhone (`sensor.<celular>_distance`), que precisa estar
 ligado no app. Com 3 caminhadas do mesmo lugar (a casa ou o local de saída) ao mesmo ponto, o que falta é a mediana dos

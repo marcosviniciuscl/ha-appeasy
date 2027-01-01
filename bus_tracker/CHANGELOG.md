@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.588.0
+
+- **A resposta por voz fala do ônibus que dá para pegar**: os sensores mostravam sempre o primeiro a passar, mesmo sem
+  tempo de chegar a ele. Agora valem para o primeiro que ainda dá, mesmo apertado, e a frase começa pelos que você não
+  alcança. Se nenhum der, fala do primeiro.
+- Logo depois que o ônibus chega ao seu ponto, a frase é a mesma da tela: "Você deve estar na 059".
+
 ## 0.587.0
 
 - **Caminhada que não era gravada**: passar perto de um ponto no meio do caminho encerrava a conta dos passos ali, e a

@@ -123,6 +123,38 @@ def test_onibus_cedo_demais_nao_da_tempo(cena):
     assert v[E][1]["folga_min"] < 0 and "Você chegaria uns" in v[E][1]["resumo"]
 
 
+def dois_onibus(cena, monkeypatch, *onibus):
+    """Publica com estes ônibus: (linha, minutos até passar, resultado)."""
+    andar(cena, 28, ate_s=SAI_S + 300)
+    ts = cena.motor.infos["t1"]["ts"]
+    pt = {"nome": "P", "lat": p(4000)[0], "lon": p(4000)[1]}
+    pe = {"m": (500, 500), "min": (8, 8), "vel": 1.0, "andando": True, "fonte": "passos"}
+    monkeypatch.setattr(entidades, "_onibus", lambda *_: [
+        {"linha": n, "passa": ts + 60 * q, "pe": pe, "res": res, "folga": (q - 8, q - 8), "ponto": pt,
+         "sem_sinal": None, "atraso": 0} for n, q, res in onibus])
+    entidades.publicar(cena.motor)
+    return cena.pub
+
+
+def test_fala_do_primeiro_que_da_para_pegar(cena, monkeypatch):
+    """Volta de 30/12: a resposta era "não dá tempo" por causa de um ônibus perdido, com outro vindo."""
+    pub = dois_onibus(cena, monkeypatch, ("085", 5, "não dá tempo"), ("059", 9, "apertado"),
+                      ("060", 30, "dá tempo"))
+    assert pub[E][0] == "apertado"
+    r = pub[E][1]["resumo"]
+    assert r.startswith("Você não alcança a 085 das 17:") and "Está apertado. A 059 passa às" in r
+    assert "Depois vem a 060" in r and "Não dá tempo" not in r
+    a = pub[E + "_proximo_onibus"][1]
+    assert a["linha"] == "059" and [x["linha"] for x in a["perdidos"]] == ["085"]
+    assert [x["linha"] for x in a["depois"]] == ["060"]
+
+
+def test_sem_nenhum_alcancavel_fala_do_primeiro(cena, monkeypatch):
+    pub = dois_onibus(cena, monkeypatch, ("085", 3, "não dá tempo"), ("059", 5, "não dá tempo"))
+    assert pub[E][0] == "não dá tempo" and pub[E][1]["resumo"].startswith("Não dá tempo. A 085 passa às")
+    assert pub[E + "_proximo_onibus"][1]["perdidos"] == []
+
+
 def test_sem_contador_nao_inventa(cena):
     v = em(andar(cena, 28, contador=False), SAI_S + 600)
     a = v[E + "_caminhada"][1]

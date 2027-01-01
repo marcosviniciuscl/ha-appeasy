@@ -117,6 +117,27 @@ def _onibus(motor, pid, info, gps_ts, agora, ts):
     return sorted(saida, key=lambda x: x["passa"])
 
 
+def _no_ponto(f, ponto):
+    return bool(ponto) and geo.haversine((f.lat, f.lon), (ponto["lat"], ponto["lon"])) \
+        <= NO_PONTO_M + min(f.acc or 0, 50)
+
+
+def _alcancavel(lista, f):
+    """(perdidos, o que dá para pegar e os que vêm depois dele).
+
+    Vale o primeiro que não é "não dá tempo", ou que passa no ponto onde a pessoa já está. Se
+    nenhum der, vale o primeiro que passa, e não há perdidos a citar.
+    """
+    i = next((i for i, b in enumerate(lista)
+              if b["res"] != "não dá tempo" or _no_ponto(f, b["ponto"])), 0)
+    return lista[:i], lista[i:]
+
+
+def _frase_perdidos(motor, perdidos):
+    txt = " nem ".join(f"a {b['linha']} das {motor._hhmm(b['passa'])}" for b in perdidos[-2:])
+    return f"Você não alcança {txt}." if txt else ""
+
+
 def _frase_onibus(motor, b, agora):
     if b["atraso"] >= 1:
         return (f"A {b['linha']} está sem sinal desde {motor._hhmm(b['sem_sinal'])} e devia ter "
@@ -164,8 +185,9 @@ def montar(motor, pessoa, t, agora):
     destino = (t.get("destino") or {}).get("nome") or ""
     esperando = ("esperando", {"destino": destino, "linhas": list(t.get("linhas") or [])})
     if r and r.get("espera_ate", 0) > agora:
-        return [("no ponto", {"destino": destino, "resumo": f"A {r['linha']} acabou de passar. Estou "
-                              "conferindo se você embarcou."})] + vazio[:2] + [esperando]
+        linha = (r.get("passou") or {}).get("linha") or r["linha"]
+        return [("no ponto", {"destino": destino, "resumo": f"Você deve estar na {linha}. Estou "
+                              "confirmando pelo GPS."})] + vazio[:2] + [esperando]
     if not x or agora - x["ts"] > INFO_S:
         return [("sem ônibus", {"resumo": "Nenhum ônibus vindo agora."})] + vazio[:2] + [esperando]
     info = x["info"]
@@ -173,10 +195,9 @@ def montar(motor, pessoa, t, agora):
         return [("sem GPS", {"resumo": "Não sei onde você está: o celular não mandou a posição."})] \
             + vazio[:2] + [esperando]
     f = fixes[-1]
-    lista = _onibus(motor, pid, info, f.ts, agora, x["ts"])
+    perdidos, lista = _alcancavel(_onibus(motor, pid, info, f.ts, agora, x["ts"]), f)
     ponto = lista[0]["ponto"] if lista else info.get("ponto")
-    no_ponto = bool(ponto) and geo.haversine((f.lat, f.lon), (ponto["lat"], ponto["lon"])) \
-        <= NO_PONTO_M + min(f.acc or 0, 50)
+    no_ponto = _no_ponto(f, ponto)
     v = float(motor.cfg["ajustes"].get("velocidade_caminhada_kmh", 4.5)) / 3.6
     pe = lista[0]["pe"] if lista else ponto and caminhada.a_pe(pid, ponto, f.ts, agora, v)
     frases, attrs = [], {"destino": destino}
@@ -197,6 +218,7 @@ def montar(motor, pessoa, t, agora):
         onibus = (max(0, round((b["passa"] - agora) / 60)), {
             "linha": b["linha"], "passa_as": motor._hhmm(b["passa"]), "ponto": b["ponto"]["nome"],
             "sem_sinal_desde": motor._hhmm(b["sem_sinal"]) if b["sem_sinal"] else None,
+            "perdidos": [{"linha": o["linha"], "passa_as": motor._hhmm(o["passa"])} for o in perdidos],
             "depois": [{"linha": o["linha"], "passa_as": motor._hhmm(o["passa"]),
                         "ponto": o["ponto"]["nome"], "resultado": o["res"]} for o in lista[1:4]]})
         if (no_ponto or b["res"] != "dá tempo") and len(lista) > 1:
@@ -206,6 +228,8 @@ def montar(motor, pessoa, t, agora):
     if no_ponto:
         frases.insert(0, "Você está no ponto.")
         pe = {**pe, "m": (0, 0), "min": (0, 0)}
+    elif perdidos:
+        frases.insert(0, _frase_perdidos(motor, perdidos))
     if motor.ultimo_ok and agora - motor.ultimo_ok > CIDADE_MUDA_S:
         frases.append(f"A cidade não manda posições desde {motor._hhmm(motor.ultimo_ok)}.")
     attrs["resumo"] = " ".join(x for x in frases if x)
