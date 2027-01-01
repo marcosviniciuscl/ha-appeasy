@@ -37,7 +37,8 @@ def andar(vid, pares):
         previsoes.registrar(vid, "1|7", s, 12000, dt.timestamp(), dt, BASE, 20)
 
 
-def test_grava_o_previsto_com_a_hora_em_que_passou():
+def test_grava_o_previsto_com_a_hora_em_que_passou(monkeypatch):
+    monkeypatch.setattr(previsoes.time, "time", lambda: T0.timestamp() + 600)      # as notas valem 30 dias
     andar("a", [(t, 500 + 10 * t) for t in range(0, 151, 30)])     # 10 m/s, o dobro do previsto
     (n,) = previsoes.notas()                # só o alvo de 1 km já passou
     assert n[7] == 1000 and n[4] == 200 and n[3] == pytest.approx(100, abs=.2)
@@ -226,7 +227,7 @@ def test_antes_do_treino_o_desenho_so_tem_o_formato():
 
 def test_treina_uma_vez_por_dia_e_so_com_dados(monkeypatch):
     chamou = []
-    monkeypatch.setattr(modelos, "_treinar", lambda: chamou.append(1))
+    monkeypatch.setattr(modelos, "_treinar", lambda hoje: chamou.append(1))
     agora = T0.timestamp()
     pouco, bastante = {"dias": 2, "viagens": 99, "comparacoes": 9999}, {"dias": 3, "viagens": 99, "comparacoes": 9999}
     assert not modelos.talvez_treinar(pouco, agora, 2)
@@ -235,6 +236,25 @@ def test_treina_uma_vez_por_dia_e_so_com_dados(monkeypatch):
     assert not modelos.talvez_treinar(bastante, agora + 3600, 2)
     assert not modelos.talvez_treinar(bastante, agora + 90000, 13)
     assert modelos.talvez_treinar(bastante, agora + 90000, 2)
+
+
+def test_o_dia_que_mal_comecou_nao_mede_o_erro():
+    treino = pytest.importorskip("app.rede.treino")
+    dias = [f"2027-01-{d:02d}" for d in range(1, 13)]
+    assert treino.separar(dias, dias[-1]) == (dias[:7], dias[7:9], dias[9:11])
+    assert treino.separar(dias, "2027-01-13") == (dias[:8], dias[8:10], dias[10:])
+    assert treino.separar(dias[:4], dias[3]) == (dias[:1], dias[1:2], dias[2:3])
+    assert treino.separar(dias[:3], dias[2]) == (dias[:1], dias[1:2], dias[2:3])     # sem 3 encerrados, usa todos
+    gravar(lambda dia, r: 0.0, lambda r, mm: r.gauss(1.2, .1), dias=5, por_dia=200)
+    with open(previsoes.ARQ) as f:
+        linhas = f.readlines()
+    with open(previsoes.ARQ, "w") as f:
+        f.writelines(linhas[:803])                      # o 5º dia só tem 3 comparações
+    hoje = json.loads(linhas[802])["d"]
+    modelos._treinar(hoje)
+    r = modelos._modelo["relatorio"]
+    assert (r["ensaio"]["dias"], r["ensaio"]["n"], r["ensaio"]["aberto"]) == (1, 200, hoje)
+    assert r["dias"] == 5 and r["amostras"] == 803      # a versão final usa tudo
 
 
 def test_a_chuva_que_nao_ajuda_ou_que_mal_apareceu_fica_de_fora():

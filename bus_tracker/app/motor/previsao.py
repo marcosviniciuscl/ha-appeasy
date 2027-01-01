@@ -32,7 +32,8 @@ class Previsao:
     def treinar_modelos(self):
         """Uma vez por dia treina; de tempos em tempos confere se um modelo já é melhor."""
         agora = time.time()
-        modelos.talvez_treinar(previsoes.resumo(), agora, self._hora(agora))
+        modelos.talvez_treinar(previsoes.resumo(), agora, self._hora(agora),
+                               datetime.fromtimestamp(agora, self.fuso()).date().isoformat())
         modelos.placar(previsoes.notas, agora, self.fuso(), ttl=3600)
         self.registrar_modelos()
 

@@ -18,6 +18,8 @@ from app.rede import modelos, previsoes, treino
 
 TZ = ZoneInfo("America/Bahia")
 HOJE = datetime.now(TZ).replace(hour=12, minute=0, second=0, microsecond=0)
+while saidas.tipo_do_dia(HOJE.date()):          # o teste compara dias úteis: no feriado, vale o último
+    HOJE -= timedelta(days=1)
 DIAS = [d for d in (HOJE - timedelta(days=n) for n in range(1, 30)) if saidas.tipo_do_dia(d.date()) == 0][:6]
 X = [0.1] * len(treino.ENTRADAS)
 

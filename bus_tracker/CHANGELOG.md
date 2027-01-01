@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.589.0
+
+- **O ensaio do treino só usa dias encerrados.** O treino roda de madrugada, e o dia que mal começou, com um punhado de
+  comparações, media sozinho o erro de cada modelo. Agora ele só entra na versão final. A aprovação por linha não muda.
+
 ## 0.588.0
 
 - **A resposta por voz fala do ônibus que dá para pegar**: os sensores mostravam sempre o primeiro a passar, mesmo sem

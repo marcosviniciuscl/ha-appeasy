@@ -333,8 +333,8 @@ def falta_treinar(resumo):
         ("comparações", "comparacoes", AMOSTRAS_TREINO))]
 
 
-def talvez_treinar(resumo, agora, hora):
-    """Dispara o treino num processo à parte, uma vez por dia, quando há dados."""
+def talvez_treinar(resumo, agora, hora, hoje=""):
+    """Dispara o treino num processo à parte, uma vez por dia, quando há dados. `hoje` (AAAA-MM-DD) não entra no ensaio."""
     global _treinando
     with _lock:
         if _treinando or agora - _estado["tentou"] < TREINAR_A_CADA_S \
@@ -344,16 +344,16 @@ def talvez_treinar(resumo, agora, hora):
         _treinando = True
         _estado["tentou"] = agora
         _salvar_estado()
-    threading.Thread(target=_treinar, daemon=True, name="treino").start()
+    threading.Thread(target=_treinar, args=(hoje,), daemon=True, name="treino").start()
     return True
 
 
-def _rodar_treino():
+def _rodar_treino(hoje=""):
     """Roda `treino.py` e acompanha as etapas que ele escreve. Devolve o erro ou ""."""
     with tempfile.TemporaryFile("w+", encoding="utf-8") as falhas:
         p = subprocess.Popen([sys.executable, "-m", "app.rede.treino"], cwd=RAIZ,
                              stdout=subprocess.PIPE, stderr=falhas, text=True, env={
-                                 **os.environ, "DIR_DADOS": DIR_DADOS, "PYTHONIOENCODING": "utf-8",
+                                 **os.environ, "DIR_DADOS": DIR_DADOS, "HOJE": hoje, "PYTHONIOENCODING": "utf-8",
                                  "OPENBLAS_NUM_THREADS": "1", "OMP_NUM_THREADS": "1"})
         demorou = threading.Timer(TREINO_MAX_S, p.kill)
         demorou.start()
@@ -423,13 +423,13 @@ def andamento():
         return {"treinando": bool(_andamento), "treino": {**d, "passos": passos, "curva": list(d["curva"])}}
 
 
-def _treinar():
+def _treinar(hoje=""):
     global _modelo, _treinando, _aval
     with _lock:
         _comecar_andamento()
     _recados.append(("treino dos modelos começou", "info"))
     try:
-        erro = _rodar_treino()
+        erro = _rodar_treino(hoje)
         if not erro:
             with open(ARQ + ".treinado", encoding="utf-8") as f:
                 novo = json.load(f)

@@ -2,7 +2,7 @@
 
 Lê `previsoes.jsonl` e as importadas, aprende log(tempo real / conta atual) e escreve `modelos.json.treinado`.
 Antes, `provar_clima` decide se a chuva entra; sem prova, as entradas dela ficam em zero.
-Os últimos dias ficam de fora do treino para medir o erro (o "ensaio"); depois os modelos são
+Os últimos dias encerrados ficam de fora do treino para medir o erro (o "ensaio"); depois os modelos são
 refeitos com tudo. Quem decide se um modelo entra em uso não é o ensaio, é `modelos.avaliar`.
 """
 
@@ -229,7 +229,18 @@ def provar_clima(X, y, real, base, dia, viagem):
 
 
 # --------------------------------------------------------------------- tudo
-def treinar(linhas):
+def separar(dias, hoje=""):
+    """Os dias encerrados viram (ensinam, dizem quando parar, medem o erro), nesta ordem no tempo:
+    20% para cada um dos dois últimos grupos, no mínimo um. `hoje` ainda não acabou: de madrugada
+    tem um punhado de comparações e mediria só sorte. Sem 3 dias encerrados, ele entra mesmo assim."""
+    fechados = [d for d in dias if d != hoje]
+    if len(fechados) < 3:
+        fechados = dias
+    n = max(1, round(0.2 * len(fechados)))
+    return fechados[:-2 * n], fechados[-2 * n:-n], fechados[-n:]
+
+
+def treinar(linhas, hoje=""):
     t0 = time.time()
     _avisar(0, f"{len(linhas)} comparações de {len({a['v'] for a in linhas})} viagens")
     chaves = sorted({a["k"] for a in linhas})
@@ -246,9 +257,9 @@ def treinar(linhas):
                "ainda é cedo" if not p else ("a chuva ajuda" if clima["usa"] else "a chuva não ajudou, fica de fora")
                + f": erro de {p['chuva'][0]} min sem ela e {p['chuva'][1]} min com ela", 1.0)
     dias = sorted(set(dia))
-    n = max(1, round(0.2 * len(dias)))
-    ensaio, parada = np.isin(dia, dias[-n:]), np.isin(dia, dias[-2 * n:-n])
-    treino = ~ensaio & ~parada
+    partes = separar(dias, hoje)
+    treino, parada, ensaio = (np.isin(dia, p) for p in partes)
+    aberto = hoje if hoje in dias and not any(hoje in p for p in partes) else ""
 
     media, desvio = X[treino].mean(0), X[treino].std(0)
     desvio[desvio < 1e-6] = 1.0
@@ -309,7 +320,7 @@ def treinar(linhas):
             "clima": clima,
             "ts": round(time.time()), "durou_s": round(time.time() - t0, 1), "amostras": len(linhas),
             "viagens": len({a["v"] for a in linhas}), "dias": len(dias), "datas": dias,
-            "ensaio": {"dias": n, "n": int(ensaio.sum()), "base": round(erro(np.zeros(ensaio.sum())), 2),
+            "ensaio": {"dias": len(partes[2]), "aberto": aberto, "n": int(ensaio.sum()), "base": round(erro(np.zeros(ensaio.sum())), 2),
                        "arvore": round(e_arv, 2), "rede": round(e_rede, 2)},
             "arvores": len(arv_f["arvores"]), "camadas": [X.shape[1], *OCULTAS, 1], "redes": REDES,
             "curva": feitas[0][1], "epoca": feitas[0][2],
@@ -322,7 +333,7 @@ def main():
         os.nice(15)                     # o app e o Home Assistant vêm primeiro
     except OSError:
         pass
-    m = treinar(ler_tudo())
+    m = treinar(ler_tudo(), os.environ.get("HOJE", ""))
     with open(modelos.ARQ + ".treinado", "w", encoding="utf-8") as f:
         json.dump(m, f, separators=(",", ":"))
 

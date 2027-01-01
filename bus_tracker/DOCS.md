@@ -140,6 +140,7 @@ quanto prevê até 1, 2,5, 5 e 8 km adiante e depois grava a hora real.
 1. **Juntando dados**: até ter 3 dias, 40 viagens e 800 comparações.
 2. **Em teste**: os modelos preveem junto, sem mudar o que você vê, e treinam de novo toda
    madrugada, entre 1h e 5h. **Mais > Rede neural** mostra as etapas ao vivo e guarda as do último.
+   O erro de cada treino é medido nos últimos dias encerrados; o dia em andamento só entra na versão final.
 3. **Em uso**: cada linha aprova sozinha, quando um modelo cumpre os seis itens nas viagens dela dos
    últimos 14 dias. Se deixar de errar menos numa linha, só ela volta para a conta atual.
 
