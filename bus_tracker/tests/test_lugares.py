@@ -2,7 +2,7 @@
 
 import pytest
 
-import lugares
+from app.painel import lugares
 
 CENTRO = (-12.25, -38.95)
 

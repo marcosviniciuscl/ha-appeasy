@@ -4,9 +4,9 @@ from datetime import timedelta
 
 import pytest
 
-import chance
-import pontos
-import siumobile as api
+from app.base import siumobile as api
+from app.memoria import chance
+from app.painel import pontos
 from test_pontos import dias_uteis, m, no_ponto, olhar, viagem_as  # noqa: F401,F811
 from test_viagem import hora, p
 

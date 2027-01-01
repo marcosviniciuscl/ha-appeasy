@@ -8,7 +8,7 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import siumobile as api
+from app.base import siumobile as api
 
 LINHAS_THE = (
     'retornoJSONListaLinhas({"sucesso":true,"linhas":["'

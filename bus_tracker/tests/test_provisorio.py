@@ -2,10 +2,10 @@
 
 import pytest
 
-import geo
-import provisorio
+from app.base import geo
+from app.viagem import provisorio
+from app.viagem.viagem import Fix
 from test_viagem import Mundo, hora, p
-from viagem import Fix
 
 PONTO = p(4000, 10)
 

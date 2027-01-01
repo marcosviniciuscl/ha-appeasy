@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#17191d" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<title>Bus Tracker</title>
+<script>if (window.self !== window.top) document.documentElement.classList.add("embutido");</script>
+<link rel="stylesheet" href="vendor/leaflet.css">
+<style>
+/*junta:estilo.css*/
+</style>
+</head>
+<body data-tab="mapa" data-aba="agora">
+
+<svg style="display:none" aria-hidden="true">
+  <symbol id="ic-map" viewBox="0 0 24 24"><path d="M9,3.5L15,6L20,3.5V16.5L15,19L9,16.5L4,19V6L9,3.5M9,5.7L5,7.6V16.1L9,14.2V5.7M15,7.2L10,5.2V15.8L15,17.8V7.2M19,7.3L16,8.7V17.9L19,16.5V7.3Z"/></symbol>
+  <symbol id="ic-bus" viewBox="0 0 24 24"><path d="M18,11H6V6H18M16.5,17A1.5,1.5 0 0,1 15,15.5A1.5,1.5 0 0,1 16.5,14A1.5,1.5 0 0,1 18,15.5A1.5,1.5 0 0,1 16.5,17M7.5,17A1.5,1.5 0 0,1 6,15.5A1.5,1.5 0 0,1 7.5,14A1.5,1.5 0 0,1 9,15.5A1.5,1.5 0 0,1 7.5,17M4,16C4,16.88 4.39,17.67 5,18.22V20A1,1 0 0,0 6,21H7A1,1 0 0,0 8,20V19H16V20A1,1 0 0,0 17,21H18A1,1 0 0,0 19,20V18.22C19.61,17.67 20,16.88 20,16V6C20,2.5 16.42,2 12,2C7.58,2 4,2.5 4,6V16Z"/></symbol>
+  <symbol id="ic-bell" viewBox="0 0 24 24"><path d="M21,19V20H3V19L5,17V11C5,7.9 7.03,5.17 10,4.29C10,4.19 10,4.1 10,4A2,2 0 0,1 12,2A2,2 0 0,1 14,4C14,4.1 14,4.19 14,4.29C16.97,5.17 19,7.9 19,11V17L21,19M14,21A2,2 0 0,1 12,23A2,2 0 0,1 10,21H14Z"/></symbol>
+  <symbol id="ic-account" viewBox="0 0 24 24"><path d="M12,4A4,4 0 0,1 16,8A4,4 0 0,1 12,12A4,4 0 0,1 8,8A4,4 0 0,1 12,4M12,14C16.42,14 20,15.79 20,18V20H4V18C4,15.79 7.58,14 12,14Z"/></symbol>
+  <symbol id="ic-cog" viewBox="0 0 24 24"><path d="M12,15.5A3.5,3.5 0 0,1 8.5,12A3.5,3.5 0 0,1 12,8.5A3.5,3.5 0 0,1 15.5,12A3.5,3.5 0 0,1 12,15.5M19.43,12.97C19.47,12.65 19.5,12.33 19.5,12C19.5,11.67 19.47,11.34 19.43,11L21.54,9.37C21.73,9.22 21.78,8.95 21.66,8.73L19.66,5.27C19.54,5.05 19.27,4.96 19.05,5.05L16.56,6.05C16.04,5.66 15.5,5.32 14.87,5.07L14.5,2.42C14.46,2.18 14.25,2 14,2H10C9.75,2 9.54,2.18 9.5,2.42L9.13,5.07C8.5,5.32 7.96,5.66 7.44,6.05L4.95,5.05C4.73,4.96 4.46,5.05 4.34,5.27L2.34,8.73C2.21,8.95 2.27,9.22 2.46,9.37L4.57,11C4.53,11.34 4.5,11.67 4.5,12C4.5,12.33 4.53,12.65 4.57,12.97L2.46,14.63C2.27,14.78 2.21,15.05 2.34,15.27L4.34,18.73C4.46,18.95 4.73,19.03 4.95,18.95L7.44,17.94C7.96,18.34 8.5,18.68 9.13,18.93L9.5,21.58C9.54,21.82 9.75,22 10,22H14C14.25,22 14.46,21.82 14.5,21.58L14.87,18.93C15.5,18.67 16.04,18.34 16.56,17.94L19.05,18.95C19.27,19.03 19.54,18.95 19.66,18.73L21.66,15.27C21.78,15.05 21.73,14.78 21.54,14.63L19.43,12.97Z"/></symbol>
+  <symbol id="ic-marker" viewBox="0 0 24 24"><path d="M12,2C8.13,2 5,5.13 5,9C5,14.25 12,22 12,22C12,22 19,14.25 19,9C19,5.13 15.87,2 12,2M12,11.5A2.5,2.5 0 1,1 12,6.5A2.5,2.5 0 0,1 12,11.5Z"/></symbol>
+  <symbol id="ic-check" viewBox="0 0 24 24"><path d="M21,7L9,19L3.5,13.5L4.91,12.09L9,16.17L19.59,5.59L21,7Z"/></symbol>
+  <symbol id="ic-close" viewBox="0 0 24 24"><path d="M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z"/></symbol>
+  <symbol id="ic-car" viewBox="0 0 24 24"><path d="M5 11l1.5-4.5h11L19 11m-1.5 5a1.5 1.5 0 0 1-1.5-1.5 1.5 1.5 0 0 1 1.5-1.5 1.5 1.5 0 0 1 1.5 1.5 1.5 1.5 0 0 1-1.5 1.5m-11 0A1.5 1.5 0 0 1 5 14.500 1.5 1.5 0 0 1 6.500 13 1.5 1.5 0 0 1 8 14.500 1.5 1.5 0 0 1 6.500 16M18.920 6c-.200-.580-.760-1-1.420-1h-11c-.660 0-1.220.420-1.420 1L3 12v8a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-1h12v1a1 1 0 0 0 1 1h1a1 1 0 0 0 1-1v-8l-2.080-6z"/></symbol>
+  <symbol id="ic-walk" viewBox="0 0 24 24"><path d="M14.12,10H19V8.2H15.38L13.38,4.87C13.08,4.37 12.54,4.03 11.92,4.03C11.74,4.03 11.58,4.06 11.42,4.11L6,5.8V11H7.8V7.33L9.91,6.67L6,22H7.8L10.67,13.89L13,17V22H14.8V15.59L12.31,11.05L13.04,8.18M12,4.5A2,2 0 0,0 14,2.5A2,2 0 0,0 12,0.5A2,2 0 0,0 10,2.5A2,2 0 0,0 12,4.5Z"/></symbol>
+  <symbol id="ic-clock" viewBox="0 0 24 24"><path d="M12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12.5,7V12.25L17,14.92L16.25,16.15L11,13V7H12.5Z"/></symbol>
+  <symbol id="ic-home" viewBox="0 0 24 24"><path d="M10,20V14H14V20H19V12H22L12,3L2,12H5V20H10Z"/></symbol>
+  <symbol id="ic-wheel" viewBox="0 0 24 24"><path d="M14 16L15.32 17.76C14.32 19.68 12.31 21 10 21C6.69 21 4 18.31 4 15C4 12.57 5.46 10.5 7.55 9.55L7.76 11.72C6.71 12.44 6 13.63 6 15C6 17.21 7.79 19 10 19C11.86 19 13.41 17.72 13.86 16H14M19.55 16.11L18.3 16.73L15.5 13H10.91L10.71 11H14V9H10.5L10.2 6C11.21 5.88 12 5.04 12 4C12 2.9 11.11 2 10 2S8 2.9 8 4C8 4.03 8 4.07 8 4.1H8L9.1 15H14.5L17.7 19.27L20.45 17.9L19.55 16.11Z"/></symbol>
+  <symbol id="ic-search" viewBox="0 0 24 24"><path d="M9.5,3A6.5,6.5 0 0,1 16,9.5C16,11.11 15.41,12.59 14.44,13.73L14.71,14H15.5L20.5,19L19,20.5L14,15.5V14.71L13.73,14.44C12.59,15.41 11.11,16 9.5,16A6.5,6.5 0 0,1 3,9.5A6.5,6.5 0 0,1 9.5,3M9.5,5C7,5 5,7 5,9.5C5,12 7,14 9.5,14C12,14 14,12 14,9.5C14,7 12,5 9.5,5Z"/></symbol>
+  <symbol id="ic-learn" viewBox="0 0 24 24"><path d="M12,3L1,9L12,15L21,10.09V17H23V9M5,13.18V17.18L12,21L19,17.18V13.18L12,17L5,13.18Z"/></symbol>
+  <symbol id="ic-agora" viewBox="0 0 24 24"><path d="M12,2L4.5,20.29L5.21,21L12,18L18.79,21L19.5,20.29L12,2Z"/></symbol>
+  <symbol id="ic-traj" viewBox="0 0 24 24"><path d="M19,3H18V1H16V3H8V1H6V3H5C3.89,3 3,3.9 3,5V19A2,2 0 0,0 5,21H19A2,2 0 0,0 21,19V5A2,2 0 0,0 19,3M19,19H5V9H19V19M5,7V5H19V7H5Z"/></symbol>
+  <symbol id="ic-mais" viewBox="0 0 24 24"><path d="M3,17V19H9V17H3M3,5V7H13V5H3M13,21V19H21V17H13V15H11V21H13M7,9V11H3V13H7V15H9V9H7M21,13V11H11V13H21M15,9H17V7H21V5H17V3H15V9Z"/></symbol>
+  <symbol id="ic-mira" viewBox="0 0 24 24"><path d="M12,8A4,4 0 0,1 16,12A4,4 0 0,1 12,16A4,4 0 0,1 8,12A4,4 0 0,1 12,8M3.05,13H1V11H3.05C3.5,6.83 6.83,3.5 11,3.05V1H13V3.05C17.17,3.5 20.5,6.83 20.95,11H23V13H20.95C20.5,17.17 17.17,20.5 13,20.95V23H11V20.95C6.83,20.5 3.5,17.17 3.05,13M12,5A7,7 0 0,0 5,12A7,7 0 0,0 12,19A7,7 0 0,0 19,12A7,7 0 0,0 12,5Z"/></symbol>
+  <symbol id="ic-tudo" viewBox="0 0 24 24"><path d="M5,5H10V7H7V10H5V5M14,5H19V10H17V7H14V5M17,14H19V19H14V17H17V14M10,17V19H5V14H7V17H10Z"/></symbol>
+  <symbol id="ic-ir" viewBox="0 0 24 24"><path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z"/></symbol>
+  <symbol id="ic-vo" viewBox="0 0 24 24"><path d="M15.41,16.58L10.83,12L15.41,7.41L14,6L8,12L14,18L15.41,16.58Z"/></symbol>
+  <symbol id="ic-ale" viewBox="0 0 24 24"><path d="M13,14H11V9H13M13,18H11V16H13M1,21H23L12,2L1,21Z"/></symbol>
+  <symbol id="ic-gra" viewBox="0 0 24 24"><path d="M3,22V8H7V22H3M10,22V2H14V22H10M17,22V14H21V22H17Z"/></symbol>
+  <symbol id="ic-cid" viewBox="0 0 24 24"><path d="M19,15H17V13H19M19,19H17V17H19M13,7H11V5H13M13,11H11V9H13M13,15H11V13H13M13,19H11V17H13M7,11H5V9H7M7,15H5V13H7M7,19H5V17H7M15,11V5L12,2L9,5V7H3V21H21V11H15Z"/></symbol>
+  <symbol id="ic-env" viewBox="0 0 24 24"><path d="M9,16V10H5L12,3L19,10H15V16H9M5,20V18H19V20H5Z"/></symbol>
+  <symbol id="ic-log" viewBox="0 0 24 24"><path d="M3,5H21V7H3V5M3,11H21V13H3V11M3,17H15V19H3V17Z"/></symbol>
+  <symbol id="ic-nuv" viewBox="0 0 24 24"><path d="M6,19A5,5 0 0,1 1,14A5,5 0 0,1 6,9C7,6.65 9.3,5 12,5C15.43,5 18.24,7.66 18.5,11.03L19,11A4,4 0 0,1 23,15A4,4 0 0,1 19,19H6Z"/></symbol>
+  <symbol id="ic-pausa" viewBox="0 0 24 24"><path d="M14,19H18V5H14M6,19H10V5H6V19Z"/></symbol>
+  <symbol id="ic-toca" viewBox="0 0 24 24"><path d="M8,5.14V19.14L19,12.14L8,5.14Z"/></symbol>
+  <symbol id="ic-flag" viewBox="0 0 24 24"><path d="M14.4,6L14,4H5V21H7V14H12.6L13,16H20V6H14.4Z"/></symbol>
+</svg>
+<svg style="display:none" aria-hidden="true">
+  <symbol id="ic-menu" viewBox="0 0 24 24"><path d="M3,6H21V8H3V6M3,11H21V13H3V11M3,16H21V18H3V16Z"/></symbol>
+  <symbol id="ic-recolhe" viewBox="0 0 24 24"><path d="M21,15.61L19.59,17L14.58,12L19.59,7L21,8.39L17.44,12L21,15.61M3,6H16V8H3V6M3,13V11H13V13H3M3,18V16H16V18H3Z"/></symbol>
+</svg>
+<datalist id="dl-linhas"></datalist>
+<datalist id="dl-destinos"></datalist>
+<datalist id="dl-notify"></datalist>
+<datalist id="dl-entidades"></datalist>
+
+<header>
+  <div id="sim-faixa"></div>
+  <button id="hdr-menu" type="button" hidden onclick="menuHA.toca()"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-recolhe"/></svg></button>
+  <span class="info"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-bus"/></svg><span id="m-onibus">0 ônibus</span></span>
+  <span class="info"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-account"/></svg><span id="m-pessoas">0 pessoas</span></span>
+  <div class="status">
+    <span><span class="dot nada" id="dot"></span><span id="hdr-ha">carregando</span></span>
+    <span id="hdr-ciclo">—</span>
+  </div>
+  <div id="loading" aria-hidden="true"><div class="bar"></div></div>
+</header>
+
+<!-- ============================= AGORA ============================= -->
+<section id="s-mapa" class="on">
+  <div id="mapa"></div>
+  <div class="map-controls">
+    <button class="fab" onclick="mostrarTudo()" title="Ver todos os ônibus" aria-label="Ver todos os ônibus"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-tudo"/></svg></button>
+    <button class="fab" onclick="ondeEstou()" title="Onde estou" aria-label="Onde estou"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-mira"/></svg></button>
+  </div>
+  <button id="busca-pill" type="button" title="Buscar um lugar" aria-label="Buscar para onde você vai" onclick="abrirBusca()"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-search"/></svg><span id="busca-txt"></span></button>
+  <div id="atalhos" class="atalhos"></div>
+  <button id="sim-av" type="button" hidden onclick="simTodos=!simTodos;simDesenha()"></button>
+  <div id="mapa-modo" class="modo-banner" style="display:none">
+    <span id="mapa-modo-txt"></span>
+    <button class="bt sec sm" type="button" onclick="cancelarModoMapa()">Cancelar</button>
+  </div>
+  <aside class="detail" id="pontos-sheet" style="display:none">
+    <div class="grab" aria-hidden="true"></div>
+    <div id="pt-conteudo"></div>
+  </aside>
+  <aside class="detail" id="rota-sheet" style="display:none">
+    <div class="grab" aria-hidden="true"></div>
+    <div id="rt-conteudo"></div>
+  </aside>
+  <aside class="detail" id="rota-info" style="display:none"></aside>
+</section>
+
+<main>
+  <!-- ============================ TRAJETOS ============================ -->
+  <section id="s-trajetos" class="lista">
+    <div class="lh"><h1 class="tt">Trajetos</h1><button class="bt sm" type="button" onclick="criarTrajeto()">Novo</button></div>
+    <div class="aviso" id="tr-lista-msg"></div>
+    <div id="ro-sugestoes" style="margin-top:12px"></div>
+    <div id="lista-trajetos-cad"></div>
+  </section>
+  <section id="s-trajeto">
+    <div class="lh"><button class="btn-x v" type="button" title="Voltar" onclick="cancelarEdicaoTrajeto()"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-vo"/></svg></button><h1 class="tt"><span id="tr-titulo">Novo trajeto</span></h1></div>
+    <div class="no am tr-frase" id="tr-frase" aria-live="polite"></div>
+    <div class="gr">
+      <details class="db" id="trd-pessoa"><summary class="li"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-account"/></svg><span class="c"><b id="trv-pessoa"></b><span class="meta">Quem vai</span></span><span class="ir"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-ir"/></svg></span></summary>
+        <div class="dn"><div class="chips" id="tr-pessoas"></div></div></details>
+      <details class="db" id="trd-linhas"><summary class="li"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-bus"/></svg><span class="c"><b id="trv-linhas"></b><span class="meta">Linhas que servem</span></span><span class="ir"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-ir"/></svg></span></summary>
+        <div class="dn"><div class="chips" id="tr-linhas" style="margin-bottom:10px"></div>
+          <input id="tr-linha" list="dl-linhas" placeholder="Adicionar linha" aria-label="Adicionar linha"
+                 onkeydown="if(event.key==='Enter'){event.preventDefault();adicionarLinhaTrajeto()}">
+          <p class="hint">Sem nenhuma, valem as linhas que você acompanha e que passam perto de onde desce.</p></div></details>
+      <details class="db" id="trd-destino"><summary class="li"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-flag"/></svg><span class="c"><b id="trv-destino"></b><span class="meta">Onde desce</span></span><span class="ir"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-ir"/></svg></span></summary>
+        <div class="dn"><input id="tr-destino" list="dl-destinos" placeholder="Procurar ponto da linha" aria-label="Procurar ponto da linha" onchange="digitouDestino()">
+          <button class="bt sec larga" style="margin-top:10px" type="button" onclick="marcarDestino()">Escolher no mapa</button></div></details>
+    </div>
+    <div class="card">
+      <h2>Quando</h2>
+      <div id="tr-dias"></div>
+      <div class="sg" id="tr-tipo"></div>
+      <div class="tr-horas" id="tr-horas"></div>
+      <p class="hint" id="tr-tipo-hint"></p>
+      <div id="tr-zona-cx"><label class="f">Saindo de</label><select id="tr-zona" aria-label="Saindo de" onchange="tj.zona=this.value;mudouTrajeto()"></select></div>
+    </div>
+    <div class="gr">
+      <details class="db" id="trd-ponto"><summary class="li"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-marker"/></svg><span class="c"><b id="trv-ponto"></b><span class="meta">Onde pega</span></span><span class="ir"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-ir"/></svg></span></summary>
+        <div class="dn"><p class="hint" style="margin-top:0">O app escolhe o ponto mais perto de onde a pessoa estiver. Se preferir sempre o mesmo, fixe um.</p>
+          <div id="tr-pontos"></div>
+          <button class="bt sec larga" type="button" id="tr-sugerir" onclick="sugerirPontosTrajeto()">Ver os pontos possíveis</button></div></details>
+      <details class="db" id="trd-avisar"><summary class="li"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-bell"/></svg><span class="c"><b id="trv-avisar"></b><span class="meta">Quem avisar ao embarcar</span></span><span class="ir"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-ir"/></svg></span></summary>
+        <div class="dn"><select id="tr-avisar" aria-label="Quem avisar ao embarcar" onchange="mudouAvisar()"></select>
+          <div class="sg" id="tr-avisar-modo"></div>
+          <p class="hint">A pessoa recebe a linha e a hora prevista de chegada.</p></div></details>
+      <details class="db" id="trd-limite"><summary class="li"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-clock"/></svg><span class="c"><b id="trv-limite"></b><span class="meta">Hora limite para sair</span></span><span class="ir"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-ir"/></svg></span></summary>
+        <div class="dn"><div class="tr-horas"><input type="time" id="tr-limite" aria-label="Hora limite para sair" onchange="tj.limite=this.value;mudouTrajeto()">
+          <button class="bt sec sm" type="button" onclick="tj.limite='';mudouTrajeto()">Sem limite</button></div>
+          <p class="hint">Depois dela o app não diz mais "saia agora".</p></div></details>
+    </div>
+    <div class="bts" id="tr-acoes"><button class="bt sec" type="button" onclick="testarTrajeto()">Testar aviso</button><button class="bt sec del seg" type="button" data-seg="apagarTrajeto" data-aviso="O trajeto some e os avisos dele param.">Excluir</button></div>
+    <div class="fixo"><div class="aviso" id="tr-msg"></div><button class="bt sec" type="button" onclick="cancelarEdicaoTrajeto()">Cancelar</button><button class="bt" type="button" id="tr-salvar" onclick="salvarTrajeto()">Salvar</button></div>
+  </section>
+
+  <!-- ============================ LINHAS ============================ -->
+  <section id="s-onibus" class="lista">
+    <h1 class="tt">Linhas</h1>
+    <input id="ln-nova" list="dl-linhas" placeholder="Acompanhar outra linha" aria-label="Acompanhar outra linha" style="margin-top:14px"
+           onkeydown="if(event.key==='Enter'){event.preventDefault();acompanharLinha()}">
+    <div class="aviso" id="ln-msg"></div>
+    <div id="lista-linhas"></div>
+  </section>
+  <section id="s-aprendizado">
+    <div class="lh"><button class="btn-x v" type="button" title="Voltar" onclick="trocarAba('onibus')"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-vo"/></svg></button><div id="ap-topo" class="lh" style="flex:1;min-width:0"></div></div>
+    <div id="ap-filtros"></div>
+    <div id="ap-corpo" class="duas"></div>
+  </section>
+
+  <!-- ============================= MAIS ============================= -->
+  <section id="s-mais" class="lista"><h1 class="tt">Mais</h1><div id="mais-lista"></div></section>
+  <section id="s-ajustes">
+    <div class="lh"><button class="btn-x v" type="button" title="Voltar" onclick="trocarAba('mais')"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-vo"/></svg></button><h1 class="tt">Avisos</h1></div>
+    <p class="meta aj-est" id="aj-msg" role="status">Cada mudança vale na hora.</p>
+    <div id="aj-corpo"></div>
+  </section>
+  <section id="s-pessoas">
+    <div class="lh"><button class="btn-x v" type="button" title="Voltar" onclick="trocarAba('mais')"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-vo"/></svg></button><h1 class="tt">Pessoas</h1><button class="bt sm" type="button" onclick="novaPessoa(true)">Adicionar</button></div>
+    <div class="aviso" id="pe-msg"></div>
+    <div class="card" id="pe-form" style="display:none">
+      <h2 id="pe-titulo">Nova pessoa</h2>
+      <label class="f" for="pe-nome">Nome</label><input id="pe-nome" autocomplete="off">
+      <label class="f" for="pe-notify">Celular que recebe os avisos</label><input id="pe-notify" list="dl-notify" placeholder="Procurar celular" onchange="posDoCelular()">
+      <label class="f" for="pe-entidade">Rastreador do celular</label><input id="pe-entidade" list="dl-entidades" placeholder="Procurar rastreador" oninput="avisoRastreador()">
+      <div id="pe-ras" aria-live="polite"></div>
+      <details class="db" style="margin-top:12px"><summary class="li"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-walk"/></svg><span class="c"><b>Sensor de movimento</b><span class="meta">Opcional, ajuda a perceber o embarque</span></span><span class="ir"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-ir"/></svg></span></summary>
+        <div class="dn"><input id="pe-atividade" placeholder="sensor.iphone_activity" aria-label="Sensor de movimento" autocapitalize="off">
+          <p class="hint">Precisa indicar <b>automotive</b> quando a pessoa está em um veículo. Em branco, o app procura o sensor de atividade do mesmo celular.</p></div></details>
+      <div class="bts"><button class="bt sec" type="button" onclick="novaPessoa()">Cancelar</button><button class="bt" type="button" id="pe-salvar" onclick="salvarPessoa()">Salvar</button></div>
+      <button class="bt lk del seg" type="button" id="pe-excluir" data-seg="apagarPessoa" data-aviso="Os avisos dela também são removidos.">Excluir esta pessoa</button>
+    </div>
+    <div class="duas" id="lista-pessoas"></div>
+  </section>
+  <section id="s-rotinas">
+    <div class="lh"><button class="btn-x v" type="button" title="Voltar" onclick="trocarAba('mais')"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-vo"/></svg></button><h1 class="tt">Rotinas</h1></div>
+    <div class="aviso" id="ro-msg" role="status"></div>
+    <div id="ro-corpo"></div>
+  </section>
+  <section id="s-historico">
+    <div class="lh"><button class="btn-x v" type="button" title="Voltar" onclick="trocarAba('mais')"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-vo"/></svg></button><h1 class="tt">Histórico</h1></div>
+    <div id="resumo-semana"></div>
+    <div id="lista-diario"></div>
+  </section>
+  <section id="s-modelos">
+    <div class="lh"><button class="btn-x v" type="button" title="Voltar" onclick="trocarAba('mais')"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-vo"/></svg></button><h1 class="tt">Previsão</h1></div>
+    <div id="md-corpo" class="duas"></div>
+  </section>
+  <section id="s-rede">
+    <div class="lh"><button class="btn-x v" type="button" title="Voltar" onclick="trocarAba('mais')"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-vo"/></svg></button><h1 class="tt">Rede neural</h1></div>
+    <div id="nn"><p class="meta" id="nn-sub" style="margin:4px 0 0"></p><div class="nn-abas" id="nn-abas" role="tablist"></div><div id="nn-corpo"></div></div>
+  </section>
+  <section id="s-compartilhar">
+    <div class="lh"><button class="btn-x v" type="button" title="Voltar" onclick="trocarAba('mais')"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-vo"/></svg></button><h1 class="tt">Compartilhar</h1></div>
+    <p class="meta" style="margin:8px 0 0">Um arquivo com o que o app viu dos ônibus, para outra pessoa da mesma cidade. Não leva posição, nome, trajeto nem endereço. Quem manda o arquivo é você.</p>
+    <div class="aviso" id="cp-msg"></div>
+    <div class="duas">
+      <div class="card"><h2>Linhas no arquivo</h2><div id="cp-linhas"></div>
+        <button class="bt larga" style="margin-top:14px" type="button" id="cp-exportar" onclick="exportarAprendizado()">Exportar arquivo</button></div>
+      <div class="card"><h2>Recebeu um arquivo?</h2><p class="meta" style="margin:0">Fica separado do seu e dá para remover depois.</p>
+        <button class="bt sec larga" style="margin-top:14px" type="button" onclick="document.getElementById('cp-arq').click()">Importar arquivo</button>
+        <input type="file" id="cp-arq" style="display:none" onchange="conferirArquivo(this)">
+        <div id="cp-previa"></div><div id="cp-importados"></div></div>
+    </div>
+  </section>
+  <section id="s-marcador">
+    <div class="lh"><button class="btn-x v" type="button" title="Voltar" onclick="trocarAba('mais')"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-vo"/></svg></button><h1 class="tt">Desenhos no mapa</h1></div>
+    <p class="meta aj-est" id="mk-msg" role="status">Cada mudança vale na hora.</p>
+    <div class="sg" id="mk-qual"></div>
+    <div id="mk-corpo"></div>
+  </section>
+  <section id="s-cidade">
+    <div class="lh"><button class="btn-x v" type="button" title="Voltar" onclick="trocarAba('mais')"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-vo"/></svg></button><h1 class="tt">Cidade e consultas</h1></div>
+    <div class="aviso" id="cid-msg"></div>
+    <div class="duas">
+      <div class="gr">
+        <details class="db" id="cid-abre"><summary class="li"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-cid"/></svg><span class="c"><b id="cid-nome"></b><span class="meta" id="cid-sub"></span></span><span class="ir"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-ir"/></svg></span></summary>
+          <div class="dn"><select id="cid-sel" aria-label="Cidade" onchange="mudouCidade()"></select>
+            <div id="cid-custom">
+              <label class="f" for="cid-base">Endereço da API</label><input id="cid-base" placeholder="http://minha-cidade.siumobile.com.br:6060/.../rest/ws">
+              <label class="f" for="cid-praca">Praça</label><input id="cid-praca" placeholder="BHZ">
+              <label class="f" for="cid-pacote">Pacote do app</label><input id="cid-pacote" placeholder="com.tacom.siumobilebh"></div>
+            <button class="bt larga" style="margin-top:12px" type="button" onclick="salvarCidade()">Usar esta cidade</button></div></details>
+        <div style="padding:6px 0 16px"><button class="bt sec larga" type="button" onclick="renovarCidade()">Conferir linhas e pontos agora</button>
+          <p class="hint">Linhas, rotas e pontos ficam guardados e são conferidos uma vez por dia. Use o botão se algo mudou hoje.</p></div>
+      </div>
+      <div class="card"><h2>Consultas à cidade</h2><div id="consultas"></div></div>
+    </div>
+  </section>
+  <section id="s-simular">
+    <div class="lh"><button class="btn-x v" type="button" title="Voltar" onclick="trocarAba('mais')"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-vo"/></svg></button><h1 class="tt">Simular viagem</h1></div>
+    <p class="hint">Uma viagem com um ônibus que já passou, na hora em que ele passou. Nada daqui chega ao celular, à cidade ou ao que o app aprendeu.</p>
+    <div id="sm-corpo"></div>
+  </section>
+  <section id="s-atividade">
+    <div class="lh"><button class="btn-x v" type="button" title="Voltar" onclick="trocarAba('mais')"><svg class="ic" viewBox="0 0 24 24"><use href="#ic-vo"/></svg></button><h1 class="tt">Atividade</h1><button class="bt sec sm" type="button" onclick="copiarLogs()">Copiar</button></div>
+    <div class="aviso" id="log-msg"></div>
+    <div class="sg" id="log-filtro"></div>
+    <div class="card" id="log"></div>
+  </section>
+</main>
+
+<div id="busca" role="dialog" aria-label="Para onde você vai?">
+  <form class="bs-barra" onsubmit="buscarEndereco(event)">
+    <button type="button" title="Voltar" aria-label="Voltar" onclick="fecharBusca()"><svg class="ic lu" viewBox="0 0 24 24"><use href="#ic-search"/></svg><svg class="ic vo" viewBox="0 0 24 24"><use href="#ic-vo"/></svg></button>
+    <input id="busca-q" type="search" enterkeyhint="search" autocomplete="off" placeholder="Para onde você vai?" aria-label="Endereço, lugar ou ponto" oninput="digitouBusca()">
+  </form>
+  <div id="bs-atalhos" class="atalhos"></div>
+  <div id="busca-lista"></div>
+</div>
+<div id="ini" role="dialog" aria-label="Primeiro uso"><div class="in-tp" id="ini-tp"></div><div class="in-cp" id="ini-cp"></div><div class="in-pe" id="ini-pe"></div><div class="in-lt" id="ini-lt"></div></div>
+<nav aria-label="Abas">
+  <button class="tab-btn on" data-t="mapa"><i><svg class="ic" viewBox="0 0 24 24"><use href="#ic-agora"/></svg></i><span class="txt">Agora</span></button>
+  <button class="tab-btn" data-t="trajetos"><i><svg class="ic" viewBox="0 0 24 24"><use href="#ic-traj"/></svg></i><span class="txt">Trajetos</span></button>
+  <button class="tab-btn" data-t="onibus"><i><svg class="ic" viewBox="0 0 24 24"><use href="#ic-bus"/></svg></i><span class="txt">Linhas</span></button>
+  <button class="tab-btn" data-t="mais"><i><svg class="ic" viewBox="0 0 24 24"><use href="#ic-mais"/></svg></i><span class="txt">Mais</span></button>
+</nav>
+
+<script src="vendor/leaflet.js"></script>
+<script src="static/rede.js?v=__PAINEL__"></script>
+<script>
+/*junta:js/base.js*/
+/*junta:js/trajetos.js*/
+/*junta:js/mapa.js*/
+/*junta:js/viagem.js*/
+/*junta:js/pontos.js*/
+/*junta:js/rota.js*/
+/*junta:js/rotinas.js*/
+/*junta:js/mais.js*/
+/*junta:js/memoria.js*/
+/*junta:js/campos.js*/
+/*junta:js/inicio.js*/
+</script>
+</body>
+</html>

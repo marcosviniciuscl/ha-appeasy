@@ -11,15 +11,11 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-import geo
-import guardado
-import ha
-import simulacao
-import siumobile as api
-import store
-import voltas
-import webapp
-from engine import Motor
+from app.base import geo, guardado, ha, siumobile as api, store
+from app.memoria import voltas
+from app.motor.engine import Motor
+from app.painel import webapp
+from app.simulador import simulacao
 from test_viagem import p
 
 KMH = 24 / 3.6

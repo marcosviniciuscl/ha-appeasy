@@ -2,16 +2,8 @@
 
 import pytest
 
-import calcadas
-import desvios
-import geo
-import guardado
-import percurso
-import rotas
-import tempos
-import tracado
-import variacoes
-import voltas
+from app.base import geo, guardado, rotas
+from app.memoria import calcadas, desvios, percurso, tempos, tracado, variacoes, voltas
 from test_desvios import GRAU_M, RELOGIO, TZ, V, limpo, motor, quando  # noqa: F401
 
 

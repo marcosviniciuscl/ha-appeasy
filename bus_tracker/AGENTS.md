@@ -5,53 +5,111 @@ guia a pessoa até descer. O comportamento para o usuário está em `DOCS.md`.
 
 ## Onde fica cada coisa
 
+O código fica em `app/`, numa pasta por assunto. Na raiz ficam só o que o Home Assistant lê (`config.yaml`,
+`Dockerfile`, `run.sh`, `DOCS.md`, `CHANGELOG.md`, ícones) e os testes. `app/main.py` liga tudo.
+
+Importe sempre pelo caminho inteiro (`from app.memoria import voltas`). `base` não importa nenhuma outra pasta. Arquivo
+novo entra na pasta do assunto dele. Evite pasta nova: a ideia é ter poucas.
+
+**`app/motor/`**: o coração: lê os ônibus, escolhe, avisa e conduz a viagem
+
 | Arquivo | Papel |
 | --- | --- |
-| `engine.py` | `Motor`: lê a API, escolhe ponto e ônibus, conduz a viagem, notifica |
+| `engine.py` | `Motor`: junta as partes abaixo e guarda o estado, as pessoas, os eventos do HA e o que a tela recebe |
+| `leitura.py` | Lê a cidade a cada ciclo: posições, itinerários e paradas |
+| `previsao.py` | Em quantos minutos o ônibus chega (`_eta`, `_minutos`) e a próxima saída |
+| `escolha.py` | O ponto e o ônibus de cada trajeto (`calcular_trajeto`, `_melhor_parada`) |
+| `espera.py` | Do horário do trajeto ao embarque (`situacao`, `ocorrencia`, `detectar_embarque`) |
+| `cartao.py` | Cota, alertas e o cartão da viagem (`_notificar`, `_cartao`) |
+| `a_bordo.py` | A viagem até descer (`tick_rastreios`, `_tick_a_bordo`) |
+| `comum.py` | Os limites do motor e as contas pequenas que as partes dividem |
+
+As partes são classes que `Motor` herda: `self` é o motor inteiro, com um estado só, criado em `engine.py`. Limite novo
+vai para `comum.py`. Parte que usa `datetime` precisa importá-lo com `from datetime import datetime`: é por esse nome que o
+`Mundo` dos testes troca o relógio.
+
+**`app/viagem/`**: as regras da viagem e o que é da pessoa
+
+| Arquivo | Papel |
+| --- | --- |
 | `viagem.py` | Regras puras: janela do horário, zona de saída, embarque |
-| `avisos.py` | Último ônibus, linha parada, comparação de linhas, contato e resumo |
-| `percurso.py` | Caminho real aprendido (`/data/percursos.json`) |
-| `saidas.py` | Saídas reais do terminal (`/data/saidas.json`) |
-| `diario.py` | Previsto e real de cada viagem (`/data/diario.json`) |
 | `embarque.py` | Filtro de estados que calcula a chance de embarque; em teste, só grava (`/data/embarque.jsonl`) |
 | `no_onibus.py` | Com a tela aberta, pergunta se a pessoa está num ônibus e começa a viagem pelo "Sim" |
-| `semgps.py` | Ônibus sem GPS confirmado pela pessoa: o "talvez passe" e o dia que não conta como falta (`/data/semgps.json`) |
 | `outro.py` | Pessoa em outro transporte (van, carona): quando entra, quando sai e a chegada pelo ritmo do GPS |
 | `provisorio.py` | Embarque provisório: quando assumir que a pessoa subiu, confirmar com uma posição e desfazer |
 | `rotina.py` | Reconhece as viagens de ônibus no histórico do GPS, aprende as linhas e sugere o trajeto (`/data/rotina.json`) |
 | `caminhada.py` | Metros que faltam a pé e ritmo, pelo contador de passos (`/data/caminhadas.json`) |
+| `diario.py` | Previsto e real de cada viagem (`/data/diario.json`) |
+| `avisos.py` | Último ônibus, linha parada, comparação de linhas, contato e resumo |
 | `entidades.py` | Quatro sensores por pessoa no HA, com a resposta pronta; só lê o que `_avaliar` calculou |
-| `tempos.py` | Tempo real por trecho (`/data/tempos.json`) |
-| `acesso.py` | Ônibus que ainda vem por fora do traçado: onde entra e em quanto tempo (`/data/acessos.json`) |
+
+**`app/memoria/`**: o que o App aprende dos ônibus
+
+| Arquivo | Papel |
+| --- | --- |
 | `voltas.py` | Cada viagem dos ônibus: passou, pulou ou sem leitura (`/data/voltas.jsonl`) |
+| `tempos.py` | Tempo real por trecho (`/data/tempos.json`) |
+| `saidas.py` | Saídas reais do terminal (`/data/saidas.json`) |
+| `percurso.py` | Caminho real aprendido (`/data/percursos.json`) |
 | `desvios.py` | Caminho real fora do traçado: agrupa as saídas da rota, percentual, forma e tempo (`/data/desvios.json`) |
 | `tracado.py` | A rota encaixada nas ruas, só para o desenho (`/data/guardado/ruas`) |
-| `aprendizado.py` | Junta tudo para Linhas > Memória; só lê |
+| `variacoes.py` | Variações da linha com o traçado idêntico, que aprendem juntas |
+| `acesso.py` | Ônibus que ainda vem por fora do traçado: onde entra e em quanto tempo (`/data/acessos.json`) |
 | `calcadas.py` | As paradas de cada variação na calçada certa, quando a cidade cadastra as do sentido contrário |
+| `cidade.py` | Itinerários de todas as linhas da cidade, consultados aos poucos (`/data/linhas_cidade.json`) |
+| `chance.py` | Chance e hora provável num ponto, de `voltas` e `saidas`; só lê |
+| `semgps.py` | Ônibus sem GPS confirmado pela pessoa: o "talvez passe" e o dia que não conta como falta (`/data/semgps.json`) |
+| `aprendizado.py` | Junta tudo para Linhas > Memória; só lê |
+| `compartilhar.py` | Exporta e importa o que foi visto dos ônibus (`/data/importados/`) |
+
+**`app/rede/`**: a rede neural e os outros modelos
+
+| Arquivo | Papel |
+| --- | --- |
+| `previsoes.py` | Anota previsto x real por ônibus (`/data/previsoes.jsonl`) e aplica o modelo em uso |
+| `modelos.py` | Usa, valida e troca os modelos (`/data/modelos.json`, `modelos_estado.json`); sem numpy |
+| `treino.py` | Treina árvores e rede num processo à parte; único que usa numpy |
+| `acertos.py` | O que a tela Rede neural mostra das comparações gravadas; só lê |
+
+**`app/painel/`**: a tela e o que ela pede
+
+| Arquivo | Papel |
+| --- | --- |
+| `webapp.py` | API do painel; `painel()` junta a página |
 | `pontos.py` | Pontos perto da pessoa, o que vem em cada um e os dois lados da rua; não avisa nada |
 | `planejador.py` | Rota até um lugar, com a confiança de cada parte; não avisa nem cria viagem |
-| `inicio.py` | Primeiro uso: o que já vem preenchido, as linhas da casa ao destino e o trajeto sem linha (`completar`) |
 | `lugares.py` | Destinos: zonas do HA, pontos e endereço (Nominatim, só a pedido) |
-| `previsoes.py` | Anota previsto x real por ônibus (`/data/previsoes.jsonl`) e aplica o modelo em uso |
-| `cidade.py` | Itinerários de todas as linhas da cidade, consultados aos poucos (`/data/linhas_cidade.json`) |
-| `clima.py` | Chuva, nuvens, temperatura e vento por hora, da entidade de clima do HA (`/data/clima.json`) |
-| `modelos.py` | Usa, valida e troca os modelos (`/data/modelos.json`, `modelos_estado.json`); sem numpy |
-| `acertos.py` | O que a tela Rede neural mostra das comparações gravadas; só lê |
-| `treino.py` | Treina árvores e rede num processo à parte; único que usa numpy |
-| `chance.py` | Chance e hora provável num ponto, de `voltas` e `saidas`; só lê |
-| `feriados.py` | Feriado conta como domingo em `saidas.tipo_do_dia` |
-| `siumobile.py` | Cliente da API da cidade |
+| `inicio.py` | Primeiro uso: o que já vem preenchido, as linhas da casa ao destino e o trajeto sem linha (`completar`) |
+| `web/index.html` | O HTML das telas (sem build) |
+| `web/estilo.css` | O estilo; as cores são variáveis no `:root` |
+| `web/js/` | O código das telas: `base` (menu, abas, estado, cidade), `trajetos`, `mapa`, `viagem` (ônibus aberto e a viagem de agora), `pontos`, `rota`, `rotinas`, `mais` (linhas, pessoas, avisos, diário, modelos), `memoria`, `campos` (selects e buscas), `inicio` (primeiro uso e a partida) |
+| `web/rede.js` | Tela Rede neural: a conta refeita no aparelho (`RedeConta`) e os desenhos |
+
+O servidor troca cada `/*junta:arquivo*/` do `index.html` pelo arquivo e entrega uma página só. Os arquivos de `js/` formam um
+`<script>` único, na ordem do `index.html`: uma parte enxerga o que as outras declaram, e `inicio.js` fica por último. Arquivo
+novo precisa da linha dele no `index.html` (`test_painel` confere).
+
+**`app/base/`**: o que todos usam: disco, geometria e a conversa com o HA, a cidade e os mapas
+
+| Arquivo | Papel |
+| --- | --- |
+| `store.py` | Configuração e padrões (`/data/bus_tracker.json`) |
 | `guardado.py` | Cache em disco do que quase não muda (`/data/guardado/`) |
 | `consultas.py` | Conta as consultas por tipo e hora (`/data/consultas.json`) |
-| `compartilhar.py` | Exporta e importa o que foi visto dos ônibus (`/data/importados/`) |
-| `vias.py` | Se o ponto fica numa via expressa (Nominatim, só a posição do ponto) |
-| `rotas.py`, `geo.py` | Caminhada por ruas (OSRM) e geometria |
+| `geo.py` | Geometria: distância, rumo e projeção no traçado |
+| `siumobile.py` | Cliente da API da cidade |
 | `ha.py` | REST e eventos do Home Assistant |
-| `store.py` | Configuração e padrões (`/data/bus_tracker.json`) |
+| `clima.py` | Chuva, nuvens, temperatura e vento por hora, da entidade de clima do HA (`/data/clima.json`) |
+| `rotas.py` | Caminhada por ruas (OSRM) |
+| `vias.py` | Se o ponto fica numa via expressa (Nominatim, só a posição do ponto) |
+| `feriados.py` | Feriado conta como domingo em `saidas.tipo_do_dia` |
+
+**`app/simulador/`**: o modo desenvolvedor
+
+| Arquivo | Papel |
+| --- | --- |
 | `simulacao.py` | Modo desenvolvedor: lista as viagens, copia os dados e abre o simulador; repassa `/sim/...` |
 | `simulador.py` | Processo à parte: o mesmo `Motor` com relógio, HA e cidade de mentira |
-| `webapp.py`, `web/index.html` | API do painel e o painel (sem build) |
-| `web/rede.js` | Tela Rede neural: a conta refeita no aparelho (`RedeConta`) e os desenhos |
 
 `main.py` roda dois laços: 30 s (`ciclo`, `avaliar_trajetos`) e 15 s
 (`tick_rastreios`). O primeiro escolhe o ônibus e escreve o cartão da espera; o
@@ -94,7 +152,7 @@ segundo detecta embarque, passagem no ponto e chegada.
 11. O quadro da cidade lista saídas que não existem. Só `saidas.habituais` pode ser
     mostrado.
 12. O mapa mostra a rota de um ônibus por vez. Foi pedido do dono.
-    Desde a 0.535.0 só a viagem aberta em Agora é desenhada. As telas são 4 abas (`LISTA_DE` em `index.html`):
+    Desde a 0.535.0 só a viagem aberta em Agora é desenhada. As telas são 4 abas (`LISTA_DE` em `web/js/base.js`):
     tela nova entra como detalhe de uma delas, não como aba. Cor tem significado fixo (comentário no `:root`);
     use as variáveis, nunca cor solta. O cartão a bordo lê `proximas` de `/api/mapa`: não chame `/api/onibus`
     em laço para isso, porque essa rota consulta a cidade.
@@ -251,7 +309,7 @@ segundo detecta embarque, passagem no ponto e chegada.
 ```
 cd bus_tracker
 python3 -m pytest -q tests
-python3 -m pyflakes *.py
+python3 -m pyflakes app
 ```
 
 Os testes simulam viagens inteiras com relógio, HA e API falsos (`Mundo`), no ritmo

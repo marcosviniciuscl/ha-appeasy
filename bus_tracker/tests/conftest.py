@@ -1,17 +1,8 @@
 import pytest
 
-import acesso
-import calcadas
-import caminhada
-import clima
-import consultas
-import entidades
-import guardado
-import rotas
-import rotina
-import semgps
-import tracado
-import variacoes
+from app.base import clima, consultas, guardado, rotas
+from app.memoria import acesso, calcadas, semgps, tracado, variacoes
+from app.viagem import caminhada, entidades, rotina
 
 
 @pytest.fixture(autouse=True)

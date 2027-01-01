@@ -2,12 +2,8 @@
 
 import pytest
 
-import consultas
-import engine
-import geo
-import rotas
-import siumobile as api
-import vias
+from app.base import consultas, geo, rotas, siumobile as api, store, vias
+from app.motor import engine
 from test_viagem import Mundo, cartoes, hora, p
 
 
@@ -105,7 +101,7 @@ def test_falha_do_nominatim_nao_vira_resposta(monkeypatch):
 
 # ---------------------------------------------------------------- escolha
 def melhor(*opcoes, atual=None):
-    motor = engine.Motor(engine.store._padroes(), lambda c: None)
+    motor = engine.Motor(store._padroes(), lambda c: None)
     nomes = {n: {"n": n} for _, _, n in opcoes}
     return motor._melhor_parada([(f, pe, nomes[n]) for f, pe, n in opcoes], nomes.get(atual))[2]["n"]
 

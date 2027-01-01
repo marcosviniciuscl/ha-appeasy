@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.585.0
+## 0.586.0
 
 - **Embarque provisório.** Quando o ônibus chega ao ponto (até 60 m) com você nele (até 100 m), o App assume na hora que
   você subiu: "Você deve estar na 059. Confirmando pelo GPS". Também vale se você sair do ponto em ritmo de veículo, na
@@ -11,6 +11,14 @@
 - **Desfaz** com o "Não peguei", se o ônibus já estiver a 300 m e uma posição nova mostrar você no ponto, ou se você
   estiver a mais de 300 m dele. Sem prova em 6 min, volta a procurar.
 - O ônibus que acabou de chegar ao ponto não volta a ser "o próximo" por 30 min, mesmo que a cidade repita a posição.
+
+## 0.585.0
+
+- **Nada muda no uso.** Só a organização do código: os arquivos ficam em `app/`, numa pasta por assunto (motor, viagem,
+  memória, rede neural, painel, base e simulador).
+- O painel foi dividido em estilo e 11 arquivos de tela, e o motor em 8 arquivos. O servidor junta o painel ao entregar: a
+  página é a mesma de antes, byte a byte.
+- O que o App aprendeu continua em `/data`, nos mesmos arquivos.
 
 ## 0.584.0
 

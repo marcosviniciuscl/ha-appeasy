@@ -11,9 +11,8 @@ from zoneinfo import ZoneInfo
 
 import pytest
 
-import clima
-import modelos
-import previsoes
+from app.base import clima
+from app.rede import modelos, previsoes
 
 TZ = ZoneInfo("America/Bahia")
 T0 = datetime(2026, 12, 1, 12, tzinfo=TZ)
@@ -220,7 +219,7 @@ def test_antes_do_treino_o_desenho_so_tem_o_formato():
     d = modelos.desenho({"1|8", "1|7"}, str)
     assert not d["treinada"] and d["redes"] == [] and d["filme"] is None and "media" not in d
     assert d["camadas"] == [16, 24, 12, 1] and d["nomes"] == ["1|7", "1|8"]
-    assert modelos.CAMADAS == pytest.importorskip("treino").OCULTAS
+    assert modelos.CAMADAS == pytest.importorskip("app.rede.treino").OCULTAS
     assert len(modelos.ENTRADAS) == len(previsoes._entrada(
         {"hora": 1, "tipo": 0, "comprimento": 9000, "vel": 1, "ritmo": 0, "vizinho": 0, "ts": 0}, 0, 900, 9, 1))
 
@@ -267,7 +266,7 @@ def test_um_dia_ruim_que_por_acaso_choveu_nao_engana():
 
 
 def test_dado_antigo_com_chuva_sim_ou_nao_continua_valendo():
-    treino = pytest.importorskip("treino")
+    treino = pytest.importorskip("app.rede.treino")
     velho = [0.5] * 11 + [1.0, 0.0]
     linha = {"ts": T0.timestamp(), "v": "a|1", "k": "1|7", "m": 1000, "b": 200, "r": 210, "d": "2026-12-01"}
     with open(previsoes.ARQ, "w") as f:
